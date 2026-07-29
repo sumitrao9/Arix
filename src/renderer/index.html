@@ -2,7 +2,10 @@
 <html>
   <head>
     <meta charset="UTF-8" />
-    <title>Electron</title>
+    <title>Arix</title>
+    <script>
+      document.documentElement.setAttribute('data-theme', localStorage.getItem('arix-theme') || 'dark');
+    </script>
     <!-- https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP -->
     <meta
       http-equiv="Content-Security-Policy"

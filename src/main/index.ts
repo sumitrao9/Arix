@@ -6,10 +6,13 @@ import icon from '../../resources/icon.png?asset'
 function createWindow(): void {
   // Create the browser window.
   const mainWindow = new BrowserWindow({
-    width: 900,
-    height: 670,
+    width: 1280,
+    height: 800,
+    minWidth: 900,
+    minHeight: 600,
     show: false,
-    autoHideMenuBar: true,
+    frame: false,
+    backgroundColor: '#0a0a0f',
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -59,6 +62,14 @@ app.whenReady().then(() => {
     // dock icon is clicked and there are no other windows open.
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+
+  // Handle window controls
+  const mainWindow = BrowserWindow.getAllWindows()[0]
+  if (mainWindow) {
+    ipcMain.on('window:minimize', () => mainWindow.minimize())
+    ipcMain.on('window:maximize', () => mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize())
+    ipcMain.on('window:close', () => mainWindow.close())
+  }
 })
 
 // Quit when all windows are closed, except on macOS. There, it's common

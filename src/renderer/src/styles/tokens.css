@@ -1,0 +1,22 @@
+:root {
+  --arix-bg: #0a0a0f;
+  --arix-bg-surface: #111118;
+  --arix-bg-elevated: #1a1a24;
+  --arix-bg-hover: rgba(255,255,255,0.06);
+  --arix-accent: #6366f1;
+  --arix-text-primary: #f0f0f5;
+  --arix-text-secondary: #8888a0;
+  --arix-border: rgba(255,255,255,0.08);
+  --arix-font-sans: 'Inter', system-ui, sans-serif;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --arix-bg: #ffffff;
+  --arix-bg-surface: #f5f5f7;
+  --arix-bg-elevated: #ffffff;
+  --arix-bg-hover: rgba(0,0,0,0.04);
+  --arix-text-primary: #1a1a1a;
+  --arix-text-secondary: #666666;
+  --arix-border: rgba(0,0,0,0.08);
+  color-scheme: light;
+}
