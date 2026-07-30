@@ -10,6 +10,7 @@ import { useUIStore } from './stores/ui.store'
 import './styles/tokens.css'
 
 import { useState, useEffect } from 'react'
+import { Toaster } from 'react-hot-toast'
 
 export default function App() {
   useKeyboard()
@@ -187,6 +188,17 @@ export default function App() {
         bottomPanelOpen={bottomPanelOpen}
         onToggleRightPanel={() => setRightPanelOpen(!rightPanelOpen)}
         onToggleBottomPanel={() => setBottomPanelOpen(!bottomPanelOpen)}
+      />
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          style: {
+            background: 'rgba(20, 16, 45, 0.95)',
+            color: '#fff',
+            border: '1px solid var(--arix-border)',
+            backdropFilter: 'blur(12px)'
+          }
+        }}
       />
     </div>
   )

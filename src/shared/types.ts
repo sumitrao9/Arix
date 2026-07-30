@@ -18,5 +18,6 @@ export type ModuleName =
   | 'whiteboard'
   | 'assets'
   | 'plugins'
+  | 'git'
 export type ThemeMode = 'dark' | 'light'
 export type SubTab = 'leads' | 'crawl' | 'campaigns' | 'dedupe' | 'jobs' | 'analytics'

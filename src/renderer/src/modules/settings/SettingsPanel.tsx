@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { useUIStore } from '../../stores/ui.store'
 import { ipc } from '../../lib/ipc'
-import { TwitterPicker } from 'react-color'
+import { HexColorPicker } from 'react-colorful'
 import { Palette, Database, ShieldAlert, Puzzle } from 'lucide-react'
 
 const RULES = [
@@ -443,11 +443,10 @@ export const SettingsPanel: React.FC = () => {
             </div>
             {showColorPicker && (
               <div style={{ marginTop: 12 }}>
-                <TwitterPicker
+                <HexColorPicker
                   color={accentColor}
                   onChange={(c) => {
-                    setAccentColor(c.hex)
-                    setShowColorPicker(false)
+                    setAccentColor(c)
                   }}
                 />
               </div>

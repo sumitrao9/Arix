@@ -498,4 +498,44 @@ export function setupIpcHandlers(tabManager: TabManager, workspaceManager: Works
       return { success: false, error: e.message }
     }
   })
+
+  // --- Git IPC Handlers ---
+  ipcMain.handle('git:status', async () => {
+    const { GitService } = require('./services/git')
+    try {
+      return await GitService.getStatus()
+    } catch (e: any) {
+      return { error: e.message }
+    }
+  })
+
+  ipcMain.handle('git:log', async () => {
+    const { GitService } = require('./services/git')
+    try {
+      return await GitService.getLog()
+    } catch (e: any) {
+      return { error: e.message }
+    }
+  })
+
+  ipcMain.handle('git:getCredentials', () => {
+    const { GitService } = require('./services/git')
+    return GitService.getCredentials()
+  })
+
+  ipcMain.handle('git:saveCredentials', (_, { username, token }) => {
+    const { GitService } = require('./services/git')
+    GitService.saveCredentials(username, token)
+    return { success: true }
+  })
+
+  ipcMain.handle('git:commitAndPush', async (_, { message }) => {
+    const { GitService } = require('./services/git')
+    try {
+      return await GitService.commitAndPush(message)
+    } catch (e: any) {
+      return { success: false, error: e.message }
+    }
+  })
 }
+

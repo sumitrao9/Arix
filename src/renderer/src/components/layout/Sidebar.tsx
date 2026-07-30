@@ -122,6 +122,13 @@ export const Sidebar: React.FC = () => {
       isActive: (mod) => mod === 'plugins'
     },
     {
+      id: 'git',
+      label: 'Version Control (Git)',
+      icon: GitMerge,
+      action: () => setActiveModule('git'),
+      isActive: (mod) => mod === 'git'
+    },
+    {
       id: 'settings',
       label: 'Settings & Themes',
       icon: Settings,

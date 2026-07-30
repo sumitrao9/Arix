@@ -21,6 +21,7 @@ import { ReportsPanel } from '../../modules/reports/ReportsPanel'
 import { EmailAccountsPanel } from '../../modules/email-accounts/EmailAccountsPanel'
 import { AssetManagerPanel } from '../../modules/assets/AssetManagerPanel'
 import { PluginMarketplacePanel } from '../../modules/plugins/PluginMarketplacePanel'
+import { GitPanel } from '../../modules/git/GitPanel'
 import { useUIStore } from '../../stores/ui.store'
 
 const PANEL_MAP: Record<string, { component: string; title: string }> = {
@@ -42,7 +43,8 @@ const PANEL_MAP: Record<string, { component: string; title: string }> = {
   editor: { component: 'editorPanel', title: '{ } Editor' },
   whiteboard: { component: 'whiteboardPanel', title: '🎨 Whiteboard' },
   assets: { component: 'assetsPanel', title: '🗂️ Asset Manager' },
-  plugins: { component: 'pluginsPanel', title: '🔌 Plugin Marketplace' }
+  plugins: { component: 'pluginsPanel', title: '🔌 Plugin Marketplace' },
+  git: { component: 'gitPanel', title: '🌿 Git' }
 }
 
 const components = {
@@ -66,7 +68,8 @@ const components = {
   reportsPanel: () => <ReportsPanel />,
   emailAccountsPanel: () => <EmailAccountsPanel />,
   assetsPanel: () => <AssetManagerPanel />,
-  pluginsPanel: () => <PluginMarketplacePanel />
+  pluginsPanel: () => <PluginMarketplacePanel />,
+  gitPanel: () => <GitPanel />
 }
 
 export const DockLayout: React.FC = () => {

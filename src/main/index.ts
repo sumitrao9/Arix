@@ -1,10 +1,9 @@
-import { app, BrowserWindow, ipcMain, session, screen, Menu } from 'electron'
+import { app, BrowserWindow, ipcMain, screen, Menu } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { TabManager } from './tab-manager'
 import { setupIpcHandlers } from './ipc-handlers'
-import { ElectronBlocker } from '@ghostery/adblocker-electron'
 import { WorkspaceManager } from './workspace-manager'
 import { SessionManager } from './session-manager'
 import { PluginRegistry } from './plugin-registry'
@@ -110,10 +109,7 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  // Initialize Adblocker
-  ElectronBlocker.fromPrebuiltAdsAndTracking(fetch).then((blocker) => {
-    blocker.enableBlockingInSession(session.defaultSession)
-  })
+
 
   // SQLite DB client will load dynamically without auto-migration
 
