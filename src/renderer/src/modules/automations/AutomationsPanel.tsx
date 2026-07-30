@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react'
+import React, { useState, useRef, useCallback, useEffect } from 'react'
 import { Zap, Play, Pause, Plus, Trash2, GitBranch, Mail, Clock, CheckSquare } from 'lucide-react'
 
 interface NodePosition {
@@ -101,7 +101,7 @@ const NODE_H = 68
 
 export const AutomationsPanel: React.FC = () => {
   const [nodes, setNodes] = useState<WorkflowNode[]>(INITIAL_NODES)
-  const [connections] = useState<Connection[]>(INITIAL_CONNECTIONS)
+  const [connections, setConnections] = useState<Connection[]>(INITIAL_CONNECTIONS)
   const [workflowActive, setWorkflowActive] = useState(false)
   const [selectedNode, setSelectedNode] = useState<string | null>(null)
   const [dragging, setDragging] = useState<{ id: string; ox: number; oy: number } | null>(null)
@@ -111,6 +111,28 @@ export const AutomationsPanel: React.FC = () => {
   ])
   const [showPalette, setShowPalette] = useState(false)
   const canvasRef = useRef<HTMLDivElement>(null)
+
+  const loadWorkflow = async () => {
+    try {
+      const data = await (window as any).electron?.ipcRenderer.invoke('automations:load')
+      if (data && data.nodes && data.nodes.length > 0) {
+        setNodes(data.nodes)
+        setConnections(data.connections || [])
+      }
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  useEffect(() => {
+    loadWorkflow()
+  }, [])
+
+  useEffect(() => {
+    if (nodes !== INITIAL_NODES) {
+      ;(window as any).electron?.ipcRenderer.invoke('automations:save', { nodes, connections })
+    }
+  }, [nodes, connections])
 
   const handleMouseDown = (e: React.MouseEvent, id: string) => {
     e.stopPropagation()

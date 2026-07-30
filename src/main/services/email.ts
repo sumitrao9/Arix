@@ -145,4 +145,25 @@ export class EmailService {
 
     return subjects
   }
+
+  static async sendEmail(
+    account: { email: string; provider: string; authType: string; credentials: string },
+    to: string,
+    subject: string,
+    body: string
+  ): Promise<boolean> {
+    const transporter = this.createTransporter(account)
+    try {
+      await transporter.sendMail({
+        from: account.email,
+        to,
+        subject,
+        text: body
+      })
+      return true
+    } catch (err) {
+      console.error('Failed to send email:', err)
+      return false
+    }
+  }
 }

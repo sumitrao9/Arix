@@ -14,7 +14,6 @@
 
 function getSafeStorage() {
   try {
-    // eslint-disable-next-line global-require
     const electron = require('electron')
     return electron && electron.safeStorage ? electron.safeStorage : null
   } catch {

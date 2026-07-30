@@ -42,7 +42,7 @@ class GmailProvider extends ProviderBase {
 
   async _getOAuthClient() {
     if (this._oauth2Client) return this._oauth2Client
-    // eslint-disable-next-line global-require
+
     const { google } = require('googleapis')
     const client = new google.auth.OAuth2(
       this.creds.clientId,
@@ -58,7 +58,7 @@ class GmailProvider extends ProviderBase {
     if (!this._isOAuth) return this._getFallback().verify()
     try {
       const auth = await this._getOAuthClient()
-      // eslint-disable-next-line global-require
+
       const { google } = require('googleapis')
       const gmail = google.gmail({ version: 'v1', auth })
       await gmail.users.getProfile({ userId: 'me' })
@@ -72,7 +72,7 @@ class GmailProvider extends ProviderBase {
     if (!this._isOAuth) return this._getFallback().sendMail(mail)
     try {
       const auth = await this._getOAuthClient()
-      // eslint-disable-next-line global-require
+
       const { google } = require('googleapis')
       const gmail = google.gmail({ version: 'v1', auth })
       const headers = [

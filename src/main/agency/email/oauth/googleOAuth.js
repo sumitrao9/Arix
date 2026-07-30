@@ -43,7 +43,6 @@ async function runGoogleOAuthFlow({ clientId, clientSecret, openConsentWindow })
     }
   }
 
-  // eslint-disable-next-line global-require
   const { google } = require('googleapis')
 
   return new Promise((resolve) => {

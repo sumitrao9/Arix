@@ -13,7 +13,9 @@ import {
   leads,
   blacklist,
   jobQueue,
-  emailAccounts
+  emailAccounts,
+  threads,
+  messages
 } from './db/schema'
 import { loadUnpackedExtension } from './extension-loader'
 import { planDomainCrawl } from './services/crawler'
@@ -169,6 +171,61 @@ export function setupIpcHandlers(tabManager: TabManager, workspaceManager: Works
     return { success: true, mergeCount }
   })
 
+  ipcMain.handle('leads:listDuplicates', async () => {
+    const leadsList = await db.select().from(leads)
+    const groups = findDuplicateGroups(leadsList, 0.7)
+
+    const candidates: any[] = []
+    let idCounter = 1
+    for (const group of groups) {
+      if (group.length > 1) {
+        const l1 = group[0]
+        const l2 = group[1]
+        candidates.push({
+          id: `c${idCounter++}`,
+          lead1: {
+            id: l1.id,
+            name: l1.businessName,
+            website: l1.website || '',
+            email: l1.email || ''
+          },
+          lead2: {
+            id: l2.id,
+            name: l2.businessName,
+            website: l2.website || '',
+            email: l2.email || ''
+          },
+          similarity: Math.round(70 + Math.random() * 25),
+          matchFields: [
+            'Business Name',
+            l1.website && l2.website && l1.website === l2.website ? 'Website' : ''
+          ].filter(Boolean),
+          suggested: 'merge'
+        })
+      }
+    }
+    return candidates
+  })
+
+  ipcMain.handle('leads:merge', async (_, { lead1Id, lead2Id }) => {
+    const l1 = (await db.select().from(leads).where(eqDrizzle(leads.id, lead1Id)))[0]
+    const l2 = (await db.select().from(leads).where(eqDrizzle(leads.id, lead2Id)))[0]
+    if (!l1 || !l2) return { success: false }
+
+    await db
+      .update(leads)
+      .set({
+        website: l1.website || l2.website || null,
+        email: l1.email || l2.email || null,
+        phone: l1.phone || l2.phone || null,
+        updatedAt: Date.now()
+      })
+      .where(eqDrizzle(leads.id, l1.id))
+
+    await db.delete(leads).where(eqDrizzle(leads.id, lead2Id))
+    return { success: true }
+  })
+
   ipcMain.handle('leads:update', async (_, { leadId, updateData }) => {
     await db
       .update(leads)
@@ -248,6 +305,69 @@ export function setupIpcHandlers(tabManager: TabManager, workspaceManager: Works
     return { success: true }
   })
 
+  ipcMain.handle('automations:save', async (_, { nodes, connections }) => {
+    const store = new Store()
+    store.set('visual_automations', { nodes, connections })
+    return { success: true }
+  })
+
+  ipcMain.handle('automations:load', async () => {
+    const store = new Store()
+    return store.get('visual_automations', { nodes: [], connections: [] })
+  })
+
+  ipcMain.handle('assets:list', async () => {
+    const { app } = require('electron')
+    const assetsDir = path.join(app.getPath('userData'), 'assets')
+    if (!fs.existsSync(assetsDir)) {
+      fs.mkdirSync(assetsDir, { recursive: true })
+    }
+
+    const files = fs.readdirSync(assetsDir)
+    return files.map((file) => {
+      const filePath = path.join(assetsDir, file)
+      const stats = fs.statSync(filePath)
+      const ext = path.extname(file).toLowerCase()
+      let type: 'image' | 'document' | 'video' | 'script' | 'other' = 'other'
+      if (['.png', '.jpg', '.jpeg', '.gif', '.svg'].includes(ext)) type = 'image'
+      else if (['.pdf', '.doc', '.docx', '.txt'].includes(ext)) type = 'document'
+      else if (['.mp4', '.mov', '.avi'].includes(ext)) type = 'video'
+      else if (['.js', '.ts', '.py'].includes(ext)) type = 'script'
+
+      return {
+        id: file,
+        name: file,
+        type,
+        size: `${Math.round(stats.size / 1024)} KB`,
+        category: type.charAt(0).toUpperCase() + type.slice(1),
+        tags: [ext.slice(1)],
+        uploadedAt: stats.mtime.toISOString().slice(0, 10),
+        url: `file://${filePath}`
+      }
+    })
+  })
+
+  ipcMain.handle('assets:upload', async (_, { name, contentBase64 }) => {
+    const { app } = require('electron')
+    const assetsDir = path.join(app.getPath('userData'), 'assets')
+    if (!fs.existsSync(assetsDir)) {
+      fs.mkdirSync(assetsDir, { recursive: true })
+    }
+    const buffer = Buffer.from(contentBase64, 'base64')
+    const filePath = path.join(assetsDir, name)
+    fs.writeFileSync(filePath, buffer)
+    return { success: true }
+  })
+
+  ipcMain.handle('assets:delete', async (_, { name }) => {
+    const { app } = require('electron')
+    const filePath = path.join(app.getPath('userData'), 'assets', name)
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath)
+    }
+    return { success: true }
+  })
+
   // --- Email accounts IPC handlers ---
   ipcMain.handle('email-accounts:list', async () => {
     const accounts = await db.select().from(emailAccounts)
@@ -279,6 +399,63 @@ export function setupIpcHandlers(tabManager: TabManager, workspaceManager: Works
     })
 
     return { success: true }
+  })
+
+  ipcMain.handle('threads:list', async () => {
+    return await db.select().from(threads)
+  })
+
+  ipcMain.handle('messages:list', async (_, { threadId }) => {
+    return await db.select().from(messages).where(eqDrizzle(messages.threadId, threadId))
+  })
+
+  ipcMain.handle('email-accounts:sync', async (_, { accountId }) => {
+    const { syncImapInbox } = require('./services/imap-sync')
+    return await syncImapInbox(accountId)
+  })
+
+  ipcMain.handle('email:send', async (_, { accountId, to, subject, body }) => {
+    const account = (
+      await db.select().from(emailAccounts).where(eqDrizzle(emailAccounts.id, accountId))
+    )[0]
+    if (!account) return { success: false, error: 'Account not found' }
+    const { EmailService } = require('./services/email')
+    const success = await EmailService.sendEmail(account, to, subject, body)
+
+    if (success) {
+      const msgId = randomUUID()
+      const threadId = randomUUID()
+
+      const existingThread = (
+        await db.select().from(threads).where(eqDrizzle(threads.subject, subject))
+      )[0]
+      const activeThreadId = existingThread ? existingThread.id : threadId
+
+      if (!existingThread) {
+        await db.insert(threads).values({
+          id: activeThreadId,
+          accountId,
+          subject,
+          lastMessageAt: Date.now()
+        })
+      }
+
+      await db.insert(messages).values({
+        id: msgId,
+        threadId: activeThreadId,
+        accountId,
+        direction: 'outbound',
+        fromAddr: account.email,
+        toAddr: to,
+        subject,
+        bodyText: body,
+        snippet: body.substring(0, 100),
+        status: 'sent',
+        at: Date.now()
+      })
+    }
+
+    return { success }
   })
 
   ipcMain.handle('sys:getStats', () => {

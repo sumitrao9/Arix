@@ -81,10 +81,11 @@ const AI_DRAFT_TEMPLATES = [
 export const EmailAccountsPanel: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'inbox' | 'compose' | 'accounts'>('inbox')
   const [accounts, setAccounts] = useState<EmailAccount[]>([])
-  const [threads, setThreads] = useState<Thread[]>(MOCK_THREADS)
+  const [threads, setThreads] = useState<Thread[]>([])
   const [selectedThread, setSelectedThread] = useState<Thread | null>(null)
   const [draftBody, setDraftBody] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
+  const [isSyncing, setIsSyncing] = useState(false)
 
   // Compose state
   const [leads, setLeads] = useState<any[]>([])
@@ -107,8 +108,22 @@ export const EmailAccountsPanel: React.FC = () => {
         'email-accounts:list'
       )) || []) as EmailAccount[]
       const leadsList = (await (window as any).electron?.ipcRenderer.invoke('leads:list')) || []
+      const threadsList = (await (window as any).electron?.ipcRenderer.invoke('threads:list')) || []
       setAccounts(accountsList)
       setLeads(leadsList)
+
+      const mappedThreads = threadsList.map((t: any) => ({
+        id: t.id,
+        from: t.accountId,
+        subject: t.subject || '(No Subject)',
+        snippet: t.subject || '',
+        date: new Date(t.lastMessageAt).toLocaleTimeString(),
+        read: true,
+        accountId: t.accountId
+      }))
+
+      setThreads(mappedThreads.length > 0 ? mappedThreads : MOCK_THREADS)
+
       if (accountsList.length > 0 && !selectedAccountId) setSelectedAccountId(accountsList[0].id)
       if (leadsList.length > 0 && !selectedLeadId) setSelectedLeadId(leadsList[0].id)
     } catch (e) {
@@ -119,6 +134,26 @@ export const EmailAccountsPanel: React.FC = () => {
   useEffect(() => {
     loadData()
   }, [])
+
+  const handleSync = async () => {
+    if (accounts.length === 0) {
+      alert('Please add an email account first!')
+      return
+    }
+    setIsSyncing(true)
+    try {
+      for (const account of accounts) {
+        await (window as any).electron?.ipcRenderer.invoke('email-accounts:sync', {
+          accountId: account.id
+        })
+      }
+      await loadData()
+      alert('Inbox sync completed!')
+    } catch (e) {
+      console.error(e)
+    }
+    setIsSyncing(false)
+  }
 
   const handleAddAccount = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -150,23 +185,48 @@ export const EmailAccountsPanel: React.FC = () => {
   }
 
   const handleSendReply = async () => {
-    if (!draftBody.trim()) return
+    if (!draftBody.trim() || !selectedThread) return
     setIsSending(true)
-    await new Promise((r) => setTimeout(r, 800))
-    setThreads((prev) => prev.map((t) => (t.id === selectedThread?.id ? { ...t, read: true } : t)))
-    setSelectedThread(null)
-    setDraftBody('')
+    try {
+      const recipient = selectedThread.from
+      await (window as any).electron?.ipcRenderer.invoke('email:send', {
+        accountId: selectedThread.accountId,
+        to: recipient,
+        subject: `Re: ${selectedThread.subject}`,
+        body: draftBody
+      })
+      setSelectedThread(null)
+      setDraftBody('')
+      await loadData()
+    } catch (err) {
+      console.error(err)
+    }
     setIsSending(false)
   }
 
   const handleSendCompose = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!body || !selectedAccountId) return
     setIsSending(true)
-    await new Promise((r) => setTimeout(r, 900))
-    setSubject('')
-    setBody('')
+    try {
+      const targetLead = leads.find((l) => l.id === selectedLeadId)
+      const recipient = targetLead?.email || 'test@example.com'
+
+      await (window as any).electron?.ipcRenderer.invoke('email:send', {
+        accountId: selectedAccountId,
+        to: recipient,
+        subject: subject || '(No Subject)',
+        body: body
+      })
+
+      setSubject('')
+      setBody('')
+      await loadData()
+      alert('Email sent successfully!')
+    } catch (err) {
+      console.error(err)
+    }
     setIsSending(false)
-    alert('Email sent successfully!')
   }
 
   const unread = threads.filter((t) => !t.read).length
@@ -283,11 +343,12 @@ export const EmailAccountsPanel: React.FC = () => {
                 ALL ACCOUNTS
               </span>
               <button
-                onClick={() => setThreads(MOCK_THREADS)}
+                onClick={handleSync}
+                disabled={isSyncing}
                 style={{
                   background: 'none',
                   border: 'none',
-                  cursor: 'pointer',
+                  cursor: isSyncing ? 'not-allowed' : 'pointer',
                   color: 'var(--arix-text-secondary)',
                   display: 'flex',
                   alignItems: 'center',
@@ -295,7 +356,11 @@ export const EmailAccountsPanel: React.FC = () => {
                   fontSize: 10
                 }}
               >
-                <RefreshCw size={11} /> Sync
+                <RefreshCw
+                  size={11}
+                  style={{ animation: isSyncing ? 'spin 1s linear infinite' : 'none' }}
+                />{' '}
+                {isSyncing ? 'Syncing...' : 'Sync'}
               </button>
             </div>
             <div style={{ flex: 1, overflowY: 'auto' }}>

@@ -26,7 +26,6 @@ async function runOutlookOAuthFlow({ clientId, clientSecret, tenantId, openConse
     }
   }
 
-  // eslint-disable-next-line global-require
   const msal = require('@azure/msal-node')
   const authority = `https://login.microsoftonline.com/${tenantId || 'common'}`
 

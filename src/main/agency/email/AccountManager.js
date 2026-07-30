@@ -164,7 +164,6 @@ class AccountManager {
         // Legacy file used electron safeStorage directly (base64 blob) —
         // decrypt with the same mechanism credentialStore uses under the hood.
         try {
-          // eslint-disable-next-line global-require
           const electron = require('electron')
           if (electron.safeStorage.isEncryptionAvailable()) {
             appPassword = electron.safeStorage.decryptString(

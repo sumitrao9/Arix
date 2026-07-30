@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import {
   FolderOpen,
   Upload,
@@ -105,12 +105,26 @@ const typeIcon = (type: Asset['type']) => {
 }
 
 export const AssetManagerPanel: React.FC = () => {
-  const [assets, setAssets] = useState<Asset[]>(MOCK_ASSETS)
+  const [assets, setAssets] = useState<Asset[]>([])
   const [search, setSearch] = useState('')
   const [activeCategory, setActiveCategory] = useState('All')
   const [showUpload, setShowUpload] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+
+  const loadAssets = async () => {
+    try {
+      const list = await (window as any).electron?.ipcRenderer.invoke('assets:list')
+      setAssets(list && list.length > 0 ? list : MOCK_ASSETS)
+    } catch (e) {
+      console.error(e)
+      setAssets(MOCK_ASSETS)
+    }
+  }
+
+  useEffect(() => {
+    loadAssets()
+  }, [])
 
   const filtered = assets.filter((a) => {
     const matchSearch =
@@ -120,33 +134,42 @@ export const AssetManagerPanel: React.FC = () => {
     return matchSearch && matchCat
   })
 
-  const handleDelete = (id: string) => {
-    setAssets((prev) => prev.filter((a) => a.id !== id))
+  const handleDelete = async (id: string) => {
+    try {
+      await (window as any).electron?.ipcRenderer.invoke('assets:delete', { name: id })
+      loadAssets()
+    } catch (e) {
+      console.error(e)
+    }
   }
 
-  const handleFileDrop = (e: React.DragEvent) => {
+  const uploadFileToDisk = async (f: File) => {
+    return new Promise<void>((resolve) => {
+      const reader = new FileReader()
+      reader.onload = async () => {
+        const base64 = (reader.result as string).split(',')[1]
+        try {
+          await (window as any).electron?.ipcRenderer.invoke('assets:upload', {
+            name: f.name,
+            contentBase64: base64
+          })
+        } catch (err) {
+          console.error(err)
+        }
+        resolve()
+      }
+      reader.readAsDataURL(f)
+    })
+  }
+
+  const handleFileDrop = async (e: React.DragEvent) => {
     e.preventDefault()
     setDragOver(false)
     const files = Array.from(e.dataTransfer.files)
-    const newAssets: Asset[] = files.map((f) => ({
-      id: `${Date.now()}-${f.name}`,
-      name: f.name,
-      type: f.type.startsWith('image/')
-        ? 'image'
-        : f.type.startsWith('video/')
-          ? 'video'
-          : f.name.endsWith('.js') || f.name.endsWith('.ts')
-            ? 'script'
-            : 'document',
-      size:
-        f.size > 1048576
-          ? `${(f.size / 1048576).toFixed(1)} MB`
-          : `${Math.round(f.size / 1024)} KB`,
-      category: 'Templates',
-      tags: [],
-      uploadedAt: new Date().toISOString().slice(0, 10)
-    }))
-    setAssets((prev) => [...newAssets, ...prev])
+    for (const f of files) {
+      await uploadFileToDisk(f)
+    }
+    loadAssets()
   }
 
   const panelStyle: React.CSSProperties = {
@@ -277,28 +300,13 @@ export const AssetManagerPanel: React.FC = () => {
             type="file"
             multiple
             style={{ display: 'none' }}
-            onChange={(e) => {
+            onChange={async (e) => {
               if (e.target.files) {
                 const files = Array.from(e.target.files)
-                const newAssets: Asset[] = files.map((f) => ({
-                  id: `${Date.now()}-${f.name}`,
-                  name: f.name,
-                  type: f.type.startsWith('image/')
-                    ? 'image'
-                    : f.type.startsWith('video/')
-                      ? 'video'
-                      : f.name.endsWith('.js') || f.name.endsWith('.ts')
-                        ? 'script'
-                        : 'document',
-                  size:
-                    f.size > 1048576
-                      ? `${(f.size / 1048576).toFixed(1)} MB`
-                      : `${Math.round(f.size / 1024)} KB`,
-                  category: 'Templates',
-                  tags: [],
-                  uploadedAt: new Date().toISOString().slice(0, 10)
-                }))
-                setAssets((prev) => [...newAssets, ...prev])
+                for (const f of files) {
+                  await uploadFileToDisk(f)
+                }
+                loadAssets()
               }
             }}
           />

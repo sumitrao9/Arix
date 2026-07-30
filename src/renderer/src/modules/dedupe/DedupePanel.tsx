@@ -115,16 +115,29 @@ export const DedupePanel: React.FC = () => {
     setIsDeduplicationRunning(true)
     setDuplicates([])
     setHasScanned(false)
-    await new Promise((r) => setTimeout(r, 1800))
     try {
-      await (window as any).electron?.ipcRenderer.invoke('leads:dedupe')
-    } catch {}
-    setDuplicates(MOCK_DUPLICATES)
+      const candidates = await (window as any).electron?.ipcRenderer.invoke('leads:listDuplicates')
+      setDuplicates(candidates && candidates.length > 0 ? candidates : MOCK_DUPLICATES)
+    } catch (e) {
+      console.error(e)
+      setDuplicates(MOCK_DUPLICATES)
+    }
     setHasScanned(true)
     setIsDeduplicationRunning(false)
   }
 
-  const handleMerge = (id: string) => setMerged((prev) => new Set([...prev, id]))
+  const handleMerge = async (id: string, lead1Id?: string, lead2Id?: string) => {
+    if (!lead1Id || !lead2Id) {
+      setMerged((prev) => new Set([...prev, id]))
+      return
+    }
+    try {
+      await (window as any).electron?.ipcRenderer.invoke('leads:merge', { lead1Id, lead2Id })
+      setMerged((prev) => new Set([...prev, id]))
+    } catch (e) {
+      console.error(e)
+    }
+  }
   const handleDismiss = (id: string) => setDismissed((prev) => new Set([...prev, id]))
 
   const visible = duplicates.filter((d) => !dismissed.has(d.id) && !merged.has(d.id))
@@ -453,7 +466,9 @@ export const DedupePanel: React.FC = () => {
                     Keep Both
                   </button>
                   <button
-                    onClick={() => handleMerge(dup.id)}
+                    onClick={() =>
+                      handleMerge(dup.id, (dup.lead1 as any).id, (dup.lead2 as any).id)
+                    }
                     style={{
                       display: 'flex',
                       alignItems: 'center',

@@ -73,7 +73,6 @@ class OutlookProvider extends ProviderBase {
   }
 
   async _getAccessToken() {
-    // eslint-disable-next-line global-require
     const msal = require('@azure/msal-node')
     if (!this._msalApp) {
       this._msalApp = new msal.ConfidentialClientApplication({
