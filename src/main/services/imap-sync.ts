@@ -34,6 +34,10 @@ export async function syncImapInbox(
     logger: false
   })
 
+  client.on('error', (err: any) => {
+    console.error('[imap-sync] IMAP connection error:', err)
+  })
+
   try {
     await client.connect()
     const lock = await client.getMailboxLock('INBOX')

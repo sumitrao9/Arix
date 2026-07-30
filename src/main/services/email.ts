@@ -119,6 +119,10 @@ export class EmailService {
       logger: false
     })
 
+    client.on('error', (err: any) => {
+      console.error('[email-service] IMAP connection error:', err)
+    })
+
     const subjects: string[] = []
 
     await client.connect()
