@@ -9,8 +9,11 @@
   --arix-border: rgba(255, 255, 255, 0.08);
   --arix-border-hover: rgba(255, 255, 255, 0.1);
   --arix-font-sans: 'Inter', system-ui, sans-serif;
+  --arix-radius: 8px;
+  --arix-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
   color-scheme: dark;
 }
+
 [data-theme='light'] {
   --arix-bg: #ffffff;
   --arix-bg-surface: #f5f5f7;
@@ -22,7 +25,42 @@
   color-scheme: light;
 }
 
-/* Responsive Layout Utilities */
+/* Glassmorphism theme extras */
+[data-theme='glassmorphism'] {
+  --arix-bg: rgba(8, 6, 18, 0.92);
+  --arix-bg-surface: rgba(255, 255, 255, 0.06);
+  --arix-bg-elevated: rgba(255, 255, 255, 0.1);
+  --arix-bg-hover: rgba(255, 255, 255, 0.08);
+  --arix-border: rgba(255, 255, 255, 0.15);
+}
+
+[data-theme='neon-cyberpunk'] {
+  --arix-bg: #000000;
+  --arix-bg-surface: #0a0a0a;
+  --arix-bg-elevated: #111111;
+  --arix-bg-hover: rgba(0, 255, 204, 0.05);
+  --arix-accent: #00ffcc;
+  --arix-text-primary: #e0ffe8;
+  --arix-text-secondary: rgba(0, 255, 204, 0.5);
+  --arix-border: rgba(0, 255, 204, 0.2);
+  color-scheme: dark;
+}
+
+[data-theme='nordic'] {
+  --arix-bg: #2e3440;
+  --arix-bg-surface: #3b4252;
+  --arix-bg-elevated: #434c5e;
+  --arix-bg-hover: rgba(136, 192, 208, 0.1);
+  --arix-accent: #88c0d0;
+  --arix-text-primary: #eceff4;
+  --arix-text-secondary: #d8dee9;
+  --arix-border: rgba(136, 192, 208, 0.2);
+  color-scheme: dark;
+}
+
+/* =========================================
+   Responsive Layout Utilities
+   ========================================= */
 * {
   box-sizing: border-box;
 }
@@ -30,7 +68,7 @@
 body {
   margin: 0;
   padding: 0;
-  overflow: hidden; /* Prevent page-level scrollbars */
+  overflow: hidden;
   font-family: var(--arix-font-sans);
 }
 
@@ -63,7 +101,7 @@ body {
   overflow-x: hidden;
 }
 
-/* Scrollbar styles for cleaner dashboards */
+/* Scrollbar styles */
 .arix-sidebar::-webkit-scrollbar,
 .scroll-container::-webkit-scrollbar {
   width: 6px;
@@ -73,6 +111,92 @@ body {
 .scroll-container::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.1);
   border-radius: 3px;
+}
+
+/* =========================================
+   Soft shadows & hover states (Phase 1 TODO)
+   ========================================= */
+.arix-card {
+  background: var(--arix-bg-elevated);
+  border: 1px solid var(--arix-border);
+  border-radius: var(--arix-radius);
+  box-shadow: var(--arix-shadow);
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.15s ease;
+}
+
+.arix-card:hover {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  border-color: var(--arix-border-hover);
+}
+
+.arix-btn {
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease,
+    box-shadow 0.2s ease;
+}
+
+.arix-btn:hover {
+  transform: translateY(-1px);
+}
+
+.arix-btn:active {
+  transform: translateY(0);
+}
+
+/* =========================================
+   Smooth panel transitions
+   ========================================= */
+.arix-panel-enter {
+  animation: panelSlideIn 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes panelSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Node canvas animation for automations */
+@keyframes nodeGlow {
+  0%, 100% { box-shadow: 0 0 8px rgba(99, 102, 241, 0.3); }
+  50% { box-shadow: 0 0 20px rgba(99, 102, 241, 0.6); }
+}
+
+/* =========================================
+   Neon Cyberpunk theme extras
+   ========================================= */
+[data-theme='neon-cyberpunk'] .arix-card {
+  box-shadow: 0 0 8px rgba(0, 255, 204, 0.1);
+  border-color: rgba(0, 255, 204, 0.2);
+}
+
+[data-theme='neon-cyberpunk'] .arix-card:hover {
+  box-shadow: 0 0 20px rgba(0, 255, 204, 0.25);
+  border-color: rgba(0, 255, 204, 0.4);
+}
+
+/* =========================================
+   Nordic theme extras
+   ========================================= */
+[data-theme='nordic'] body {
+  background: #2e3440;
+}
+
+/* =========================================
+   Glassmorphism theme extras
+   ========================================= */
+[data-theme='glassmorphism'] .arix-card {
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
 }
 
 @media (max-width: 768px) {
@@ -86,4 +210,16 @@ body {
     opacity: 0;
     pointer-events: none;
   }
+}
+
+/* =========================================
+   Sync animation
+   ========================================= */
+@keyframes syncPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.sync-syncing {
+  animation: syncPulse 1.2s ease-in-out infinite;
 }

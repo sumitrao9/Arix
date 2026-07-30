@@ -16,5 +16,7 @@ export type ModuleName =
   | 'terminal'
   | 'editor'
   | 'whiteboard'
+  | 'assets'
+  | 'plugins'
 export type ThemeMode = 'dark' | 'light'
 export type SubTab = 'leads' | 'crawl' | 'campaigns' | 'dedupe' | 'jobs' | 'analytics'

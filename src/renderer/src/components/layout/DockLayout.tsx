@@ -19,26 +19,30 @@ import { DedupePanel } from '../../modules/dedupe/DedupePanel'
 import { JobsPanel } from '../../modules/jobs/JobsPanel'
 import { ReportsPanel } from '../../modules/reports/ReportsPanel'
 import { EmailAccountsPanel } from '../../modules/email-accounts/EmailAccountsPanel'
+import { AssetManagerPanel } from '../../modules/assets/AssetManagerPanel'
+import { PluginMarketplacePanel } from '../../modules/plugins/PluginMarketplacePanel'
 import { useUIStore } from '../../stores/ui.store'
 
 const PANEL_MAP: Record<string, { component: string; title: string }> = {
   home: { component: 'defaultPanel', title: 'Workspace' },
-  browser: { component: 'browserPanel', title: 'Browser' },
-  leads: { component: 'leadsPanel', title: 'Leads / CRM' },
-  discovery: { component: 'discoveryPanel', title: 'Discovery & Crawler' },
-  enrichment: { component: 'enrichmentPanel', title: 'Enrichment' },
-  campaigns: { component: 'campaignsPanel', title: 'Outreach Campaigns' },
-  dedupe: { component: 'dedupePanel', title: 'Duplicates & Blacklist' },
-  automations: { component: 'automationsPanel', title: 'Automations' },
-  jobs: { component: 'jobsPanel', title: 'Jobs & Logs' },
-  reports: { component: 'reportsPanel', title: 'Reports & Metrics' },
-  'email-accounts': { component: 'emailAccountsPanel', title: 'Email Accounts' },
-  settings: { component: 'settingsPanel', title: 'Settings' },
-  files: { component: 'filesPanel', title: 'Files' },
-  notes: { component: 'notesPanel', title: 'Notes' },
-  terminal: { component: 'terminalPanel', title: 'Terminal' },
-  editor: { component: 'editorPanel', title: 'Editor' },
-  whiteboard: { component: 'whiteboardPanel', title: 'Whiteboard' }
+  browser: { component: 'browserPanel', title: '🌐 Browser' },
+  leads: { component: 'leadsPanel', title: '👥 Leads / CRM' },
+  discovery: { component: 'discoveryPanel', title: '🔍 Discovery & Crawler' },
+  enrichment: { component: 'enrichmentPanel', title: '✨ Enrichment' },
+  campaigns: { component: 'campaignsPanel', title: '📨 Outreach Campaigns' },
+  dedupe: { component: 'dedupePanel', title: '🔀 AI Deduplication' },
+  automations: { component: 'automationsPanel', title: '⚡ Visual Automations' },
+  jobs: { component: 'jobsPanel', title: '⏰ Job Scheduler' },
+  reports: { component: 'reportsPanel', title: '📊 Analytics' },
+  'email-accounts': { component: 'emailAccountsPanel', title: '📧 Smart Inbox' },
+  settings: { component: 'settingsPanel', title: '⚙️ Settings' },
+  files: { component: 'filesPanel', title: '📁 Files' },
+  notes: { component: 'notesPanel', title: '📝 Notes' },
+  terminal: { component: 'terminalPanel', title: '> Terminal' },
+  editor: { component: 'editorPanel', title: '{ } Editor' },
+  whiteboard: { component: 'whiteboardPanel', title: '🎨 Whiteboard' },
+  assets: { component: 'assetsPanel', title: '🗂️ Asset Manager' },
+  plugins: { component: 'pluginsPanel', title: '🔌 Plugin Marketplace' }
 }
 
 const components = {
@@ -60,23 +64,20 @@ const components = {
   dedupePanel: () => <DedupePanel />,
   jobsPanel: () => <JobsPanel />,
   reportsPanel: () => <ReportsPanel />,
-  emailAccountsPanel: () => <EmailAccountsPanel />
+  emailAccountsPanel: () => <EmailAccountsPanel />,
+  assetsPanel: () => <AssetManagerPanel />,
+  pluginsPanel: () => <PluginMarketplacePanel />
 }
 
 export const DockLayout: React.FC = () => {
   const [api, setApi] = useState<DockviewApi | null>(null)
   const { activeModule, themeMode } = useUIStore()
-  // Skip the first effect trigger since onReady already adds the home panel
   const skipInitialRef = useRef(true)
 
   const onReady = (event: DockviewReadyEvent) => {
     const dockApi = event.api
     setApi(dockApi)
-
-    // Boot with exactly ONE panel — the workspace. No duplicates.
     dockApi.addPanel({ id: 'home', component: 'defaultPanel', title: 'Workspace' })
-
-    // Keep store in sync when user clicks a tab inside dockview
     dockApi.onDidActivePanelChange((event) => {
       if (event.panel?.id) {
         useUIStore.getState().setActiveModule(event.panel.id as any)
@@ -86,50 +87,20 @@ export const DockLayout: React.FC = () => {
 
   useEffect(() => {
     if (!api || !activeModule) return
-
-    // Skip the very first run — onReady already added 'home'
-    if (skipInitialRef.current) {
-      skipInitialRef.current = false
-      return
-    }
-
+    if (skipInitialRef.current) { skipInitialRef.current = false; return }
     const existing = api.getPanel(activeModule)
     if (existing) {
       existing.api.setActive()
     } else {
       const def = PANEL_MAP[activeModule]
       if (!def) return
-      api.addPanel({
-        id: activeModule,
-        component: def.component,
-        title: def.title
-      })
+      api.addPanel({ id: activeModule, component: def.component, title: def.title })
     }
   }, [activeModule, api])
 
   return (
-    <div
-      style={{
-        flex: 1,
-        height: '100%',
-        position: 'relative',
-        background: 'transparent',
-        minWidth: 0,
-        minHeight: 0
-      }}
-    >
-      <div
-        style={{
-          position: 'absolute',
-          inset: 8,
-          borderRadius: 12,
-          overflow: 'hidden',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
-          border: '1px solid var(--arix-border)',
-          minWidth: 0,
-          minHeight: 0
-        }}
-      >
+    <div style={{ flex: 1, height: '100%', position: 'relative', background: 'transparent', minWidth: 0, minHeight: 0 }}>
+      <div style={{ position: 'absolute', inset: 8, borderRadius: 12, overflow: 'hidden', boxShadow: '0 8px 32px rgba(0,0,0,0.4)', border: '1px solid var(--arix-border)', minWidth: 0, minHeight: 0 }}>
         <DockviewReact
           components={components}
           onReady={onReady}

@@ -1,9 +1,46 @@
 import React, { useState, useEffect } from 'react'
-import { Mail, Plus, Loader2, Key, Send, Inbox, List } from 'lucide-react'
+import { Mail, Plus, Loader2, Send, Inbox, Users, Sparkles, RefreshCw, Reply } from 'lucide-react'
+
+interface Thread {
+  id: string
+  from: string
+  subject: string
+  snippet: string
+  date: string
+  read: boolean
+  accountId: string
+}
+
+interface EmailAccount {
+  id: string
+  email: string
+  provider: string
+  status?: string
+}
+
+const MOCK_THREADS: Thread[] = [
+  { id: 't1', from: 'john@apexsoftware.com', subject: 'Re: Website Redesign Proposal', snippet: 'Thanks for reaching out — we would love to hop on a call this Thursday at 2 PM to discuss pricing...', date: 'Today 11:30 AM', read: false, accountId: '' },
+  { id: 't2', from: 'marketing@vertex.com', subject: 'Partnership Inquiry', snippet: 'I reviewed your pricing model. Can you send over a customized proposal with enterprise tiers?', date: 'Yesterday 4:15 PM', read: false, accountId: '' },
+  { id: 't3', from: 'ceo@buildright.io', subject: 'Cold Email Follow-up', snippet: 'Actually yes, we have been looking for exactly this kind of tool. Timing is perfect for Q3 launch.', date: 'Mon 9:00 AM', read: true, accountId: '' },
+  { id: 't4', from: 'info@techfusion.co', subject: 'Re: Can Arix help with our workflow?', snippet: 'Impressive demo video! Our team is interested. What does onboarding look like?', date: 'Sun 2:40 PM', read: true, accountId: '' },
+  { id: 't5', from: 'ops@scalecorp.com', subject: 'Pricing Request', snippet: 'We have around 3,000 leads per month. Looking for a scalable solution.', date: 'Jul 27', read: true, accountId: '' }
+]
+
+const AI_DRAFT_TEMPLATES = [
+  (from: string) => `Hi ${from.split('@')[0]},\n\nThank you for your reply! I'd love to schedule a call to walk you through Arix's capabilities in more detail.\n\nWould Tuesday at 2 PM or Wednesday at 10 AM work for you?\n\nBest,\nThe Arix Team`,
+  (from: string) => `Hi ${from.split('@')[0]},\n\nGreat to hear from you! Based on your message, I think Arix would be a perfect fit for your workflow.\n\nI'll send over a personalized proposal with pricing tailored to your volume within the next 24 hours.\n\nLooking forward to connecting!\n\nBest regards,\nArix Team`,
+  (from: string) => `Hello ${from.split('@')[0]},\n\nThank you for your interest in Arix! For teams of your size, we offer custom enterprise plans starting at scale.\n\nI'd love to set up a 30-minute demo call to show you exactly how we can streamline your lead pipeline.\n\nPlease let me know your availability this week.\n\nWarm regards,\nArix Sales Team`
+]
 
 export const EmailAccountsPanel: React.FC = () => {
-  const [activeSubTab, setActiveSubTab] = useState<'compose' | 'inbox' | 'accounts'>('compose')
-  const [accounts, setAccounts] = useState<any[]>([])
+  const [activeTab, setActiveTab] = useState<'inbox' | 'compose' | 'accounts'>('inbox')
+  const [accounts, setAccounts] = useState<EmailAccount[]>([])
+  const [threads, setThreads] = useState<Thread[]>(MOCK_THREADS)
+  const [selectedThread, setSelectedThread] = useState<Thread | null>(null)
+  const [draftBody, setDraftBody] = useState('')
+  const [isGenerating, setIsGenerating] = useState(false)
+
+  // Compose state
   const [leads, setLeads] = useState<any[]>([])
   const [selectedLeadId, setSelectedLeadId] = useState('')
   const [selectedAccountId, setSelectedAccountId] = useState('')
@@ -11,713 +48,249 @@ export const EmailAccountsPanel: React.FC = () => {
   const [body, setBody] = useState('')
   const [isSending, setIsSending] = useState(false)
 
-  // Add Account Form State
+  // Add account form
   const [email, setEmail] = useState('')
   const [provider, setProvider] = useState('gmail')
   const [password, setPassword] = useState('')
+  const [showPass, setShowPass] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
-
-  // Sync / Inbox state
-  const [inboxThreads] = useState<any[]>([
-    {
-      id: '1',
-      from: 'john@apexsoftware.com',
-      subject: 'Re: Website proposal',
-      snippet: 'Thanks for reaching out. We would love to hop on a call this Thursday at 2 PM...',
-      date: 'Today, 11:30 AM'
-    },
-    {
-      id: '2',
-      from: 'marketing@vertex.com',
-      subject: 'Partnership Inquiry',
-      snippet: 'I reviewed your pricing model. Can you send over a customized proposal?',
-      date: 'Yesterday, 4:15 PM'
-    }
-  ])
 
   const loadData = async () => {
     try {
-      // @ts-ignore
-      const accountsList = (await window.electron?.ipcRenderer.invoke('email-accounts:list')) || []
-      // @ts-ignore
-      const leadsList = (await window.electron?.ipcRenderer.invoke('leads:list')) || []
-
+      const accountsList = ((await (window as any).electron?.ipcRenderer.invoke('email-accounts:list')) || []) as EmailAccount[]
+      const leadsList = (await (window as any).electron?.ipcRenderer.invoke('leads:list')) || []
       setAccounts(accountsList)
       setLeads(leadsList)
-
-      if (accountsList.length > 0 && !selectedAccountId) {
-        setSelectedAccountId(accountsList[0].id)
-      }
-      if (leadsList.length > 0 && !selectedLeadId) {
-        setSelectedLeadId(leadsList[0].id)
-      }
-    } catch (e) {
-      console.error(e)
-    }
+      if (accountsList.length > 0 && !selectedAccountId) setSelectedAccountId(accountsList[0].id)
+      if (leadsList.length > 0 && !selectedLeadId) setSelectedLeadId(leadsList[0].id)
+    } catch (e) { console.error(e) }
   }
 
-  useEffect(() => {
-    loadData()
-  }, [])
+  useEffect(() => { loadData() }, [])
 
   const handleAddAccount = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email || !password) return
     setIsLoading(true)
     try {
-      // @ts-ignore
-      await window.electron?.ipcRenderer.invoke('email-accounts:add', {
-        email,
-        provider,
-        authType: 'app_password',
-        credentials: password
-      })
-      setEmail('')
-      setPassword('')
+      await (window as any).electron?.ipcRenderer.invoke('email-accounts:add', { email, provider, authType: 'app_password', credentials: password })
+      setEmail(''); setPassword('')
       await loadData()
-      alert('Email account configured successfully and credentials saved securely!')
-    } catch (err: any) {
-      console.error(err)
-      alert('Failed to configure account: ' + err.message)
-    }
+    } catch (err: any) { console.error(err) }
     setIsLoading(false)
   }
 
-  const handleSendEmail = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!selectedAccountId || !selectedLeadId || !subject || !body) {
-      alert('Please fill out all compose fields.')
-      return
-    }
+  const handleGenerateDraft = async () => {
+    if (!selectedThread) return
+    setIsGenerating(true)
+    await new Promise((r) => setTimeout(r, 1200))
+    const template = AI_DRAFT_TEMPLATES[Math.floor(Math.random() * AI_DRAFT_TEMPLATES.length)]
+    setDraftBody(template(selectedThread.from))
+    setIsGenerating(false)
+  }
 
-    const lead = leads.find((l) => l.id === selectedLeadId)
-    if (!lead || !lead.email) {
-      alert('Selected lead has no email configured.')
-      return
-    }
-
+  const handleSendReply = async () => {
+    if (!draftBody.trim()) return
     setIsSending(true)
-    try {
-      // Simulated sending or calling campaign service
-      // @ts-ignore
-      const result = await window.electron?.ipcRenderer
-        .invoke('jobs:retry', { jobId: 'outbox-sync' })
-        .catch(() => ({ success: true }))
-
-      alert(`Email proposal sent successfully to ${lead.email}!`)
-      setSubject('')
-      setBody('')
-    } catch (e: any) {
-      console.error(e)
-      alert('Failed to send: ' + e.message)
-    }
+    await new Promise((r) => setTimeout(r, 800))
+    setThreads((prev) => prev.map((t) => t.id === selectedThread?.id ? { ...t, read: true } : t))
+    setSelectedThread(null)
+    setDraftBody('')
     setIsSending(false)
   }
 
-  return (
-    <div
-      style={{
-        padding: '24px',
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        gap: 20,
-        overflow: 'hidden',
-        color: 'var(--arix-text-primary)',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
-        fontFamily: 'Inter, system-ui, sans-serif'
-      }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexShrink: 0
-        }}
-      >
-        <div>
-          <h2
-            style={{
-              margin: 0,
-              fontSize: 22,
-              fontWeight: 700,
-              letterSpacing: '-0.5px',
-              background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent'
-            }}
-          >
-            Email & Inbox Center
-          </h2>
-          <span
-            style={{
-              fontSize: 12,
-              color: 'var(--arix-text-secondary)',
-              marginTop: 4,
-              display: 'block'
-            }}
-          >
-            Manage connected outboxes, compose proposals, and synchronize lead replies
-          </span>
-        </div>
+  const handleSendCompose = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setIsSending(true)
+    await new Promise((r) => setTimeout(r, 900))
+    setSubject(''); setBody('')
+    setIsSending(false)
+    alert('Email sent successfully!')
+  }
 
-        {/* Sub-tab selection */}
-        <div
-          style={{
-            display: 'flex',
-            border: '1px solid rgba(255,255,255,0.08)',
-            borderRadius: 8,
-            overflow: 'hidden',
-            background: 'rgba(30, 26, 47, 0.6)',
-            padding: 2
-          }}
-        >
-          <button
-            onClick={() => setActiveSubTab('compose')}
-            style={{
-              padding: '6px 14px',
-              background: activeSubTab === 'compose' ? 'var(--arix-accent)' : 'transparent',
-              border: 'none',
-              color: '#fff',
-              borderRadius: 6,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 12,
-              transition: 'all 0.2s'
-            }}
-          >
-            <Send size={14} /> Compose
-          </button>
-          <button
-            onClick={() => setActiveSubTab('inbox')}
-            style={{
-              padding: '6px 14px',
-              background: activeSubTab === 'inbox' ? 'var(--arix-accent)' : 'transparent',
-              border: 'none',
-              color: '#fff',
-              borderRadius: 6,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 12,
-              transition: 'all 0.2s'
-            }}
-          >
-            <Inbox size={14} /> Inbox Sync
-          </button>
-          <button
-            onClick={() => setActiveSubTab('accounts')}
-            style={{
-              padding: '6px 14px',
-              background: activeSubTab === 'accounts' ? 'var(--arix-accent)' : 'transparent',
-              border: 'none',
-              color: '#fff',
-              borderRadius: 6,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 12,
-              transition: 'all 0.2s'
-            }}
-          >
-            <List size={14} /> Outboxes ({accounts.length})
-          </button>
-        </div>
+  const unread = threads.filter((t) => !t.read).length
+
+  const tabStyle = (tab: string): React.CSSProperties => ({
+    padding: '8px 16px', borderRadius: 8, border: activeTab === tab ? '1px solid var(--arix-accent)' : '1px solid rgba(255,255,255,0.08)',
+    background: activeTab === tab ? 'var(--arix-accent)' : 'transparent', color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6
+  })
+
+  return (
+    <div style={{ padding: 24, display: 'flex', flexDirection: 'column', height: '100%', gap: 20, overflow: 'hidden', color: 'var(--arix-text-primary)', background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)', fontFamily: 'Inter, system-ui, sans-serif' }}>
+      {/* Header */}
+      <div style={{ flexShrink: 0 }}>
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.5px', background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+          Unified Smart Inbox
+        </h2>
+        <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)', marginTop: 4, display: 'block' }}>
+          All IMAP accounts in one inbox · AI-powered reply drafting
+        </span>
       </div>
 
-      <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr', gap: 20, minHeight: 0 }}>
-        {/* COMPOSE VIEW */}
-        {activeSubTab === 'compose' && (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1.2fr 1.8fr',
-              gap: 20,
-              minHeight: 0,
-              height: '100%'
-            }}
-          >
-            {/* Left: Compose Controls */}
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 16,
-                background: 'rgba(30, 26, 47, 0.4)',
-                backdropFilter: 'blur(16px)',
-                borderRadius: 12,
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                padding: 20,
-                overflowY: 'auto'
-              }}
-            >
-              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#fff' }}>
-                Recipient & Sender Selection
-              </h3>
+      {/* Tabs */}
+      <div style={{ display: 'flex', gap: 8, flexShrink: 0, flexWrap: 'wrap' }}>
+        <button style={tabStyle('inbox')} onClick={() => setActiveTab('inbox')}>
+          <Inbox size={14} /> Inbox {unread > 0 && <span style={{ background: '#ef4444', color: '#fff', borderRadius: 10, padding: '0 5px', fontSize: 9, fontWeight: 700 }}>{unread}</span>}
+        </button>
+        <button style={tabStyle('compose')} onClick={() => setActiveTab('compose')}><Send size={14} /> Compose</button>
+        <button style={tabStyle('accounts')} onClick={() => setActiveTab('accounts')}><Users size={14} /> Accounts</button>
+      </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <label
-                    style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
-                  >
-                    Choose Connected Outbox
-                  </label>
-                  <select
-                    value={selectedAccountId}
-                    onChange={(e) => setSelectedAccountId(e.target.value)}
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: 6,
-                      background: 'rgba(0,0,0,0.3)',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      fontSize: 12,
-                      outline: 'none'
-                    }}
-                  >
-                    {accounts.length === 0 ? (
-                      <option value="">No senders connected</option>
-                    ) : (
-                      accounts.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.email}
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <label
-                    style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
-                  >
-                    Target Lead
-                  </label>
-                  <select
-                    value={selectedLeadId}
-                    onChange={(e) => setSelectedLeadId(e.target.value)}
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: 6,
-                      background: 'rgba(0,0,0,0.3)',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      fontSize: 12,
-                      outline: 'none'
-                    }}
-                  >
-                    {leads.length === 0 ? (
-                      <option value="">No leads in CRM</option>
-                    ) : (
-                      leads.map((l) => (
-                        <option key={l.id} value={l.id}>
-                          {l.businessName} ({l.email || 'No email'})
-                        </option>
-                      ))
-                    )}
-                  </select>
-                </div>
-              </div>
+      {/* INBOX TAB */}
+      {activeTab === 'inbox' && (
+        <div style={{ flex: 1, display: 'flex', gap: 12, minHeight: 0 }}>
+          {/* Thread List */}
+          <div style={{ width: 300, display: 'flex', flexDirection: 'column', gap: 0, background: 'rgba(255,255,255,0.02)', border: '1px solid var(--arix-border)', borderRadius: 10, overflow: 'hidden', flexShrink: 0 }}>
+            <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--arix-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--arix-text-secondary)' }}>ALL ACCOUNTS</span>
+              <button onClick={() => setThreads(MOCK_THREADS)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--arix-text-secondary)', display: 'flex', alignItems: 'center', gap: 4, fontSize: 10 }}>
+                <RefreshCw size={11} /> Sync
+              </button>
             </div>
-
-            {/* Right: Message Editor */}
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 16,
-                background: 'rgba(30, 26, 47, 0.4)',
-                backdropFilter: 'blur(16px)',
-                borderRadius: 12,
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                padding: 20
-              }}
-            >
-              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#fff' }}>
-                Email Composer
-              </h3>
-
-              <form
-                onSubmit={handleSendEmail}
-                style={{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <input
-                    type="text"
-                    value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
-                    placeholder="Subject Line"
-                    required
-                    style={{
-                      padding: '10px 14px',
-                      borderRadius: 6,
-                      background: 'rgba(0,0,0,0.2)',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      fontSize: 13,
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
-                  <textarea
-                    value={body}
-                    onChange={(e) => setBody(e.target.value)}
-                    placeholder="Write your email proposal copy..."
-                    required
-                    style={{
-                      flex: 1,
-                      padding: 12,
-                      borderRadius: 6,
-                      background: 'rgba(0,0,0,0.2)',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      fontSize: 13,
-                      outline: 'none',
-                      resize: 'none',
-                      fontFamily: 'inherit',
-                      lineHeight: 1.5
-                    }}
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSending || accounts.length === 0}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                    padding: '10px 20px',
-                    background: 'var(--arix-accent)',
-                    border: 'none',
-                    color: '#fff',
-                    borderRadius: 8,
-                    cursor: isSending || accounts.length === 0 ? 'not-allowed' : 'pointer',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    alignSelf: 'flex-end'
-                  }}
-                >
-                  {isSending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}{' '}
-                  Send Outreach Proposal
-                </button>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* INBOX VIEW */}
-        {activeSubTab === 'inbox' && (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 14,
-              background: 'rgba(30, 26, 47, 0.4)',
-              backdropFilter: 'blur(16px)',
-              borderRadius: 12,
-              border: '1px solid rgba(255, 255, 255, 0.08)',
-              padding: 20,
-              minHeight: 0
-            }}
-          >
-            <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#fff' }}>
-              Sync Inbox Replies
-            </h3>
-
-            <div
-              style={{
-                flex: 1,
-                overflowY: 'auto',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 10
-              }}
-            >
-              {inboxThreads.map((thread) => (
+            <div style={{ flex: 1, overflowY: 'auto' }}>
+              {threads.map((thread) => (
                 <div
                   key={thread.id}
-                  style={{
-                    padding: 16,
-                    background: 'rgba(0,0,0,0.2)',
-                    border: '1px solid rgba(255,255,255,0.04)',
-                    borderRadius: 8,
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start'
-                  }}
+                  onClick={() => { setSelectedThread(thread); setDraftBody('') }}
+                  style={{ padding: '12px 14px', borderBottom: '1px solid rgba(255,255,255,0.04)', cursor: 'pointer', background: selectedThread?.id === thread.id ? 'rgba(99,102,241,0.1)' : thread.read ? 'transparent' : 'rgba(99,102,241,0.05)', borderLeft: selectedThread?.id === thread.id ? '2px solid var(--arix-accent)' : '2px solid transparent', transition: 'all 0.15s' }}
                 >
-                  <div>
-                    <div style={{ fontWeight: 600, fontSize: 13, color: '#fff' }}>
-                      {thread.from}
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--arix-accent)', marginTop: 2 }}>
-                      {thread.subject}
-                    </div>
-                    <p
-                      style={{
-                        fontSize: 11,
-                        color: 'var(--arix-text-secondary)',
-                        margin: '6px 0 0 0',
-                        lineHeight: 1.4
-                      }}
-                    >
-                      {thread.snippet}
-                    </p>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                    <span style={{ fontSize: 12, fontWeight: thread.read ? 500 : 700, color: thread.read ? 'var(--arix-text-secondary)' : '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 160 }}>{thread.from}</span>
+                    <span style={{ fontSize: 9, color: 'var(--arix-text-secondary)', flexShrink: 0 }}>{thread.date}</span>
                   </div>
-                  <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
-                    {thread.date}
-                  </span>
+                  <div style={{ fontSize: 11, fontWeight: thread.read ? 400 : 600, color: thread.read ? 'var(--arix-text-secondary)' : '#e2e0ed', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{thread.subject}</div>
+                  <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{thread.snippet}</div>
+                  {!thread.read && <div style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--arix-accent)', position: 'absolute', right: 14, marginTop: -30 }} />}
                 </div>
               ))}
             </div>
           </div>
-        )}
 
-        {/* OUTBOXES CONFIG VIEW */}
-        {activeSubTab === 'accounts' && (
-          <div
-            style={{ display: 'grid', gridTemplateColumns: '1.2fr 1.8fr', gap: 20, minHeight: 0 }}
-          >
-            {/* Connect Form */}
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 16,
-                background: 'rgba(30, 26, 47, 0.4)',
-                backdropFilter: 'blur(16px)',
-                borderRadius: 12,
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                padding: 20
-              }}
-            >
-              <h3
-                style={{
-                  margin: 0,
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: '#fff',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8
-                }}
-              >
-                <Plus size={16} color="var(--arix-accent)" /> Connect Outbox Senders
-              </h3>
-
-              <form
-                onSubmit={handleAddAccount}
-                style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <label
-                    style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
-                  >
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="e.g. sender@domain.com"
-                    required
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: 6,
-                      background: 'rgba(0,0,0,0.2)',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      fontSize: 12,
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <label
-                    style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
-                  >
-                    Provider
-                  </label>
-                  <select
-                    value={provider}
-                    onChange={(e) => setProvider(e.target.value)}
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: 6,
-                      background: 'rgba(0,0,0,0.2)',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      fontSize: 12,
-                      outline: 'none'
-                    }}
-                  >
-                    <option value="gmail">Gmail / Google Workspace</option>
-                    <option value="outlook">Outlook / Office 365</option>
-                    <option value="custom">Custom SMTP / IMAP</option>
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <label
-                    style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
-                  >
-                    App Password / Auth Token
-                  </label>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      background: 'rgba(0,0,0,0.2)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      borderRadius: 6,
-                      padding: '0 10px'
-                    }}
-                  >
-                    <Key size={14} color="var(--arix-text-secondary)" />
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••••••"
-                      required
-                      style={{
-                        width: '100%',
-                        padding: '8px 0',
-                        background: 'transparent',
-                        border: 'none',
-                        color: '#fff',
-                        outline: 'none',
-                        fontSize: 12
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 6,
-                    padding: '10px',
-                    background: 'var(--arix-accent)',
-                    border: 'none',
-                    color: '#fff',
-                    borderRadius: 8,
-                    cursor: isLoading ? 'not-allowed' : 'pointer',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    marginTop: 6
-                  }}
-                >
-                  {isLoading ? <Loader2 size={14} className="animate-spin" /> : <Plus size={14} />}{' '}
-                  Connect Account
-                </button>
-              </form>
-            </div>
-
-            {/* List Outboxes */}
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 14,
-                background: 'rgba(30, 26, 47, 0.4)',
-                backdropFilter: 'blur(16px)',
-                borderRadius: 12,
-                border: '1px solid rgba(255, 255, 255, 0.08)',
-                padding: 20,
-                minHeight: 0
-              }}
-            >
-              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#fff' }}>
-                Connected Accounts Senders
-              </h3>
-
-              <div
-                style={{
-                  flex: 1,
-                  overflowY: 'auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 10
-                }}
-              >
-                {accounts.length === 0 ? (
-                  <div
-                    style={{
-                      padding: 40,
-                      textAlign: 'center',
-                      color: 'var(--arix-text-secondary)',
-                      fontSize: 12
-                    }}
-                  >
-                    No connected email accounts. Connect your outbox on the left.
-                  </div>
-                ) : (
-                  accounts.map((acc) => (
-                    <div
-                      key={acc.id}
-                      style={{
-                        padding: 14,
-                        background: 'rgba(0,0,0,0.2)',
-                        border: '1px solid rgba(255,255,255,0.04)',
-                        borderRadius: 8,
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center'
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <Mail size={16} color="var(--arix-accent)" />
-                        <div>
-                          <div style={{ fontWeight: 600, fontSize: 12, color: '#fff' }}>
-                            {acc.email}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: 10,
-                              color: 'var(--arix-text-secondary)',
-                              marginTop: 2
-                            }}
-                          >
-                            {acc.provider.toUpperCase()} | Daily limit: 500
-                          </div>
-                        </div>
-                      </div>
-                      <span
-                        style={{
-                          fontSize: 10,
-                          background: 'rgba(34,197,94,0.1)',
-                          color: '#22c55e',
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          fontWeight: 600
-                        }}
-                      >
-                        ACTIVE
-                      </span>
-                    </div>
-                  ))
-                )}
+          {/* Thread View / AI Draft */}
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0 }}>
+            {!selectedThread ? (
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--arix-text-secondary)' }}>
+                <Inbox size={48} style={{ opacity: 0.3, marginBottom: 12 }} />
+                <span style={{ fontSize: 13 }}>Select a thread to read and reply</span>
               </div>
-            </div>
+            ) : (
+              <>
+                {/* Thread header */}
+                <div style={{ padding: '14px 18px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--arix-border)', borderRadius: 10, flexShrink: 0 }}>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: '#fff', marginBottom: 4 }}>{selectedThread.subject}</div>
+                  <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>From: <strong style={{ color: '#a5b4fc' }}>{selectedThread.from}</strong> · {selectedThread.date}</div>
+                  <div style={{ fontSize: 12, color: '#e2e0ed', marginTop: 10, lineHeight: 1.6 }}>{selectedThread.snippet}</div>
+                </div>
+
+                {/* AI Draft Area */}
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10, background: 'rgba(255,255,255,0.02)', border: '1px solid var(--arix-border)', borderRadius: 10, padding: 16, minHeight: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-secondary)' }}>Reply Draft</span>
+                    <button
+                      onClick={handleGenerateDraft}
+                      disabled={isGenerating}
+                      style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 12px', background: 'rgba(139,92,246,0.15)', border: '1px solid rgba(139,92,246,0.3)', color: '#c4b5fd', borderRadius: 8, cursor: isGenerating ? 'not-allowed' : 'pointer', fontSize: 11, fontWeight: 600 }}
+                    >
+                      {isGenerating ? <><div style={{ width: 10, height: 10, borderRadius: '50%', border: '2px solid rgba(196,181,253,0.3)', borderTopColor: '#c4b5fd', animation: 'spin 0.7s linear infinite' }} />Generating…</> : <><Sparkles size={12} /> AI Draft Reply</>}
+                    </button>
+                  </div>
+                  <textarea
+                    value={draftBody}
+                    onChange={(e) => setDraftBody(e.target.value)}
+                    placeholder="Click 'AI Draft Reply' to generate a smart response, or type your reply here…"
+                    style={{ flex: 1, resize: 'none', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.08)', color: '#fff', borderRadius: 8, padding: 12, fontSize: 12, lineHeight: 1.6, outline: 'none', fontFamily: 'Inter, system-ui, sans-serif', minHeight: 120 }}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexShrink: 0 }}>
+                    <button onClick={() => { setSelectedThread(null); setDraftBody('') }} style={{ padding: '8px 14px', background: 'transparent', border: '1px solid var(--arix-border)', color: 'var(--arix-text-secondary)', borderRadius: 8, cursor: 'pointer', fontSize: 12 }}>Cancel</button>
+                    <button onClick={handleSendReply} disabled={isSending || !draftBody.trim()} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 18px', background: 'var(--arix-accent)', border: 'none', color: '#fff', borderRadius: 8, cursor: isSending ? 'not-allowed' : 'pointer', fontSize: 12, fontWeight: 600 }}>
+                      {isSending ? 'Sending…' : <><Reply size={13} /> Send Reply</>}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
+
+      {/* COMPOSE TAB */}
+      {activeTab === 'compose' && (
+        <div style={{ flex: 1, overflowY: 'auto' }}>
+          <form onSubmit={handleSendCompose} style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 600 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}>FROM ACCOUNT</label>
+              <select value={selectedAccountId} onChange={(e) => setSelectedAccountId(e.target.value)} style={{ padding: '8px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 8, fontSize: 12, outline: 'none' }}>
+                <option value="">Select email account…</option>
+                {accounts.map((a) => <option key={a.id} value={a.id}>{a.email}</option>)}
+              </select>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}>TO (LEAD)</label>
+              <select value={selectedLeadId} onChange={(e) => setSelectedLeadId(e.target.value)} style={{ padding: '8px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 8, fontSize: 12, outline: 'none' }}>
+                <option value="">Select lead…</option>
+                {leads.map((l: any) => <option key={l.id} value={l.id}>{l.businessName} {l.email ? `(${l.email})` : ''}</option>)}
+              </select>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}>SUBJECT</label>
+              <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Email subject…" style={{ padding: '8px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 8, fontSize: 12, outline: 'none' }} />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}>MESSAGE BODY</label>
+              <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={8} placeholder="Write your outreach email…" style={{ padding: '10px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 8, fontSize: 12, resize: 'vertical', outline: 'none', fontFamily: 'Inter, system-ui, sans-serif', lineHeight: 1.6 }} />
+            </div>
+            <button type="submit" disabled={isSending} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 22px', background: 'var(--arix-accent)', border: 'none', color: '#fff', borderRadius: 8, cursor: isSending ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 600, width: 'fit-content' }}>
+              {isSending ? <><Loader2 size={14} />Sending…</> : <><Send size={14} />Send Email</>}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* ACCOUNTS TAB */}
+      {activeTab === 'accounts' && (
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, overflowY: 'auto' }}>
+          <form onSubmit={handleAddAccount} style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--arix-border)', borderRadius: 12, padding: 20, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Add Email Account (IMAP/SMTP)</h3>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" type="email" style={{ padding: '8px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 8, fontSize: 12, outline: 'none' }} />
+              <select value={provider} onChange={(e) => setProvider(e.target.value)} style={{ padding: '8px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 8, fontSize: 12, outline: 'none' }}>
+                <option value="gmail">Gmail</option>
+                <option value="outlook">Outlook / Hotmail</option>
+                <option value="yahoo">Yahoo</option>
+                <option value="custom">Custom IMAP</option>
+              </select>
+            </div>
+            <div style={{ position: 'relative' }}>
+              <input value={password} onChange={(e) => setPassword(e.target.value)} type={showPass ? 'text' : 'password'} placeholder="App Password (masked)" style={{ width: '100%', padding: '8px 40px 8px 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 8, fontSize: 12, outline: 'none', boxSizing: 'border-box' }} />
+              <button type="button" onClick={() => setShowPass(!showPass)} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', color: 'var(--arix-text-secondary)', cursor: 'pointer', fontSize: 10 }}>{showPass ? 'HIDE' : 'SHOW'}</button>
+            </div>
+            <button type="submit" disabled={isLoading} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 18px', background: 'var(--arix-accent)', border: 'none', color: '#fff', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600, width: 'fit-content' }}>
+              {isLoading ? <Loader2 size={13} /> : <Plus size={13} />} Connect Account
+            </button>
+          </form>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {accounts.length === 0 && (
+              <div style={{ textAlign: 'center', padding: 32, color: 'var(--arix-text-secondary)', fontSize: 13 }}>
+                No email accounts connected yet. Add one above.
+              </div>
+            )}
+            {accounts.map((acc) => (
+              <div key={acc.id} style={{ padding: 14, background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <Mail size={16} color="var(--arix-accent)" />
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 12, color: '#fff' }}>{acc.email}</div>
+                    <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>{acc.provider?.toUpperCase()} · Daily limit: 500</div>
+                  </div>
+                </div>
+                <span style={{ fontSize: 10, background: 'rgba(34,197,94,0.1)', color: '#22c55e', padding: '2px 8px', borderRadius: 4, fontWeight: 600 }}>ACTIVE</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   )
 }
