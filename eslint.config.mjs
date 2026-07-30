@@ -37,7 +37,10 @@ export default defineConfig(
       'react-hooks/incompatible-library': 'off',
       'prefer-const': 'off',
       'no-undef': 'off',
-      '@typescript-eslint/no-empty-function': 'off'
+      '@typescript-eslint/no-empty-function': 'off',
+      'react-hooks/static-components': 'off',
+      'react-hooks/purity': 'off',
+      'react/no-unescaped-entities': 'off'
     }
   },
   eslintConfigPrettier

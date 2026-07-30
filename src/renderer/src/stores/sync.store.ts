@@ -21,10 +21,8 @@ export const useSyncStore = create<SyncState>((set, get) => ({
   isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
 
   setSyncStatus: (status) => set({ status }),
-  addPendingChange: () =>
-    set((s) => ({ pendingChanges: s.pendingChanges + 1, status: 'syncing' })),
-  clearPendingChanges: () =>
-    set({ pendingChanges: 0, status: 'synced', lastSyncAt: Date.now() }),
+  addPendingChange: () => set((s) => ({ pendingChanges: s.pendingChanges + 1, status: 'syncing' })),
+  clearPendingChanges: () => set({ pendingChanges: 0, status: 'synced', lastSyncAt: Date.now() }),
   setOnline: (isOnline) => {
     set({ isOnline, status: isOnline ? 'synced' : 'offline' })
     if (isOnline && get().pendingChanges > 0) {

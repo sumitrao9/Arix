@@ -71,7 +71,11 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         )
       case 'error':
         return (
-          <div style={{ ...itemStyle, color: '#ef4444' }} title="Sync error — will retry" onClick={triggerSync}>
+          <div
+            style={{ ...itemStyle, color: '#ef4444' }}
+            title="Sync error — will retry"
+            onClick={triggerSync}
+          >
             <AlertCircle size={12} />
             <span>Sync Error</span>
           </div>
@@ -80,7 +84,9 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         return (
           <div
             style={{ ...itemStyle, color: '#22c55e' }}
-            title={lastSyncAt ? `Last synced: ${new Date(lastSyncAt).toLocaleTimeString()}` : 'Synced'}
+            title={
+              lastSyncAt ? `Last synced: ${new Date(lastSyncAt).toLocaleTimeString()}` : 'Synced'
+            }
             onClick={triggerSync}
           >
             <Cloud size={12} />
@@ -120,8 +126,18 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <SyncIndicator />
         {/* Online indicator */}
         <div style={{ ...itemStyle, gap: 4 }}>
-          <div style={{ width: 6, height: 6, borderRadius: '50%', background: isOnline ? '#22c55e' : '#ef4444', boxShadow: isOnline ? '0 0 4px #22c55e' : 'none' }} />
-          <span style={{ color: isOnline ? '#22c55e' : '#ef4444' }}>{isOnline ? 'Online' : 'Offline'}</span>
+          <div
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: '50%',
+              background: isOnline ? '#22c55e' : '#ef4444',
+              boxShadow: isOnline ? '0 0 4px #22c55e' : 'none'
+            }}
+          />
+          <span style={{ color: isOnline ? '#22c55e' : '#ef4444' }}>
+            {isOnline ? 'Online' : 'Offline'}
+          </span>
         </div>
       </div>
 
@@ -140,7 +156,11 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           style={rightPanelOpen ? activePanelStyle : itemStyle}
           onClick={onToggleRightPanel}
           onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
-          onMouseOut={(e) => (e.currentTarget.style.background = rightPanelOpen ? 'rgba(255,255,255,0.1)' : 'transparent')}
+          onMouseOut={(e) =>
+            (e.currentTarget.style.background = rightPanelOpen
+              ? 'rgba(255,255,255,0.1)'
+              : 'transparent')
+          }
         >
           <PanelRight size={13} />
         </div>
@@ -148,7 +168,11 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           style={bottomPanelOpen ? activePanelStyle : itemStyle}
           onClick={onToggleBottomPanel}
           onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
-          onMouseOut={(e) => (e.currentTarget.style.background = bottomPanelOpen ? 'rgba(255,255,255,0.1)' : 'transparent')}
+          onMouseOut={(e) =>
+            (e.currentTarget.style.background = bottomPanelOpen
+              ? 'rgba(255,255,255,0.1)'
+              : 'transparent')
+          }
         >
           <PanelBottom size={13} />
         </div>

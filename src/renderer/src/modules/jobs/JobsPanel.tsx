@@ -1,5 +1,14 @@
 import React, { useState, useEffect } from 'react'
-import { RefreshCw, Gauge, Shield, Clock, Play, Pause, AlertCircle, CheckCircle2 } from 'lucide-react'
+import {
+  RefreshCw,
+  Gauge,
+  Shield,
+  Clock,
+  Play,
+  Pause,
+  AlertCircle,
+  CheckCircle2
+} from 'lucide-react'
 
 interface RateLimitConfig {
   tokensPerSecond: number
@@ -21,18 +30,49 @@ export const JobsPanel: React.FC = () => {
   const [engineRunning, setEngineRunning] = useState(true)
   const [tokens, setTokens] = useState(10)
   const [scheduledJobs, setScheduledJobs] = useState([
-    { id: 'sj1', name: 'Google Maps Scrape Cycle', cron: 'Every 6 hours', nextRun: '14:30', status: 'scheduled', priority: 'high' },
-    { id: 'sj2', name: 'Lead Enrichment Batch', cron: 'Daily 09:00', nextRun: '09:00 tomorrow', status: 'scheduled', priority: 'medium' },
-    { id: 'sj3', name: 'IMAP Inbox Sync', cron: 'Every 15 min', nextRun: '5 min', status: 'running', priority: 'low' },
-    { id: 'sj4', name: 'Outreach Campaign Delivery', cron: 'Mon-Fri 10:00 AM', nextRun: 'Tomorrow 10:00', status: 'paused', priority: 'high' }
+    {
+      id: 'sj1',
+      name: 'Google Maps Scrape Cycle',
+      cron: 'Every 6 hours',
+      nextRun: '14:30',
+      status: 'scheduled',
+      priority: 'high'
+    },
+    {
+      id: 'sj2',
+      name: 'Lead Enrichment Batch',
+      cron: 'Daily 09:00',
+      nextRun: '09:00 tomorrow',
+      status: 'scheduled',
+      priority: 'medium'
+    },
+    {
+      id: 'sj3',
+      name: 'IMAP Inbox Sync',
+      cron: 'Every 15 min',
+      nextRun: '5 min',
+      status: 'running',
+      priority: 'low'
+    },
+    {
+      id: 'sj4',
+      name: 'Outreach Campaign Delivery',
+      cron: 'Mon-Fri 10:00 AM',
+      nextRun: 'Tomorrow 10:00',
+      status: 'paused',
+      priority: 'high'
+    }
   ])
 
   const loadJobs = async () => {
     setIsLoading(true)
     try {
-      const list = ((await (window as any).electron?.ipcRenderer.invoke('jobs:list')) || []) as any[]
+      const list = ((await (window as any).electron?.ipcRenderer.invoke('jobs:list')) ||
+        []) as any[]
       setJobs(list)
-    } catch (e) { console.error(e) }
+    } catch (e) {
+      console.error(e)
+    }
     setIsLoading(false)
   }
 
@@ -51,67 +91,214 @@ export const JobsPanel: React.FC = () => {
     try {
       await (window as any).electron?.ipcRenderer.invoke('jobs:retry', { jobId })
       loadJobs()
-    } catch (e) { console.error(e) }
+    } catch (e) {
+      console.error(e)
+    }
   }
 
   const statusColor = (status: string) => {
     switch (status) {
-      case 'running': return '#22c55e'
-      case 'scheduled': return '#3b82f6'
-      case 'paused': return '#f59e0b'
-      case 'failed': return '#ef4444'
-      default: return '#a09cbb'
+      case 'running':
+        return '#22c55e'
+      case 'scheduled':
+        return '#3b82f6'
+      case 'paused':
+        return '#f59e0b'
+      case 'failed':
+        return '#ef4444'
+      default:
+        return '#a09cbb'
     }
   }
 
-  const priorityColor = (p: string) => p === 'high' ? '#ef4444' : p === 'medium' ? '#f59e0b' : '#3b82f6'
+  const priorityColor = (p: string) =>
+    p === 'high' ? '#ef4444' : p === 'medium' ? '#f59e0b' : '#3b82f6'
 
   const tabStyle = (tab: string): React.CSSProperties => ({
-    padding: '8px 16px', borderRadius: 8, border: activeTab === tab ? '1px solid var(--arix-accent)' : '1px solid rgba(255,255,255,0.08)',
-    background: activeTab === tab ? 'var(--arix-accent)' : 'transparent', color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6
+    padding: '8px 16px',
+    borderRadius: 8,
+    border: activeTab === tab ? '1px solid var(--arix-accent)' : '1px solid rgba(255,255,255,0.08)',
+    background: activeTab === tab ? 'var(--arix-accent)' : 'transparent',
+    color: '#fff',
+    cursor: 'pointer',
+    fontSize: 12,
+    fontWeight: 600,
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6
   })
 
   const tokenPercent = (tokens / rateLimiter.burstCapacity) * 100
 
   return (
-    <div style={{ padding: 20, display: 'flex', flexDirection: 'column', height: '100%', gap: 16, overflow: 'hidden', color: 'var(--arix-text-primary)', background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)' }}>
+    <div
+      style={{
+        padding: 20,
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        gap: 16,
+        overflow: 'hidden',
+        color: 'var(--arix-text-primary)',
+        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)'
+      }}
+    >
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexShrink: 0
+        }}
+      >
         <div>
-          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700, background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Smart Job Scheduler</h2>
-          <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>Token-bucket rate limiting, auto back-off, and scheduled pipeline management</span>
+          <h2
+            style={{
+              margin: 0,
+              fontSize: 20,
+              fontWeight: 700,
+              background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent'
+            }}
+          >
+            Smart Job Scheduler
+          </h2>
+          <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
+            Token-bucket rate limiting, auto back-off, and scheduled pipeline management
+          </span>
         </div>
-        <button onClick={loadJobs} disabled={isLoading} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 8, cursor: 'pointer', fontSize: 12 }}>
+        <button
+          onClick={loadJobs}
+          disabled={isLoading}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '8px 14px',
+            background: 'rgba(255,255,255,0.05)',
+            border: '1px solid var(--arix-border)',
+            color: '#fff',
+            borderRadius: 8,
+            cursor: 'pointer',
+            fontSize: 12
+          }}
+        >
           <RefreshCw size={13} /> Refresh
         </button>
       </div>
 
       {/* Tabs */}
       <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-        <button style={tabStyle('queue')} onClick={() => setActiveTab('queue')}><Clock size={14} /> Job Queue</button>
-        <button style={tabStyle('ratelimit')} onClick={() => setActiveTab('ratelimit')}><Gauge size={14} /> Rate Limiter</button>
+        <button style={tabStyle('queue')} onClick={() => setActiveTab('queue')}>
+          <Clock size={14} /> Job Queue
+        </button>
+        <button style={tabStyle('ratelimit')} onClick={() => setActiveTab('ratelimit')}>
+          <Gauge size={14} /> Rate Limiter
+        </button>
       </div>
 
       {/* JOB QUEUE TAB */}
       {activeTab === 'queue' && (
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0 }}>
           {/* Scheduled Jobs */}
-          <div style={{ background: 'var(--arix-bg-surface)', border: '1px solid var(--arix-border)', borderRadius: 12, overflow: 'hidden', flexShrink: 0 }}>
-            <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--arix-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--arix-text-secondary)' }}>SCHEDULED JOBS</span>
-              <span style={{ fontSize: 10, color: '#22c55e', background: 'rgba(34,197,94,0.1)', padding: '2px 8px', borderRadius: 4, fontWeight: 600 }}>{scheduledJobs.filter((j) => j.status === 'running').length} RUNNING</span>
+          <div
+            style={{
+              background: 'var(--arix-bg-surface)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 12,
+              overflow: 'hidden',
+              flexShrink: 0
+            }}
+          >
+            <div
+              style={{
+                padding: '10px 16px',
+                borderBottom: '1px solid var(--arix-border)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}
+            >
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--arix-text-secondary)' }}>
+                SCHEDULED JOBS
+              </span>
+              <span
+                style={{
+                  fontSize: 10,
+                  color: '#22c55e',
+                  background: 'rgba(34,197,94,0.1)',
+                  padding: '2px 8px',
+                  borderRadius: 4,
+                  fontWeight: 600
+                }}
+              >
+                {scheduledJobs.filter((j) => j.status === 'running').length} RUNNING
+              </span>
             </div>
             {scheduledJobs.map((job) => (
-              <div key={job.id} style={{ padding: '12px 16px', borderBottom: '1px solid rgba(255,255,255,0.04)', display: 'flex', alignItems: 'center', gap: 12 }}>
-                <div style={{ width: 8, height: 8, borderRadius: '50%', background: statusColor(job.status), flexShrink: 0, boxShadow: job.status === 'running' ? `0 0 6px ${statusColor(job.status)}` : 'none' }} />
+              <div
+                key={job.id}
+                style={{
+                  padding: '12px 16px',
+                  borderBottom: '1px solid rgba(255,255,255,0.04)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12
+                }}
+              >
+                <div
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: statusColor(job.status),
+                    flexShrink: 0,
+                    boxShadow:
+                      job.status === 'running' ? `0 0 6px ${statusColor(job.status)}` : 'none'
+                  }}
+                />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>{job.name}</div>
-                  <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>{job.cron} · Next: <span style={{ color: '#a5b4fc' }}>{job.nextRun}</span></div>
+                  <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
+                    {job.cron} · Next: <span style={{ color: '#a5b4fc' }}>{job.nextRun}</span>
+                  </div>
                 </div>
-                <span style={{ fontSize: 9, padding: '2px 7px', borderRadius: 4, background: `${priorityColor(job.priority)}20`, color: priorityColor(job.priority), fontWeight: 700 }}>{job.priority.toUpperCase()}</span>
+                <span
+                  style={{
+                    fontSize: 9,
+                    padding: '2px 7px',
+                    borderRadius: 4,
+                    background: `${priorityColor(job.priority)}20`,
+                    color: priorityColor(job.priority),
+                    fontWeight: 700
+                  }}
+                >
+                  {job.priority.toUpperCase()}
+                </span>
                 <button
-                  onClick={() => setScheduledJobs((prev) => prev.map((j) => j.id === job.id ? { ...j, status: j.status === 'paused' ? 'scheduled' : 'paused' } : j))}
-                  style={{ width: 28, height: 28, borderRadius: 6, border: '1px solid var(--arix-border)', background: 'transparent', color: job.status === 'paused' ? '#22c55e' : '#f59e0b', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  onClick={() =>
+                    setScheduledJobs((prev) =>
+                      prev.map((j) =>
+                        j.id === job.id
+                          ? { ...j, status: j.status === 'paused' ? 'scheduled' : 'paused' }
+                          : j
+                      )
+                    )
+                  }
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 6,
+                    border: '1px solid var(--arix-border)',
+                    background: 'transparent',
+                    color: job.status === 'paused' ? '#22c55e' : '#f59e0b',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
                 >
                   {job.status === 'paused' ? <Play size={12} /> : <Pause size={12} />}
                 </button>
@@ -120,29 +307,103 @@ export const JobsPanel: React.FC = () => {
           </div>
 
           {/* Job Queue DB */}
-          <div style={{ flex: 1, background: 'var(--arix-bg-surface)', border: '1px solid var(--arix-border)', borderRadius: 12, overflow: 'hidden', minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          <div
+            style={{
+              flex: 1,
+              background: 'var(--arix-bg-surface)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 12,
+              overflow: 'hidden',
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column'
+            }}
+          >
             <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--arix-border)' }}>
-              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--arix-text-secondary)' }}>DB QUEUE ({jobs.length})</span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--arix-text-secondary)' }}>
+                DB QUEUE ({jobs.length})
+              </span>
             </div>
             <div style={{ flex: 1, overflowY: 'auto' }}>
               {jobs.length === 0 ? (
-                <div style={{ padding: 32, textAlign: 'center', color: 'var(--arix-text-secondary)', fontSize: 12 }}>No background jobs in queue.</div>
+                <div
+                  style={{
+                    padding: 32,
+                    textAlign: 'center',
+                    color: 'var(--arix-text-secondary)',
+                    fontSize: 12
+                  }}
+                >
+                  No background jobs in queue.
+                </div>
               ) : (
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11 }}>
-                  <thead><tr style={{ background: 'var(--arix-bg-elevated)' }}>
-                    {['Type', 'Attempts', 'Status', 'Error', 'Actions'].map((h) => (
-                      <th key={h} style={{ padding: '10px 12px', textAlign: 'left', color: 'var(--arix-text-secondary)', fontWeight: 600 }}>{h}</th>
-                    ))}
-                  </tr></thead>
+                  <thead>
+                    <tr style={{ background: 'var(--arix-bg-elevated)' }}>
+                      {['Type', 'Attempts', 'Status', 'Error', 'Actions'].map((h) => (
+                        <th
+                          key={h}
+                          style={{
+                            padding: '10px 12px',
+                            textAlign: 'left',
+                            color: 'var(--arix-text-secondary)',
+                            fontWeight: 600
+                          }}
+                        >
+                          {h}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
                   <tbody>
                     {jobs.map((job: any) => (
                       <tr key={job.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
                         <td style={{ padding: '10px 12px', color: '#fff' }}>{job.type}</td>
-                        <td style={{ padding: '10px 12px' }}>{job.attempts}/{job.maxAttempts}</td>
-                        <td style={{ padding: '10px 12px' }}><span style={{ fontSize: 9, padding: '2px 6px', borderRadius: 4, background: `${statusColor(job.status)}20`, color: statusColor(job.status), fontWeight: 700 }}>{job.status?.toUpperCase()}</span></td>
-                        <td style={{ padding: '10px 12px', color: '#ef4444', maxWidth: 120, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{job.lastError || '—'}</td>
+                        <td style={{ padding: '10px 12px' }}>
+                          {job.attempts}/{job.maxAttempts}
+                        </td>
+                        <td style={{ padding: '10px 12px' }}>
+                          <span
+                            style={{
+                              fontSize: 9,
+                              padding: '2px 6px',
+                              borderRadius: 4,
+                              background: `${statusColor(job.status)}20`,
+                              color: statusColor(job.status),
+                              fontWeight: 700
+                            }}
+                          >
+                            {job.status?.toUpperCase()}
+                          </span>
+                        </td>
+                        <td
+                          style={{
+                            padding: '10px 12px',
+                            color: '#ef4444',
+                            maxWidth: 120,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {job.lastError || '—'}
+                        </td>
                         <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                          <button onClick={() => handleRetryJob(job.id)} style={{ padding: '4px 10px', background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.3)', color: '#a5b4fc', borderRadius: 6, cursor: 'pointer', fontSize: 10, fontWeight: 600 }}>Retry</button>
+                          <button
+                            onClick={() => handleRetryJob(job.id)}
+                            style={{
+                              padding: '4px 10px',
+                              background: 'rgba(99,102,241,0.15)',
+                              border: '1px solid rgba(99,102,241,0.3)',
+                              color: '#a5b4fc',
+                              borderRadius: 6,
+                              cursor: 'pointer',
+                              fontSize: 10,
+                              fontWeight: 600
+                            }}
+                          >
+                            Retry
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -156,63 +417,221 @@ export const JobsPanel: React.FC = () => {
 
       {/* RATE LIMITER TAB */}
       {activeTab === 'ratelimit' && (
-        <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div
+          style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}
+        >
           {/* Token Bucket Viz */}
-          <div style={{ background: 'var(--arix-bg-elevated)', border: '1px solid var(--arix-border)', borderRadius: 12, padding: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <div
+            style={{
+              background: 'var(--arix-bg-elevated)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 12,
+              padding: 20
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 16
+              }}
+            >
               <div>
                 <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>Token Bucket</div>
-                <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 2 }}>Live refill rate visualization</div>
+                <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
+                  Live refill rate visualization
+                </div>
               </div>
-              <button onClick={() => setEngineRunning((r) => !r)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', background: engineRunning ? '#ef444420' : 'rgba(34,197,94,0.15)', border: engineRunning ? '1px solid rgba(239,68,68,0.3)' : '1px solid rgba(34,197,94,0.3)', color: engineRunning ? '#ef4444' : '#22c55e', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
-                {engineRunning ? <><Pause size={13} /> Pause Engine</> : <><Play size={13} /> Start Engine</>}
+              <button
+                onClick={() => setEngineRunning((r) => !r)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '8px 14px',
+                  background: engineRunning ? '#ef444420' : 'rgba(34,197,94,0.15)',
+                  border: engineRunning
+                    ? '1px solid rgba(239,68,68,0.3)'
+                    : '1px solid rgba(34,197,94,0.3)',
+                  color: engineRunning ? '#ef4444' : '#22c55e',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 600
+                }}
+              >
+                {engineRunning ? (
+                  <>
+                    <Pause size={13} /> Pause Engine
+                  </>
+                ) : (
+                  <>
+                    <Play size={13} /> Start Engine
+                  </>
+                )}
               </button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
               <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--arix-text-secondary)', marginBottom: 6 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: 11,
+                    color: 'var(--arix-text-secondary)',
+                    marginBottom: 6
+                  }}
+                >
                   <span>Available tokens</span>
-                  <span style={{ color: tokens > rateLimiter.burstCapacity * 0.5 ? '#22c55e' : '#f59e0b', fontWeight: 700 }}>{Math.round(tokens)} / {rateLimiter.burstCapacity}</span>
+                  <span
+                    style={{
+                      color: tokens > rateLimiter.burstCapacity * 0.5 ? '#22c55e' : '#f59e0b',
+                      fontWeight: 700
+                    }}
+                  >
+                    {Math.round(tokens)} / {rateLimiter.burstCapacity}
+                  </span>
                 </div>
-                <div style={{ height: 14, background: 'rgba(255,255,255,0.06)', borderRadius: 7, overflow: 'hidden' }}>
-                  <div style={{ height: '100%', width: `${tokenPercent}%`, background: tokenPercent > 50 ? 'linear-gradient(90deg, #22c55e, #34d399)' : tokenPercent > 20 ? 'linear-gradient(90deg, #f59e0b, #fbbf24)' : 'linear-gradient(90deg, #ef4444, #f87171)', borderRadius: 7, transition: 'width 0.5s ease, background 0.5s ease' }} />
+                <div
+                  style={{
+                    height: 14,
+                    background: 'rgba(255,255,255,0.06)',
+                    borderRadius: 7,
+                    overflow: 'hidden'
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${tokenPercent}%`,
+                      background:
+                        tokenPercent > 50
+                          ? 'linear-gradient(90deg, #22c55e, #34d399)'
+                          : tokenPercent > 20
+                            ? 'linear-gradient(90deg, #f59e0b, #fbbf24)'
+                            : 'linear-gradient(90deg, #ef4444, #f87171)',
+                      borderRadius: 7,
+                      transition: 'width 0.5s ease, background 0.5s ease'
+                    }}
+                  />
                 </div>
               </div>
               <Shield size={20} color={tokens > 5 ? '#22c55e' : '#ef4444'} />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
               {[
-                { label: 'Refill Rate', value: `${rateLimiter.tokensPerSecond}/s`, color: '#3b82f6' },
+                {
+                  label: 'Refill Rate',
+                  value: `${rateLimiter.tokensPerSecond}/s`,
+                  color: '#3b82f6'
+                },
                 { label: 'Burst Cap', value: rateLimiter.burstCapacity, color: '#a78bfa' },
                 { label: 'Cooldown', value: `${rateLimiter.cooldownMs}ms`, color: '#f59e0b' }
               ].map((s) => (
-                <div key={s.label} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 8, padding: '10px 12px', textAlign: 'center' }}>
+                <div
+                  key={s.label}
+                  style={{
+                    background: 'rgba(255,255,255,0.03)',
+                    border: '1px solid rgba(255,255,255,0.06)',
+                    borderRadius: 8,
+                    padding: '10px 12px',
+                    textAlign: 'center'
+                  }}
+                >
                   <div style={{ fontSize: 18, fontWeight: 700, color: s.color }}>{s.value}</div>
-                  <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 4 }}>{s.label}</div>
+                  <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 4 }}>
+                    {s.label}
+                  </div>
                 </div>
               ))}
             </div>
           </div>
 
           {/* Config sliders */}
-          <div style={{ background: 'var(--arix-bg-elevated)', border: '1px solid var(--arix-border)', borderRadius: 12, padding: 20, display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>Rate Limit Configuration</div>
+          <div
+            style={{
+              background: 'var(--arix-bg-elevated)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 12,
+              padding: 20,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16
+            }}
+          >
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>
+              Rate Limit Configuration
+            </div>
             {[
-              { key: 'tokensPerSecond', label: 'Tokens Per Second', min: 0.5, max: 20, step: 0.5, unit: '/s', desc: 'How fast the bucket refills' },
-              { key: 'burstCapacity', label: 'Burst Capacity', min: 5, max: 100, step: 5, unit: ' tokens', desc: 'Maximum simultaneous requests' },
-              { key: 'cooldownMs', label: 'Error Cooldown', min: 100, max: 5000, step: 100, unit: 'ms', desc: 'Wait time after a failed request' },
-              { key: 'backoffMultiplier', label: 'Back-off Multiplier', min: 1, max: 5, step: 0.5, unit: 'x', desc: 'Exponential back-off on consecutive failures' }
+              {
+                key: 'tokensPerSecond',
+                label: 'Tokens Per Second',
+                min: 0.5,
+                max: 20,
+                step: 0.5,
+                unit: '/s',
+                desc: 'How fast the bucket refills'
+              },
+              {
+                key: 'burstCapacity',
+                label: 'Burst Capacity',
+                min: 5,
+                max: 100,
+                step: 5,
+                unit: ' tokens',
+                desc: 'Maximum simultaneous requests'
+              },
+              {
+                key: 'cooldownMs',
+                label: 'Error Cooldown',
+                min: 100,
+                max: 5000,
+                step: 100,
+                unit: 'ms',
+                desc: 'Wait time after a failed request'
+              },
+              {
+                key: 'backoffMultiplier',
+                label: 'Back-off Multiplier',
+                min: 1,
+                max: 5,
+                step: 0.5,
+                unit: 'x',
+                desc: 'Exponential back-off on consecutive failures'
+              }
             ].map((cfg) => (
               <div key={cfg.key}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 6 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: 12,
+                    marginBottom: 6
+                  }}
+                >
                   <div>
                     <span style={{ color: '#fff', fontWeight: 600 }}>{cfg.label}</span>
-                    <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginLeft: 8 }}>{cfg.desc}</span>
+                    <span
+                      style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginLeft: 8 }}
+                    >
+                      {cfg.desc}
+                    </span>
                   </div>
-                  <span style={{ color: 'var(--arix-accent)', fontWeight: 700 }}>{(rateLimiter as any)[cfg.key]}{cfg.unit}</span>
+                  <span style={{ color: 'var(--arix-accent)', fontWeight: 700 }}>
+                    {(rateLimiter as any)[cfg.key]}
+                    {cfg.unit}
+                  </span>
                 </div>
-                <input type="range" min={cfg.min} max={cfg.max} step={cfg.step} value={(rateLimiter as any)[cfg.key]}
-                  onChange={(e) => setRateLimiter((prev) => ({ ...prev, [cfg.key]: parseFloat(e.target.value) }))}
+                <input
+                  type="range"
+                  min={cfg.min}
+                  max={cfg.max}
+                  step={cfg.step}
+                  value={(rateLimiter as any)[cfg.key]}
+                  onChange={(e) =>
+                    setRateLimiter((prev) => ({ ...prev, [cfg.key]: parseFloat(e.target.value) }))
+                  }
                   style={{ width: '100%', accentColor: 'var(--arix-accent)', cursor: 'pointer' }}
                 />
               </div>
@@ -220,21 +639,63 @@ export const JobsPanel: React.FC = () => {
           </div>
 
           {/* Auto back-off rules */}
-          <div style={{ background: 'var(--arix-bg-elevated)', border: '1px solid var(--arix-border)', borderRadius: 12, padding: 20 }}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', marginBottom: 12 }}>Auto Back-off Rules</div>
+          <div
+            style={{
+              background: 'var(--arix-bg-elevated)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 12,
+              padding: 20
+            }}
+          >
+            <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', marginBottom: 12 }}>
+              Auto Back-off Rules
+            </div>
             {[
-              { rule: '429 Too Many Requests', action: `Wait ${rateLimiter.cooldownMs * rateLimiter.backoffMultiplier}ms, retry up to 3×`, icon: AlertCircle, color: '#f59e0b' },
-              { rule: 'SMTP Rate Limit Hit', action: 'Pause campaign, notify, resume after 1hr', icon: Shield, color: '#ef4444' },
-              { rule: '3 Consecutive Failures', action: `Exponential back-off: ${rateLimiter.backoffMultiplier}x multiplier`, icon: AlertCircle, color: '#a78bfa' },
-              { rule: 'Successful Recovery', action: 'Reset back-off counter, resume normal rate', icon: CheckCircle2, color: '#22c55e' }
+              {
+                rule: '429 Too Many Requests',
+                action: `Wait ${rateLimiter.cooldownMs * rateLimiter.backoffMultiplier}ms, retry up to 3×`,
+                icon: AlertCircle,
+                color: '#f59e0b'
+              },
+              {
+                rule: 'SMTP Rate Limit Hit',
+                action: 'Pause campaign, notify, resume after 1hr',
+                icon: Shield,
+                color: '#ef4444'
+              },
+              {
+                rule: '3 Consecutive Failures',
+                action: `Exponential back-off: ${rateLimiter.backoffMultiplier}x multiplier`,
+                icon: AlertCircle,
+                color: '#a78bfa'
+              },
+              {
+                rule: 'Successful Recovery',
+                action: 'Reset back-off counter, resume normal rate',
+                icon: CheckCircle2,
+                color: '#22c55e'
+              }
             ].map((r) => {
               const Icon = r.icon
               return (
-                <div key={r.rule} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', padding: '8px 0', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                <div
+                  key={r.rule}
+                  style={{
+                    display: 'flex',
+                    gap: 10,
+                    alignItems: 'flex-start',
+                    padding: '8px 0',
+                    borderBottom: '1px solid rgba(255,255,255,0.04)'
+                  }}
+                >
                   <Icon size={14} color={r.color} style={{ marginTop: 2, flexShrink: 0 }} />
                   <div>
                     <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>{r.rule}</div>
-                    <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>{r.action}</div>
+                    <div
+                      style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}
+                    >
+                      {r.action}
+                    </div>
                   </div>
                 </div>
               )

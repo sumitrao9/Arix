@@ -87,7 +87,10 @@ export const DockLayout: React.FC = () => {
 
   useEffect(() => {
     if (!api || !activeModule) return
-    if (skipInitialRef.current) { skipInitialRef.current = false; return }
+    if (skipInitialRef.current) {
+      skipInitialRef.current = false
+      return
+    }
     const existing = api.getPanel(activeModule)
     if (existing) {
       existing.api.setActive()
@@ -99,8 +102,28 @@ export const DockLayout: React.FC = () => {
   }, [activeModule, api])
 
   return (
-    <div style={{ flex: 1, height: '100%', position: 'relative', background: 'transparent', minWidth: 0, minHeight: 0 }}>
-      <div style={{ position: 'absolute', inset: 8, borderRadius: 12, overflow: 'hidden', boxShadow: '0 8px 32px rgba(0,0,0,0.4)', border: '1px solid var(--arix-border)', minWidth: 0, minHeight: 0 }}>
+    <div
+      style={{
+        flex: 1,
+        height: '100%',
+        position: 'relative',
+        background: 'transparent',
+        minWidth: 0,
+        minHeight: 0
+      }}
+    >
+      <div
+        style={{
+          position: 'absolute',
+          inset: 8,
+          borderRadius: 12,
+          overflow: 'hidden',
+          boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
+          border: '1px solid var(--arix-border)',
+          minWidth: 0,
+          minHeight: 0
+        }}
+      >
         <DockviewReact
           components={components}
           onReady={onReady}

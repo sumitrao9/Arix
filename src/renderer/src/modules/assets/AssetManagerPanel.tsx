@@ -79,15 +79,28 @@ const MOCK_ASSETS: Asset[] = [
   }
 ]
 
-const CATEGORIES = ['All', 'Templates', 'Branding', 'Presentations', 'Scripts', 'Contracts', 'Media']
+const CATEGORIES = [
+  'All',
+  'Templates',
+  'Branding',
+  'Presentations',
+  'Scripts',
+  'Contracts',
+  'Media'
+]
 
 const typeIcon = (type: Asset['type']) => {
   switch (type) {
-    case 'image': return <Image size={16} color="#a78bfa" />
-    case 'video': return <Film size={16} color="#f472b6" />
-    case 'script': return <FileText size={16} color="#34d399" />
-    case 'document': return <FileText size={16} color="#60a5fa" />
-    default: return <File size={16} color="#94a3b8" />
+    case 'image':
+      return <Image size={16} color="#a78bfa" />
+    case 'video':
+      return <Film size={16} color="#f472b6" />
+    case 'script':
+      return <FileText size={16} color="#34d399" />
+    case 'document':
+      return <FileText size={16} color="#60a5fa" />
+    default:
+      return <File size={16} color="#94a3b8" />
   }
 }
 
@@ -121,11 +134,14 @@ export const AssetManagerPanel: React.FC = () => {
       type: f.type.startsWith('image/')
         ? 'image'
         : f.type.startsWith('video/')
-        ? 'video'
-        : f.name.endsWith('.js') || f.name.endsWith('.ts')
-        ? 'script'
-        : 'document',
-      size: f.size > 1048576 ? `${(f.size / 1048576).toFixed(1)} MB` : `${Math.round(f.size / 1024)} KB`,
+          ? 'video'
+          : f.name.endsWith('.js') || f.name.endsWith('.ts')
+            ? 'script'
+            : 'document',
+      size:
+        f.size > 1048576
+          ? `${(f.size / 1048576).toFixed(1)} MB`
+          : `${Math.round(f.size / 1024)} KB`,
       category: 'Templates',
       tags: [],
       uploadedAt: new Date().toISOString().slice(0, 10)
@@ -149,10 +165,27 @@ export const AssetManagerPanel: React.FC = () => {
     <div style={panelStyle}>
       {/* Header */}
       <div style={{ flexShrink: 0 }}>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: '-0.5px', background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+        <h2
+          style={{
+            margin: 0,
+            fontSize: 22,
+            fontWeight: 700,
+            letterSpacing: '-0.5px',
+            background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)',
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent'
+          }}
+        >
           Asset & File Manager
         </h2>
-        <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)', marginTop: 4, display: 'block' }}>
+        <span
+          style={{
+            fontSize: 12,
+            color: 'var(--arix-text-secondary)',
+            marginTop: 4,
+            display: 'block'
+          }}
+        >
           Centralized workspace for templates, scripts, media, and outreach assets
         </span>
       </div>
@@ -160,17 +193,48 @@ export const AssetManagerPanel: React.FC = () => {
       {/* Toolbar */}
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexShrink: 0 }}>
         <div style={{ flex: 1, position: 'relative' }}>
-          <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--arix-text-secondary)' }} />
+          <Search
+            size={14}
+            style={{
+              position: 'absolute',
+              left: 10,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--arix-text-secondary)'
+            }}
+          />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search assets and tags..."
-            style={{ width: '100%', paddingLeft: 32, padding: '8px 8px 8px 32px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 8, fontSize: 12, outline: 'none' }}
+            style={{
+              width: '100%',
+              paddingLeft: 32,
+              padding: '8px 8px 8px 32px',
+              background: 'rgba(255,255,255,0.05)',
+              border: '1px solid var(--arix-border)',
+              color: '#fff',
+              borderRadius: 8,
+              fontSize: 12,
+              outline: 'none'
+            }}
           />
         </div>
         <button
           onClick={() => setShowUpload(!showUpload)}
-          style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', background: 'var(--arix-accent)', border: 'none', color: '#fff', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600 }}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: '8px 14px',
+            background: 'var(--arix-accent)',
+            border: 'none',
+            color: '#fff',
+            borderRadius: 8,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 600
+          }}
         >
           <Upload size={14} /> Upload Asset
         </button>
@@ -179,28 +243,65 @@ export const AssetManagerPanel: React.FC = () => {
       {/* Upload Zone */}
       {showUpload && (
         <div
-          onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
+          onDragOver={(e) => {
+            e.preventDefault()
+            setDragOver(true)
+          }}
           onDragLeave={() => setDragOver(false)}
           onDrop={handleFileDrop}
           onClick={() => fileRef.current?.click()}
-          style={{ border: `2px dashed ${dragOver ? 'var(--arix-accent)' : 'rgba(255,255,255,0.15)'}`, borderRadius: 12, padding: 28, textAlign: 'center', cursor: 'pointer', transition: 'all 0.2s', background: dragOver ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.02)', flexShrink: 0 }}
+          style={{
+            border: `2px dashed ${dragOver ? 'var(--arix-accent)' : 'rgba(255,255,255,0.15)'}`,
+            borderRadius: 12,
+            padding: 28,
+            textAlign: 'center',
+            cursor: 'pointer',
+            transition: 'all 0.2s',
+            background: dragOver ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.02)',
+            flexShrink: 0
+          }}
         >
-          <Upload size={28} color="var(--arix-accent)" style={{ margin: '0 auto 8px', display: 'block' }} />
-          <div style={{ fontSize: 13, color: '#fff', fontWeight: 600 }}>Drop files here or click to browse</div>
-          <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 4 }}>Supports images, PDFs, docs, JS scripts, videos</div>
-          <input ref={fileRef} type="file" multiple style={{ display: 'none' }} onChange={(e) => {
-            if (e.target.files) {
-              const files = Array.from(e.target.files)
-              const newAssets: Asset[] = files.map((f) => ({
-                id: `${Date.now()}-${f.name}`,
-                name: f.name,
-                type: f.type.startsWith('image/') ? 'image' : f.type.startsWith('video/') ? 'video' : f.name.endsWith('.js') || f.name.endsWith('.ts') ? 'script' : 'document',
-                size: f.size > 1048576 ? `${(f.size / 1048576).toFixed(1)} MB` : `${Math.round(f.size / 1024)} KB`,
-                category: 'Templates', tags: [], uploadedAt: new Date().toISOString().slice(0, 10)
-              }))
-              setAssets((prev) => [...newAssets, ...prev])
-            }
-          }} />
+          <Upload
+            size={28}
+            color="var(--arix-accent)"
+            style={{ margin: '0 auto 8px', display: 'block' }}
+          />
+          <div style={{ fontSize: 13, color: '#fff', fontWeight: 600 }}>
+            Drop files here or click to browse
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 4 }}>
+            Supports images, PDFs, docs, JS scripts, videos
+          </div>
+          <input
+            ref={fileRef}
+            type="file"
+            multiple
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              if (e.target.files) {
+                const files = Array.from(e.target.files)
+                const newAssets: Asset[] = files.map((f) => ({
+                  id: `${Date.now()}-${f.name}`,
+                  name: f.name,
+                  type: f.type.startsWith('image/')
+                    ? 'image'
+                    : f.type.startsWith('video/')
+                      ? 'video'
+                      : f.name.endsWith('.js') || f.name.endsWith('.ts')
+                        ? 'script'
+                        : 'document',
+                  size:
+                    f.size > 1048576
+                      ? `${(f.size / 1048576).toFixed(1)} MB`
+                      : `${Math.round(f.size / 1024)} KB`,
+                  category: 'Templates',
+                  tags: [],
+                  uploadedAt: new Date().toISOString().slice(0, 10)
+                }))
+                setAssets((prev) => [...newAssets, ...prev])
+              }
+            }}
+          />
         </div>
       )}
 
@@ -210,7 +311,19 @@ export const AssetManagerPanel: React.FC = () => {
           <button
             key={cat}
             onClick={() => setActiveCategory(cat)}
-            style={{ padding: '5px 12px', borderRadius: 20, border: activeCategory === cat ? '1px solid var(--arix-accent)' : '1px solid rgba(255,255,255,0.1)', background: activeCategory === cat ? 'var(--arix-accent)' : 'transparent', color: '#fff', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}
+            style={{
+              padding: '5px 12px',
+              borderRadius: 20,
+              border:
+                activeCategory === cat
+                  ? '1px solid var(--arix-accent)'
+                  : '1px solid rgba(255,255,255,0.1)',
+              background: activeCategory === cat ? 'var(--arix-accent)' : 'transparent',
+              color: '#fff',
+              fontSize: 11,
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
           >
             {cat}
           </button>
@@ -218,38 +331,115 @@ export const AssetManagerPanel: React.FC = () => {
       </div>
 
       {/* Asset Grid */}
-      <div style={{ flex: 1, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 12, alignContent: 'start', paddingRight: 4 }}>
+      <div
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+          gap: 12,
+          alignContent: 'start',
+          paddingRight: 4
+        }}
+      >
         {filtered.length === 0 && (
-          <div style={{ gridColumn: '1/-1', textAlign: 'center', color: 'var(--arix-text-secondary)', padding: 40, fontSize: 13 }}>
-            <FolderOpen size={40} style={{ display: 'block', margin: '0 auto 12px', opacity: 0.4 }} />
+          <div
+            style={{
+              gridColumn: '1/-1',
+              textAlign: 'center',
+              color: 'var(--arix-text-secondary)',
+              padding: 40,
+              fontSize: 13
+            }}
+          >
+            <FolderOpen
+              size={40}
+              style={{ display: 'block', margin: '0 auto 12px', opacity: 0.4 }}
+            />
             No assets found
           </div>
         )}
         {filtered.map((asset) => (
           <div
             key={asset.id}
-            style={{ background: 'var(--arix-bg-elevated)', border: '1px solid var(--arix-border)', borderRadius: 10, padding: 14, display: 'flex', flexDirection: 'column', gap: 10, transition: 'border-color 0.2s' }}
+            style={{
+              background: 'var(--arix-bg-elevated)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 10,
+              padding: 14,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10,
+              transition: 'border-color 0.2s'
+            }}
             onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'rgba(99,102,241,0.4)')}
             onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--arix-border)')}
           >
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-              <div style={{ width: 36, height: 36, borderRadius: 8, background: 'rgba(255,255,255,0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <div
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 8,
+                  background: 'rgba(255,255,255,0.06)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}
+              >
                 {typeIcon(asset.type)}
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{asset.name}</div>
-                <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>{asset.size} · {asset.uploadedAt}</div>
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: '#fff',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {asset.name}
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
+                  {asset.size} · {asset.uploadedAt}
+                </div>
               </div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
               {asset.tags.map((tag) => (
-                <span key={tag} style={{ fontSize: 9, padding: '2px 6px', borderRadius: 4, background: 'rgba(99,102,241,0.15)', color: '#a5b4fc', fontWeight: 600 }}>{tag}</span>
+                <span
+                  key={tag}
+                  style={{
+                    fontSize: 9,
+                    padding: '2px 6px',
+                    borderRadius: 4,
+                    background: 'rgba(99,102,241,0.15)',
+                    color: '#a5b4fc',
+                    fontWeight: 600
+                  }}
+                >
+                  {tag}
+                </span>
               ))}
             </div>
             <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
               <button
                 title="Download"
-                style={{ width: 28, height: 28, borderRadius: 6, border: '1px solid var(--arix-border)', background: 'transparent', color: 'var(--arix-text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 6,
+                  border: '1px solid var(--arix-border)',
+                  background: 'transparent',
+                  color: 'var(--arix-text-secondary)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
                 onClick={() => {}}
               >
                 <Download size={12} />
@@ -257,7 +447,18 @@ export const AssetManagerPanel: React.FC = () => {
               <button
                 title="Delete"
                 onClick={() => handleDelete(asset.id)}
-                style={{ width: 28, height: 28, borderRadius: 6, border: '1px solid rgba(239,68,68,0.2)', background: 'transparent', color: '#ef4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 6,
+                  border: '1px solid rgba(239,68,68,0.2)',
+                  background: 'transparent',
+                  color: '#ef4444',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
               >
                 <Trash2 size={12} />
               </button>
@@ -267,12 +468,29 @@ export const AssetManagerPanel: React.FC = () => {
       </div>
 
       {/* Summary footer */}
-      <div style={{ flexShrink: 0, borderTop: '1px solid var(--arix-border)', paddingTop: 12, display: 'flex', justifyContent: 'space-between', fontSize: 11, color: 'var(--arix-text-secondary)' }}>
-        <span>{filtered.length} of {assets.length} assets</span>
-        <span>{assets.reduce((acc, a) => {
-          const n = parseFloat(a.size)
-          return acc + (a.size.includes('MB') ? n : n / 1024)
-        }, 0).toFixed(1)} MB total</span>
+      <div
+        style={{
+          flexShrink: 0,
+          borderTop: '1px solid var(--arix-border)',
+          paddingTop: 12,
+          display: 'flex',
+          justifyContent: 'space-between',
+          fontSize: 11,
+          color: 'var(--arix-text-secondary)'
+        }}
+      >
+        <span>
+          {filtered.length} of {assets.length} assets
+        </span>
+        <span>
+          {assets
+            .reduce((acc, a) => {
+              const n = parseFloat(a.size)
+              return acc + (a.size.includes('MB') ? n : n / 1024)
+            }, 0)
+            .toFixed(1)}{' '}
+          MB total
+        </span>
       </div>
     </div>
   )
