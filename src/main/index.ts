@@ -56,7 +56,7 @@ function createWindow(): void {
     })
     mainWindow.show()
     mainWindow.focus()
-    mainWindow.webContents.openDevTools()
+    mainWindow.webContents.openDevTools({ mode: 'bottom' })
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
