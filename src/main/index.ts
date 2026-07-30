@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, session, screen } from 'electron'
+import { app, BrowserWindow, ipcMain, session, screen, Menu } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
@@ -56,7 +56,26 @@ function createWindow(): void {
     })
     mainWindow.show()
     mainWindow.focus()
-    mainWindow.webContents.openDevTools({ mode: 'bottom' })
+  })
+
+  mainWindow.webContents.on('context-menu', (_, params) => {
+    const menu = Menu.buildFromTemplate([
+      {
+        label: 'Inspect Element',
+        click: () => {
+          if (!mainWindow.webContents.isDevToolsOpened()) {
+            mainWindow.webContents.openDevTools({ mode: 'bottom' })
+          }
+          mainWindow.webContents.inspectElement(params.x, params.y)
+        }
+      },
+      { type: 'separator' },
+      {
+        label: 'Reload',
+        role: 'reload'
+      }
+    ])
+    menu.popup()
   })
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
@@ -165,6 +184,15 @@ app.whenReady().then(() => {
       mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize()
     )
     ipcMain.on('window:close', () => mainWindow.close())
+    ipcMain.handle('window:toggleDevTools', () => {
+      if (mainWindow.webContents.isDevToolsOpened()) {
+        mainWindow.webContents.closeDevTools()
+      } else {
+        mainWindow.webContents.openDevTools({ mode: 'bottom' })
+      }
+      return mainWindow.webContents.isDevToolsOpened()
+    })
+
     ipcMain.handle('window:alwaysOnTop', (_, flag: boolean) => {
       mainWindow.setAlwaysOnTop(flag, 'floating')
       return flag

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useUIStore } from '../../stores/ui.store'
-import { Search, Command, Pin, PinOff, RefreshCw } from 'lucide-react'
+import { Search, Command, Pin, PinOff, RefreshCw, Terminal } from 'lucide-react'
 
 const btnStyle: React.CSSProperties = {
   background: 'transparent',
@@ -97,6 +97,17 @@ export const Topbar: React.FC = () => {
           } as any
         }
       >
+        {/* Toggle Developer Console */}
+        <button
+          onClick={async () => await window.electron?.ipcRenderer.invoke('window:toggleDevTools')}
+          title="Toggle Developer Console"
+          style={btnStyle}
+          onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--arix-bg-hover)')}
+          onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+        >
+          <Terminal size={14} />
+        </button>
+
         {/* HMR / Reload */}
         <button
           onClick={handleHmr}

@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import Store from 'electron-store'
 import { TabManager } from './tab-manager'
 import { WorkspaceManager } from './workspace-manager'
 import * as fs from 'fs'
@@ -23,7 +24,6 @@ import { enrichLeadData } from './services/enricher'
 import { findDuplicateGroups, mergeLeads } from './services/dedupe'
 import { randomUUID } from 'crypto'
 import { eq as eqDrizzle } from 'drizzle-orm'
-import Store from 'electron-store'
 
 export function setupIpcHandlers(tabManager: TabManager, workspaceManager: WorkspaceManager) {
   ipcMain.handle('tab:create', (_, { url }) => tabManager.createTab(url))
