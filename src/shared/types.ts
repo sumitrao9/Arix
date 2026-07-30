@@ -1,2 +1,20 @@
-export type ModuleName = 'home' | 'browser' | 'files' | 'notes' | 'settings';
-export type ThemeMode = 'dark' | 'light';
+export type ModuleName =
+  | 'home'
+  | 'browser'
+  | 'leads'
+  | 'discovery'
+  | 'enrichment'
+  | 'campaigns'
+  | 'dedupe'
+  | 'automations'
+  | 'jobs'
+  | 'reports'
+  | 'email-accounts'
+  | 'settings'
+  | 'files'
+  | 'notes'
+  | 'terminal'
+  | 'editor'
+  | 'whiteboard'
+export type ThemeMode = 'dark' | 'light'
+export type SubTab = 'leads' | 'crawl' | 'campaigns' | 'dedupe' | 'jobs' | 'analytics'

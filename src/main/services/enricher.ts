@@ -1,0 +1,235 @@
+import * as cheerio from 'cheerio'
+import dns from 'dns'
+import { db } from '../db/client'
+import { leads } from '../db/schema'
+import { eq } from 'drizzle-orm'
+import { evaluateTags, calculateOpportunityScore, SCORING_VERSION } from './scoring'
+
+// SSRF Safe IP Validation Helpers
+function isPrivateIPv4(ip: string): boolean {
+  const parts = ip.split('.').map(Number)
+  if (parts.length !== 4 || parts.some(isNaN)) return true // Block invalid formats
+  const [first, second] = parts
+
+  if (first === 127) return true // Loopback
+  if (first === 169 && second === 254) return true // Link-local
+  if (first === 10) return true // RFC 1918 Class A
+  if (first === 172 && second >= 16 && second <= 31) return true // RFC 1918 Class B
+  if (first === 192 && second === 168) return true // RFC 1918 Class C
+  if (first >= 224 && first <= 239) return true // Multicast
+  if (ip === '0.0.0.0') return true
+
+  return false
+}
+
+function isPrivateIPv6(ip: string): boolean {
+  const normalized = ip.toLowerCase().trim()
+  if (normalized === '::1' || normalized === '::' || normalized === '0:0:0:0:0:0:0:1') return true
+  if (normalized.startsWith('fe80:')) return true // Link-local
+  if (normalized.startsWith('fc00:') || normalized.startsWith('fd00:')) return true // Unique Local
+  return false
+}
+
+async function resolveIP(hostname: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    dns.lookup(hostname, (err, address) => {
+      if (err) reject(err)
+      else resolve(address)
+    })
+  })
+}
+
+/**
+ * SSRF-safe URL content fetcher
+ */
+export async function safeFetchHtml(targetUrl: string, maxRedirects = 3): Promise<string | null> {
+  let currentUrl = targetUrl
+  let redirectCount = 0
+
+  while (redirectCount <= maxRedirects) {
+    try {
+      const parsedUrl = new URL(currentUrl)
+
+      // SSRF validation
+      const ip = await resolveIP(parsedUrl.hostname)
+      const isUnsafe = ip.includes(':') ? isPrivateIPv6(ip) : isPrivateIPv4(ip)
+      if (isUnsafe) {
+        throw new Error(`SSRF Blocked: Unsafe IP address resolved: ${ip}`)
+      }
+
+      const controller = new AbortController()
+      const timeout = setTimeout(() => controller.abort(), 5000) // 5s timeout
+
+      const response = await fetch(currentUrl, {
+        redirect: 'manual', // handle manually to enforce redirect limits & check hosts
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ArixEnricher/1.0'
+        }
+      })
+
+      clearTimeout(timeout)
+
+      // Handle Redirects manually
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        redirectCount++
+        const location = response.headers.get('location')
+        if (!location) throw new Error('Redirect missing location header')
+        currentUrl = new URL(location, currentUrl).toString()
+        continue
+      }
+
+      if (!response.ok) return null
+
+      // Limit response size to 1MB
+      const buffer = await response.arrayBuffer()
+      if (buffer.byteLength > 1024 * 1024) {
+        throw new Error('Payload size exceeded 1MB limit')
+      }
+
+      const decoder = new TextDecoder('utf-8')
+      return decoder.decode(buffer)
+    } catch (err) {
+      console.error(`Fetch failed for ${currentUrl}:`, err)
+      return null
+    }
+  }
+
+  return null
+}
+
+// Extractor Helpers
+export function extractContactNames(html: string): string[] {
+  const $ = cheerio.load(html)
+  const names = new Set<string>()
+
+  const author = $('meta[name="author"], meta[property="article:author"]').attr('content')
+  if (author && author.trim()) names.add(author.trim())
+
+  const text = $('body').text()
+  const patterns = [
+    /(?:Founder|CEO|Owner|President|Founder & CEO)[:\s]+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)/gi,
+    /(?:Founded by|Created by)[:\s]+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*)/gi
+  ]
+
+  patterns.forEach((pattern) => {
+    let match
+    while ((match = pattern.exec(text)) !== null) {
+      if (match[1]) names.add(match[1].trim())
+    }
+  })
+
+  return Array.from(names).slice(0, 3)
+}
+
+export function extractEmails(html: string): string[] {
+  const emailPattern = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g
+  const matches = html.match(emailPattern) || []
+  return [...new Set(matches)].filter((e) => !e.includes('example.')).slice(0, 3)
+}
+
+export function estimateCompanySize(html: string, _rating?: number, reviewCount?: number): string {
+  const text = html.toLowerCase()
+
+  if (/\b(1000\+|large|enterprise|multinational|500\+)\b/.test(text)) return 'enterprise'
+  if (/\b(100-500|mid-size|mid-market|scales)\b/.test(text)) return 'mid-market'
+  if (/\b(10-100|small team|team of|startup)\b/.test(text)) return 'small'
+  if (/\b(1-10|solo|founder|freelance|individual)\b/.test(text)) return 'solo'
+
+  const reviews = reviewCount || 0
+  if (reviews >= 500) return 'enterprise'
+  if (reviews >= 100) return 'mid-market'
+  if (reviews >= 20) return 'small'
+  if (reviews >= 5) return 'solo'
+
+  return 'unknown'
+}
+
+/**
+ * Core Lead Enricher logic (idempotent, traceable)
+ */
+export async function enrichLeadData(leadId: string): Promise<void> {
+  const lead = (await db.select().from(leads).where(eq(leads.id, leadId)))[0]
+  if (!lead) throw new Error(`Lead ${leadId} not found`)
+
+  let html: string | null = null
+  if (lead.website) {
+    html = await safeFetchHtml(lead.website)
+  }
+
+  let companySize = lead.companySize || 'unknown'
+  let decisionMaker: any = lead.decisionMaker ? JSON.parse(lead.decisionMaker) : null
+  let customFields: any = lead.customFields ? JSON.parse(lead.customFields) : {}
+
+  if (html) {
+    const contactNames = extractContactNames(html)
+    const emails = extractEmails(html)
+    companySize = estimateCompanySize(
+      html,
+      lead.rating ? Number(lead.rating) : undefined,
+      lead.reviewCount || undefined
+    )
+
+    if (contactNames.length > 0) {
+      decisionMaker = {
+        name: contactNames[0],
+        email: emails[0] || decisionMaker?.email || null,
+        title: 'Founder/Owner'
+      }
+    }
+  }
+
+  // Populate or update mock quality details
+  customFields.websiteQuality = {
+    checked: true,
+    hasSSL: lead.website ? lead.website.startsWith('https://') : false,
+    isMobileFriendly: html ? html.includes('viewport') : false,
+    speed: html ? (html.length > 100000 ? 'WARNING' : 'PASS') : 'FAIL'
+  }
+
+  // Re-evaluate tags and calculate opportunity score
+  const stringifiedCustomFields = JSON.stringify(customFields)
+  const nextTags = evaluateTags({
+    website: lead.website,
+    phone: lead.phone,
+    email: decisionMaker?.email || lead.email,
+    reviewCount: lead.reviewCount,
+    customFields: stringifiedCustomFields
+  })
+
+  const nextScore = calculateOpportunityScore({
+    website: lead.website,
+    rating: lead.rating,
+    reviewCount: lead.reviewCount,
+    companySize,
+    email: decisionMaker?.email || lead.email,
+    customFields: stringifiedCustomFields
+  })
+
+  // Idempotent database update: Append history without duplicating
+  const now = Date.now()
+  let currentHistory: any[] = []
+  try {
+    if (lead.history) currentHistory = JSON.parse(lead.history)
+  } catch {}
+
+  const hasHistoryMessage = currentHistory.some((h) => h.event === 'Lead enriched and scored')
+  if (!hasHistoryMessage) {
+    currentHistory.push({ at: now, event: 'Lead enriched and scored' })
+  }
+
+  await db
+    .update(leads)
+    .set({
+      companySize,
+      decisionMaker: JSON.stringify(decisionMaker),
+      customFields: stringifiedCustomFields,
+      tags: JSON.stringify(nextTags),
+      enrichmentScore: nextScore,
+      enrichedAt: now,
+      scoringVersion: SCORING_VERSION,
+      history: JSON.stringify(currentHistory),
+      updatedAt: now
+    })
+    .where(eq(leads.id, leadId))
+}

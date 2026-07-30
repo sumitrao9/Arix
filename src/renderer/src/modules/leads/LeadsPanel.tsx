@@ -1,0 +1,1555 @@
+import React, { useState, useEffect } from 'react'
+import {
+  Sparkles,
+  ShieldAlert,
+  GitMerge,
+  Plus,
+  Search,
+  List,
+  LayoutGrid,
+  Tag,
+  CheckSquare,
+  Square
+} from 'lucide-react'
+import {
+  useReactTable,
+  getCoreRowModel,
+  flexRender,
+  createColumnHelper
+} from '@tanstack/react-table'
+
+export const LeadsPanel: React.FC = () => {
+  const [leads, setLeads] = useState<any[]>([])
+  const [searchTerm, setSearchTerm] = useState('')
+  const [selectedLead, setSelectedLead] = useState<any | null>(null)
+
+  // Edit form state
+  const [editNotes, setEditNotes] = useState('')
+  const [editStatus, setEditStatus] = useState('New')
+  const [editPriority, setEditPriority] = useState('B')
+  const [newTagInput, setNewTagInput] = useState('')
+
+  // Bulk actions selection
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([])
+  const [viewMode, setViewMode] = useState<'table' | 'pipeline'>('table')
+  const [isAddOpen, setIsAddOpen] = useState(false)
+
+  // New Lead form state
+  const [newBusinessName, setNewBusinessName] = useState('')
+  const [newWebsite, setNewWebsite] = useState('')
+  const [newPhone, setNewPhone] = useState('')
+  const [newEmail, setNewEmail] = useState('')
+  const [newAddress, setNewAddress] = useState('')
+  const [newCategory, setNewCategory] = useState('')
+
+  const loadLeads = async () => {
+    try {
+      // @ts-ignore
+      const list = (await window.electron?.ipcRenderer.invoke('leads:list')) || []
+      setLeads(list)
+      // Keep selected lead fresh
+      if (selectedLead) {
+        const fresh = list.find((l: any) => l.id === selectedLead.id)
+        if (fresh) setSelectedLead(fresh)
+      }
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  useEffect(() => {
+    loadLeads()
+  }, [])
+
+  const handleUpdateLead = async () => {
+    if (!selectedLead) return
+    try {
+      let histArr: any[] = []
+      try {
+        histArr = JSON.parse(selectedLead.history || '[]')
+      } catch {
+        histArr = []
+      }
+
+      // Check changes for audit log
+      if (editStatus !== selectedLead.status) {
+        histArr.push({
+          event: `Status changed from ${selectedLead.status || 'New'} to ${editStatus}`,
+          timestamp: Date.now()
+        })
+      }
+      if (editPriority !== selectedLead.priority) {
+        histArr.push({
+          event: `Priority changed from ${selectedLead.priority || 'B'} to ${editPriority}`,
+          timestamp: Date.now()
+        })
+      }
+      if (editNotes !== selectedLead.notes) {
+        histArr.push({ event: `Lead notes updated`, timestamp: Date.now() })
+      }
+
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('leads:update', {
+        leadId: selectedLead.id,
+        updateData: {
+          status: editStatus,
+          priority: editPriority,
+          notes: editNotes,
+          history: JSON.stringify(histArr)
+        }
+      })
+      loadLeads()
+      alert('Lead details saved successfully!')
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const handleAddLead = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newBusinessName) return
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('leads:add', {
+        businessName: newBusinessName,
+        website: newWebsite,
+        phone: newPhone,
+        email: newEmail,
+        address: newAddress,
+        category: newCategory,
+        status: 'New',
+        priority: 'B'
+      })
+      setNewBusinessName('')
+      setNewWebsite('')
+      setNewPhone('')
+      setNewEmail('')
+      setNewAddress('')
+      setNewCategory('')
+      setIsAddOpen(false)
+      loadLeads()
+      alert('New lead added successfully!')
+    } catch (err) {
+      console.error(err)
+    }
+  }
+
+  const handleBlacklistLead = async (id: string) => {
+    const lead = leads.find((l) => l.id === id)
+    if (!lead) return
+    const value = lead.email || lead.website || lead.businessName
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('blacklist:add', {
+        type: lead.email ? 'email' : lead.website ? 'domain' : 'domain',
+        value,
+        reason: 'CRM Manual Blacklist'
+      })
+      // Update status to blacklisted
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('leads:update', {
+        leadId: id,
+        updateData: { status: 'Lost', notes: `${lead.notes || ''}\n[Blacklisted manually]` }
+      })
+      loadLeads()
+      alert(`Added ${value} to blacklist and marked lead as Lost.`)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const handleEnrich = async (id: string) => {
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('leads:enrich', { leadId: id })
+      loadLeads()
+      alert('Lead enrichment queued successfully!')
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const handleAddTag = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newTagInput.trim() || !selectedLead) return
+    try {
+      let currentTags = []
+      try {
+        currentTags = JSON.parse(selectedLead.tags || '[]')
+      } catch {
+        currentTags = []
+      }
+
+      const nextTags = [...new Set([...currentTags, newTagInput.trim()])]
+
+      let histArr: any[] = []
+      try {
+        histArr = JSON.parse(selectedLead.history || '[]')
+      } catch {
+        histArr = []
+      }
+      histArr.push({ event: `Added tag: ${newTagInput.trim()}`, timestamp: Date.now() })
+
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('leads:update', {
+        leadId: selectedLead.id,
+        updateData: {
+          tags: JSON.stringify(nextTags),
+          history: JSON.stringify(histArr)
+        }
+      })
+      setNewTagInput('')
+      loadLeads()
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const handleRemoveTag = async (tagToRemove: string) => {
+    if (!selectedLead) return
+    try {
+      let currentTags = []
+      try {
+        currentTags = JSON.parse(selectedLead.tags || '[]')
+      } catch {
+        currentTags = []
+      }
+
+      const nextTags = currentTags.filter((t: string) => t !== tagToRemove)
+
+      let histArr: any[] = []
+      try {
+        histArr = JSON.parse(selectedLead.history || '[]')
+      } catch {
+        histArr = []
+      }
+      histArr.push({ event: `Removed tag: ${tagToRemove}`, timestamp: Date.now() })
+
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('leads:update', {
+        leadId: selectedLead.id,
+        updateData: {
+          tags: JSON.stringify(nextTags),
+          history: JSON.stringify(histArr)
+        }
+      })
+      loadLeads()
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const toggleSelectLead = (id: string) => {
+    setSelectedLeadIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  }
+
+  const handleBulkStatus = async (status: string) => {
+    if (selectedLeadIds.length === 0) return
+    try {
+      for (const id of selectedLeadIds) {
+        // @ts-ignore
+        await window.electron?.ipcRenderer.invoke('leads:update', {
+          leadId: id,
+          updateData: { status }
+        })
+      }
+      setSelectedLeadIds([])
+      loadLeads()
+      alert(`Bulk updated status to ${status} for selected leads.`)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const handleBulkPriority = async (priority: string) => {
+    if (selectedLeadIds.length === 0) return
+    try {
+      for (const id of selectedLeadIds) {
+        // @ts-ignore
+        await window.electron?.ipcRenderer.invoke('leads:update', {
+          leadId: id,
+          updateData: { priority }
+        })
+      }
+      setSelectedLeadIds([])
+      loadLeads()
+      alert(`Bulk updated priority to ${priority} for selected leads.`)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const handleBulkEnrich = async () => {
+    if (selectedLeadIds.length === 0) return
+    try {
+      for (const id of selectedLeadIds) {
+        // @ts-ignore
+        await window.electron?.ipcRenderer.invoke('leads:enrich', { leadId: id })
+      }
+      setSelectedLeadIds([])
+      loadLeads()
+      alert(`Queued bulk enrichment tasks.`)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const handleDedupe = async () => {
+    try {
+      // @ts-ignore
+      const res = await window.electron?.ipcRenderer.invoke('leads:dedupe')
+      alert(`Deduplication completed. Merged ${res.mergeCount} duplicate entries.`)
+      loadLeads()
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const selectLeadItem = (lead: any) => {
+    setSelectedLead(lead)
+    setEditNotes(lead.notes || '')
+    setEditStatus(lead.status || 'New')
+    setEditPriority(lead.priority || 'B')
+  }
+
+  const filteredLeads = leads.filter(
+    (l) =>
+      l.businessName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (l.email && l.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (l.website && l.website.toLowerCase().includes(searchTerm.toLowerCase()))
+  )
+
+  const columnHelper = createColumnHelper<any>()
+
+  const columns = [
+    columnHelper.display({
+      id: 'select',
+      header: '',
+      cell: (info) => {
+        const id = info.row.original.id
+        const isChecked = selectedLeadIds.includes(id)
+        return (
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              toggleSelectLead(id)
+            }}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--arix-text-secondary)',
+              cursor: 'pointer',
+              padding: 0
+            }}
+          >
+            {isChecked ? (
+              <CheckSquare size={16} color="var(--arix-accent)" />
+            ) : (
+              <Square size={16} />
+            )}
+          </button>
+        )
+      }
+    }),
+    columnHelper.accessor('businessName', {
+      header: 'Business Name',
+      cell: (info) => (
+        <span style={{ fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+          {info.getValue()}
+        </span>
+      )
+    }),
+    columnHelper.accessor('category', {
+      header: 'Category',
+      cell: (info) => info.getValue() || '-'
+    }),
+    columnHelper.accessor('website', {
+      header: 'Website',
+      cell: (info) => info.getValue() || '-'
+    }),
+    columnHelper.accessor('phone', {
+      header: 'Phone',
+      cell: (info) => info.getValue() || '-'
+    }),
+    columnHelper.accessor('email', {
+      header: 'Email',
+      cell: (info) => info.getValue() || '-'
+    }),
+    columnHelper.accessor('priority', {
+      header: 'Priority',
+      cell: (info) => {
+        const val = info.getValue() || 'B'
+        return (
+          <span
+            style={{
+              fontSize: 10,
+              fontWeight: 600,
+              padding: '2px 6px',
+              borderRadius: 4,
+              background:
+                val === 'A'
+                  ? 'rgba(239,68,68,0.15)'
+                  : val === 'B'
+                    ? 'rgba(245,158,11,0.15)'
+                    : 'rgba(59,130,246,0.15)',
+              color: val === 'A' ? '#ef4444' : val === 'B' ? '#f59e0b' : '#3b82f6'
+            }}
+          >
+            {val}
+          </span>
+        )
+      }
+    }),
+    columnHelper.accessor('status', {
+      header: 'Status',
+      cell: (info) => {
+        const val = info.getValue() || 'New'
+        return (
+          <span
+            style={{
+              fontSize: 10,
+              fontWeight: 500,
+              padding: '2px 6px',
+              borderRadius: 4,
+              background:
+                val === 'blacklisted' || val === 'Lost'
+                  ? 'rgba(239,68,68,0.1)'
+                  : val === 'enriched' || val === 'Won'
+                    ? 'rgba(34,197,94,0.1)'
+                    : 'rgba(255,255,255,0.08)',
+              color:
+                val === 'blacklisted' || val === 'Lost'
+                  ? '#ef4444'
+                  : val === 'enriched' || val === 'Won'
+                    ? '#22c55e'
+                    : 'var(--arix-text-secondary)'
+            }}
+          >
+            {val}
+          </span>
+        )
+      }
+    })
+  ]
+
+  const table = useReactTable({
+    data: filteredLeads,
+    columns,
+    getCoreRowModel: getCoreRowModel()
+  })
+
+  const pipelineStatuses = [
+    'New',
+    'Qualified',
+    'Sent',
+    'Replied',
+    'Interested',
+    'Call Scheduled',
+    'Won',
+    'Lost'
+  ]
+
+  let activeTags = []
+  try {
+    activeTags = JSON.parse(selectedLead?.tags || '[]')
+  } catch {
+    activeTags = []
+  }
+
+  let auditLogs = []
+  try {
+    auditLogs = JSON.parse(selectedLead?.history || '[]')
+  } catch {
+    auditLogs = []
+  }
+
+  return (
+    <div
+      style={{
+        padding: '24px',
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        gap: 20,
+        overflow: 'hidden',
+        color: 'var(--arix-text-primary)',
+        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
+        fontFamily: 'Inter, system-ui, sans-serif'
+      }}
+    >
+      {/* Header bar */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexShrink: 0
+        }}
+      >
+        <div>
+          <h2
+            style={{
+              margin: 0,
+              fontSize: 22,
+              fontWeight: 700,
+              letterSpacing: '-0.5px',
+              background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)',
+              WebkitBackgroundClip: 'text',
+              WebkitTextFillColor: 'transparent'
+            }}
+          >
+            Leads & CRM Pipeline
+          </h2>
+          <span
+            style={{
+              fontSize: 12,
+              color: 'var(--arix-text-secondary)',
+              marginTop: 4,
+              display: 'block'
+            }}
+          >
+            {leads.length} leads enqueued in active outreach sequences
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          {/* View Mode Toggle */}
+          <div
+            style={{
+              display: 'flex',
+              border: '1px solid rgba(255,255,255,0.08)',
+              borderRadius: 8,
+              overflow: 'hidden',
+              background: 'rgba(30, 26, 47, 0.6)',
+              padding: 2
+            }}
+          >
+            <button
+              onClick={() => setViewMode('table')}
+              style={{
+                padding: '6px 14px',
+                background: viewMode === 'table' ? 'var(--arix-accent)' : 'transparent',
+                border: 'none',
+                color: '#fff',
+                borderRadius: 6,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12,
+                transition: 'all 0.2s'
+              }}
+            >
+              <List size={14} /> Table
+            </button>
+            <button
+              onClick={() => setViewMode('pipeline')}
+              style={{
+                padding: '6px 14px',
+                background: viewMode === 'pipeline' ? 'var(--arix-accent)' : 'transparent',
+                border: 'none',
+                color: '#fff',
+                borderRadius: 6,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontSize: 12,
+                transition: 'all 0.2s'
+              }}
+            >
+              <LayoutGrid size={14} /> Pipeline
+            </button>
+          </div>
+
+          <button
+            onClick={handleDedupe}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '8px 16px',
+              background: 'rgba(30, 26, 47, 0.6)',
+              border: '1px solid rgba(255,255,255,0.08)',
+              color: '#fff',
+              borderRadius: 8,
+              cursor: 'pointer',
+              fontSize: 12,
+              fontWeight: 500,
+              transition: 'all 0.2s'
+            }}
+            onMouseOver={(e) => (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)')}
+            onMouseOut={(e) => (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)')}
+          >
+            <GitMerge size={14} /> Merge Duplicates
+          </button>
+          <button
+            onClick={() => setIsAddOpen(true)}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '8px 16px',
+              background: 'var(--arix-accent)',
+              border: 'none',
+              color: '#fff',
+              borderRadius: 8,
+              cursor: 'pointer',
+              fontSize: 12,
+              fontWeight: 600,
+              boxShadow: '0 4px 12px rgba(139, 92, 246, 0.25)'
+            }}
+          >
+            <Plus size={14} /> Add Lead
+          </button>
+        </div>
+      </div>
+
+      <div
+        style={{
+          flex: 1,
+          display: 'grid',
+          gridTemplateColumns: selectedLead ? '2.1fr 0.9fr' : '1fr',
+          gap: 20,
+          minHeight: 0,
+          position: 'relative'
+        }}
+      >
+        {/* Left Side: Table or Kanban Board */}
+        {viewMode === 'table' && (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+              background: 'rgba(30, 26, 47, 0.4)',
+              backdropFilter: 'blur(16px)',
+              borderRadius: 12,
+              border: '1px solid rgba(255,255,255,0.08)',
+              padding: 18,
+              minHeight: 0,
+              position: 'relative'
+            }}
+          >
+            {/* Search Input */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                background: 'rgba(0,0,0,0.2)',
+                border: '1px solid rgba(255,255,255,0.08)',
+                borderRadius: 8,
+                padding: '0 12px',
+                width: 280,
+                flexShrink: 0
+              }}
+            >
+              <Search size={14} color="var(--arix-text-secondary)" style={{ marginRight: 8 }} />
+              <input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search leads..."
+                style={{
+                  width: '100%',
+                  padding: '8px 0',
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#fff',
+                  outline: 'none',
+                  fontSize: 12
+                }}
+              />
+            </div>
+
+            {/* Leads Table Scroll viewport */}
+            <div
+              style={{
+                flex: 1,
+                overflowY: 'auto',
+                border: '1px solid rgba(255,255,255,0.04)',
+                borderRadius: 8,
+                background: 'rgba(0,0,0,0.1)'
+              }}
+            >
+              {filteredLeads.length === 0 ? (
+                <div
+                  style={{
+                    padding: 40,
+                    textAlign: 'center',
+                    color: 'var(--arix-text-secondary)',
+                    fontSize: 13
+                  }}
+                >
+                  No leads found. Choose Niche & Location under Discovery.
+                </div>
+              ) : (
+                <table
+                  style={{
+                    width: '100%',
+                    borderCollapse: 'collapse',
+                    fontSize: 12,
+                    textAlign: 'left'
+                  }}
+                >
+                  <thead>
+                    {table.getHeaderGroups().map((headerGroup) => (
+                      <tr
+                        key={headerGroup.id}
+                        style={{
+                          background: 'rgba(0,0,0,0.3)',
+                          borderBottom: '1px solid rgba(255,255,255,0.08)'
+                        }}
+                      >
+                        {headerGroup.headers.map((header) => (
+                          <th
+                            key={header.id}
+                            style={{
+                              padding: 12,
+                              fontWeight: 600,
+                              color: 'var(--arix-text-secondary)'
+                            }}
+                          >
+                            {header.isPlaceholder
+                              ? null
+                              : flexRender(header.column.columnDef.header, header.getContext())}
+                          </th>
+                        ))}
+                      </tr>
+                    ))}
+                  </thead>
+                  <tbody>
+                    {table.getRowModel().rows.map((row) => (
+                      <tr
+                        key={row.id}
+                        onClick={() => selectLeadItem(row.original)}
+                        style={{
+                          borderBottom: '1px solid rgba(255,255,255,0.04)',
+                          cursor: 'pointer',
+                          background:
+                            selectedLead?.id === row.original.id
+                              ? 'rgba(139, 92, 246, 0.1)'
+                              : 'transparent',
+                          transition: 'background 0.2s'
+                        }}
+                        onMouseOver={(e) => {
+                          if (selectedLead?.id !== row.original.id)
+                            e.currentTarget.style.background = 'rgba(255,255,255,0.01)'
+                        }}
+                        onMouseOut={(e) => {
+                          if (selectedLead?.id !== row.original.id)
+                            e.currentTarget.style.background = 'transparent'
+                        }}
+                      >
+                        {row.getVisibleCells().map((cell) => (
+                          <td key={cell.id} style={{ padding: 12 }}>
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            {/* Floating Bulk Action Bar */}
+            {selectedLeadIds.length > 0 && (
+              <div
+                style={{
+                  position: 'absolute',
+                  bottom: 20,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  background: '#18142c',
+                  border: '1px solid var(--arix-accent)',
+                  borderRadius: 10,
+                  padding: '10px 20px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 14,
+                  boxShadow: '0px 10px 30px rgba(0,0,0,0.5)',
+                  zIndex: 100
+                }}
+              >
+                <span style={{ fontSize: 12, fontWeight: 600 }}>
+                  {selectedLeadIds.length} Selected
+                </span>
+                <div style={{ height: 16, width: 1, background: 'rgba(255,255,255,0.1)' }} />
+
+                <select
+                  onChange={(e) => handleBulkStatus(e.target.value)}
+                  defaultValue=""
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: 6,
+                    background: 'rgba(0,0,0,0.3)',
+                    color: '#fff',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    fontSize: 11
+                  }}
+                >
+                  <option value="" disabled>
+                    Set Pipeline Stage...
+                  </option>
+                  {pipelineStatuses.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  onChange={(e) => handleBulkPriority(e.target.value)}
+                  defaultValue=""
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: 6,
+                    background: 'rgba(0,0,0,0.3)',
+                    color: '#fff',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    fontSize: 11
+                  }}
+                >
+                  <option value="" disabled>
+                    Set Priority...
+                  </option>
+                  <option value="A">Priority A</option>
+                  <option value="B">Priority B</option>
+                  <option value="C">Priority C</option>
+                </select>
+
+                <button
+                  onClick={handleBulkEnrich}
+                  style={{
+                    padding: '6px 14px',
+                    background: 'var(--arix-accent)',
+                    border: 'none',
+                    color: '#fff',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 600
+                  }}
+                >
+                  Bulk Enrich
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Pipeline / Kanban View Mode */}
+        {viewMode === 'pipeline' && (
+          <div
+            style={{ display: 'flex', gap: 16, minHeight: 0, overflowX: 'auto', paddingBottom: 8 }}
+          >
+            {pipelineStatuses.map((status) => {
+              const statusLeads = filteredLeads.filter(
+                (l) => (l.status || 'New').toLowerCase() === status.toLowerCase()
+              )
+              return (
+                <div
+                  key={status}
+                  style={{
+                    flexShrink: 0,
+                    width: 260,
+                    background: 'rgba(30, 26, 47, 0.4)',
+                    backdropFilter: 'blur(16px)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    borderRadius: 12,
+                    padding: 14,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 12,
+                    minHeight: 0
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      paddingBottom: 8,
+                      borderBottom: '1px solid rgba(255,255,255,0.08)'
+                    }}
+                  >
+                    <span
+                      style={{ fontWeight: 600, fontSize: 12, color: 'var(--arix-text-primary)' }}
+                    >
+                      {status}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        background: 'rgba(255,255,255,0.06)',
+                        padding: '2px 8px',
+                        borderRadius: 10,
+                        color: 'var(--arix-text-secondary)'
+                      }}
+                    >
+                      {statusLeads.length}
+                    </span>
+                  </div>
+
+                  <div
+                    style={{
+                      flex: 1,
+                      overflowY: 'auto',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 8
+                    }}
+                  >
+                    {statusLeads.map((lead) => (
+                      <div
+                        key={lead.id}
+                        onClick={() => selectLeadItem(lead)}
+                        style={{
+                          background: 'rgba(0,0,0,0.2)',
+                          border: '1px solid rgba(255,255,255,0.04)',
+                          borderRadius: 8,
+                          padding: 12,
+                          cursor: 'pointer',
+                          transition: 'all 0.2s'
+                        }}
+                        onMouseOver={(e) =>
+                          (e.currentTarget.style.borderColor = 'var(--arix-accent)')
+                        }
+                        onMouseOut={(e) =>
+                          (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.04)')
+                        }
+                      >
+                        <div style={{ fontWeight: 600, fontSize: 12, color: '#fff' }}>
+                          {lead.businessName}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 10,
+                            color: 'var(--arix-text-secondary)',
+                            marginTop: 4
+                          }}
+                        >
+                          {lead.website || 'No website'}
+                        </div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            marginTop: 8
+                          }}
+                        >
+                          <span
+                            style={{
+                              fontSize: 9,
+                              fontWeight: 600,
+                              padding: '2px 6px',
+                              borderRadius: 4,
+                              background:
+                                lead.priority === 'A'
+                                  ? 'rgba(239,68,68,0.15)'
+                                  : 'rgba(245,158,11,0.15)',
+                              color: lead.priority === 'A' ? '#ef4444' : '#f59e0b'
+                            }}
+                          >
+                            {lead.priority || 'B'}
+                          </span>
+                          {lead.enrichmentScore && (
+                            <span style={{ fontSize: 10, color: '#22c55e', fontWeight: 500 }}>
+                              Score: {lead.enrichmentScore}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Right Side: Lead Profile Details */}
+        {selectedLead && (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+              background: 'rgba(30, 26, 47, 0.6)',
+              backdropFilter: 'blur(16px)',
+              borderRadius: 12,
+              border: '1px solid rgba(255,255,255,0.08)',
+              padding: 18,
+              overflowY: 'auto'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#fff' }}>
+                Lead Profile Details
+              </h3>
+              <button
+                onClick={() => setSelectedLead(null)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--arix-text-secondary)',
+                  cursor: 'pointer',
+                  fontSize: 16
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <hr
+              style={{
+                border: 'none',
+                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                margin: 0
+              }}
+            />
+
+            <div>
+              <h4 style={{ margin: '0 0 4px 0', fontSize: 15, fontWeight: 600, color: '#fff' }}>
+                {selectedLead.businessName}
+              </h4>
+              <span
+                style={{
+                  fontSize: 10,
+                  color: 'var(--arix-text-secondary)',
+                  wordBreak: 'break-all'
+                }}
+              >
+                ID: {selectedLead.id}
+              </span>
+            </div>
+
+            {/* Tags Management */}
+            <div>
+              <label style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}>
+                Tags
+              </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                {activeTags.map((t: string) => (
+                  <span
+                    key={t}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      background: 'rgba(255,255,255,0.06)',
+                      border: '1px solid rgba(255,255,255,0.04)',
+                      borderRadius: 4,
+                      padding: '2px 8px',
+                      fontSize: 10,
+                      color: '#fff'
+                    }}
+                  >
+                    <Tag size={10} color="var(--arix-accent)" /> {t}
+                    <button
+                      onClick={() => handleRemoveTag(t)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--arix-text-secondary)',
+                        cursor: 'pointer',
+                        fontSize: 9,
+                        padding: 0
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <form onSubmit={handleAddTag} style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                <input
+                  type="text"
+                  placeholder="Add tag..."
+                  value={newTagInput}
+                  onChange={(e) => setNewTagInput(e.target.value)}
+                  style={{
+                    flex: 1,
+                    padding: '6px 10px',
+                    borderRadius: 6,
+                    background: 'rgba(0,0,0,0.3)',
+                    color: '#fff',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    fontSize: 11,
+                    outline: 'none'
+                  }}
+                />
+                <button
+                  type="submit"
+                  style={{
+                    padding: '6px 12px',
+                    background: 'var(--arix-accent)',
+                    border: 'none',
+                    color: '#fff',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 600
+                  }}
+                >
+                  Add
+                </button>
+              </form>
+            </div>
+
+            {/* Editable Fields */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 12 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label
+                    style={{ fontSize: 10, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
+                  >
+                    Stage
+                  </label>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value)}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      background: 'rgba(0,0,0,0.3)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      outline: 'none'
+                    }}
+                  >
+                    {pipelineStatuses.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label
+                    style={{ fontSize: 10, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
+                  >
+                    Priority
+                  </label>
+                  <select
+                    value={editPriority}
+                    onChange={(e) => setEditPriority(e.target.value)}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      background: 'rgba(0,0,0,0.3)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      outline: 'none'
+                    }}
+                  >
+                    <option value="A">Priority A</option>
+                    <option value="B">Priority B</option>
+                    <option value="C">Priority C</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label
+                  style={{ fontSize: 10, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
+                >
+                  Interaction Notes
+                </label>
+                <textarea
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Add notes..."
+                  rows={3}
+                  style={{
+                    padding: 8,
+                    borderRadius: 6,
+                    background: 'rgba(0,0,0,0.3)',
+                    color: '#fff',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    resize: 'vertical',
+                    fontFamily: 'inherit',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+
+              <button
+                onClick={handleUpdateLead}
+                style={{
+                  padding: '8px 16px',
+                  background: 'var(--arix-accent)',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  alignSelf: 'flex-start'
+                }}
+              >
+                Save Changes
+              </button>
+            </div>
+
+            <hr
+              style={{
+                border: 'none',
+                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                margin: 0
+              }}
+            />
+
+            {/* Audit Logs Timeline */}
+            <div>
+              <label style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}>
+                Activity History Logs
+              </label>
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  marginTop: 6,
+                  maxHeight: 110,
+                  overflowY: 'auto',
+                  background: 'rgba(0,0,0,0.2)',
+                  padding: 10,
+                  borderRadius: 6,
+                  border: '1px solid rgba(255,255,255,0.04)'
+                }}
+              >
+                {auditLogs.length === 0 ? (
+                  <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                    Manually created at: {new Date(selectedLead.createdAt).toLocaleString()}
+                  </div>
+                ) : (
+                  auditLogs.map((log: any, i: number) => (
+                    <div
+                      key={i}
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        borderBottom:
+                          i === auditLogs.length - 1 ? 'none' : '1px solid rgba(255,255,255,0.04)',
+                        paddingBottom: 4
+                      }}
+                    >
+                      <span style={{ fontSize: 10, fontWeight: 500, color: '#fff' }}>
+                        {log.event}
+                      </span>
+                      <span style={{ fontSize: 8, color: 'var(--arix-text-secondary)' }}>
+                        {new Date(log.timestamp).toLocaleString()}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <hr
+              style={{
+                border: 'none',
+                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                margin: 0
+              }}
+            />
+
+            {/* Read-Only Details */}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                fontSize: 11,
+                color: 'var(--arix-text-secondary)'
+              }}
+            >
+              <div>
+                <strong>Website:</strong> {selectedLead.website || '-'}
+              </div>
+              <div>
+                <strong>Phone:</strong> {selectedLead.phone || '-'}
+              </div>
+              <div>
+                <strong>Email:</strong> {selectedLead.email || '-'}
+              </div>
+              <div>
+                <strong>Address:</strong> {selectedLead.address || '-'}
+              </div>
+              <div>
+                <strong>Opportunity Score:</strong>{' '}
+                <span
+                  style={{
+                    color:
+                      (selectedLead.enrichmentScore || 0) >= 70
+                        ? '#22c55e'
+                        : (selectedLead.enrichmentScore || 0) >= 40
+                          ? '#eab308'
+                          : '#ef4444',
+                    fontWeight: 600
+                  }}
+                >
+                  {selectedLead.enrichmentScore || 'Unscored'}/100
+                </span>
+              </div>
+            </div>
+
+            {/* Quick Actions */}
+            <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
+              <button
+                onClick={() => handleEnrich(selectedLead.id)}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  padding: '8px',
+                  background: 'rgba(255,255,255,0.04)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  color: '#fff',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 10,
+                  fontWeight: 500
+                }}
+              >
+                <Sparkles size={11} /> Enrich
+              </button>
+              <button
+                onClick={() => handleBlacklistLead(selectedLead.id)}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  padding: '8px',
+                  background: 'rgba(239,68,68,0.1)',
+                  border: '1px solid rgba(239,68,68,0.2)',
+                  color: '#ef4444',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 10,
+                  fontWeight: 500
+                }}
+              >
+                <ShieldAlert size={11} /> Blacklist
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Add Lead Dialog Modal */}
+      {isAddOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0,0,0,0.6)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000
+          }}
+        >
+          <div
+            style={{
+              width: 440,
+              background: '#1c1936',
+              border: '1px solid rgba(255,255,255,0.08)',
+              borderRadius: 12,
+              padding: 24,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+              boxShadow: '0 12px 40px rgba(0,0,0,0.6)'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: '#fff' }}>
+                Add New Lead
+              </h3>
+              <button
+                onClick={() => setIsAddOpen(false)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--arix-text-secondary)',
+                  cursor: 'pointer',
+                  fontSize: 18
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleAddLead}
+              style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label
+                  style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
+                >
+                  Business Name
+                </label>
+                <input
+                  type="text"
+                  value={newBusinessName}
+                  onChange={(e) => setNewBusinessName(e.target.value)}
+                  required
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 6,
+                    background: 'rgba(0,0,0,0.2)',
+                    color: '#fff',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    fontSize: 12,
+                    outline: 'none'
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label
+                    style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
+                  >
+                    Website
+                  </label>
+                  <input
+                    type="text"
+                    value={newWebsite}
+                    onChange={(e) => setNewWebsite(e.target.value)}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 6,
+                      background: 'rgba(0,0,0,0.2)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      fontSize: 12,
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label
+                    style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
+                  >
+                    Category
+                  </label>
+                  <input
+                    type="text"
+                    value={newCategory}
+                    onChange={(e) => setNewCategory(e.target.value)}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 6,
+                      background: 'rgba(0,0,0,0.2)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      fontSize: 12,
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label
+                    style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
+                  >
+                    Phone
+                  </label>
+                  <input
+                    type="text"
+                    value={newPhone}
+                    onChange={(e) => setNewPhone(e.target.value)}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 6,
+                      background: 'rgba(0,0,0,0.2)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      fontSize: 12,
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label
+                    style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
+                  >
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={newEmail}
+                    onChange={(e) => setNewEmail(e.target.value)}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 6,
+                      background: 'rgba(0,0,0,0.2)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      fontSize: 12,
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label
+                  style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}
+                >
+                  Address
+                </label>
+                <input
+                  type="text"
+                  value={newAddress}
+                  onChange={(e) => setNewAddress(e.target.value)}
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 6,
+                    background: 'rgba(0,0,0,0.2)',
+                    color: '#fff',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    fontSize: 12,
+                    outline: 'none'
+                  }}
+                />
+              </div>
+
+              <button
+                type="submit"
+                style={{
+                  padding: '10px',
+                  background: 'var(--arix-accent)',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  marginTop: 10
+                }}
+              >
+                Add Lead to CRM
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

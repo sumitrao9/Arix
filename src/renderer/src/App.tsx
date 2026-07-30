@@ -1,23 +1,193 @@
-import { Topbar } from './components/layout/Topbar';
-import { Sidebar } from './components/layout/Sidebar';
-import { DockLayout } from './components/layout/DockLayout';
-import { CommandPalette } from './components/shared/CommandPalette';
-import { StatusBar } from './components/layout/StatusBar';
-import { useKeyboard } from './hooks/useKeyboard';
-import './styles/tokens.css';
+import { Topbar } from './components/layout/Topbar'
+import { Sidebar } from './components/layout/Sidebar'
+import { DockLayout } from './components/layout/DockLayout'
+import { CommandPalette } from './components/shared/CommandPalette'
+import { StatusBar } from './components/layout/StatusBar'
+import { RightPanel } from './components/layout/RightPanel'
+import { BottomActivityPanel } from './components/layout/BottomActivityPanel'
+import { useKeyboard } from './hooks/useKeyboard'
+import { useUIStore } from './stores/ui.store'
+import './styles/tokens.css'
+
+import { useState, useEffect } from 'react'
 
 export default function App() {
-  useKeyboard();
+  useKeyboard()
+  const { themeMode, accentColor, fontSize, activeModule } = useUIStore()
+  // Collapse panels by default or load from localStorage
+  const [rightPanelOpen, setRightPanelOpen] = useState(() => {
+    try {
+      return localStorage.getItem('arix-right-panel-open') === 'true'
+    } catch {
+      return false
+    }
+  })
+  const [bottomPanelOpen, setBottomPanelOpen] = useState(() => {
+    try {
+      return localStorage.getItem('arix-bottom-panel-open') === 'true'
+    } catch {
+      return false
+    }
+  })
+  const [bottomPanelHeight, setBottomPanelHeight] = useState(() => {
+    try {
+      return Number(localStorage.getItem('arix-bottom-panel-height')) || 200
+    } catch {
+      return 200
+    }
+  })
+  const [rightPanelWidth, setRightPanelWidth] = useState(() => {
+    try {
+      return Number(localStorage.getItem('arix-right-panel-width')) || 320
+    } catch {
+      return 320
+    }
+  })
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('arix-right-panel-open', String(rightPanelOpen))
+    } catch {}
+  }, [rightPanelOpen])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('arix-bottom-panel-open', String(bottomPanelOpen))
+    } catch {}
+  }, [bottomPanelOpen])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('arix-bottom-panel-height', String(bottomPanelHeight))
+    } catch {}
+  }, [bottomPanelHeight])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('arix-right-panel-width', String(rightPanelWidth))
+    } catch {}
+  }, [rightPanelWidth])
+
+  // Auto-collapse panels when window is narrow to keep workspace usable
+  useEffect(() => {
+    const handleResize = () => {
+      const windowWidth = window.innerWidth
+      // Auto-collapse right panel if window is narrower than 1000px
+      if (windowWidth < 1000 && rightPanelOpen) {
+        setRightPanelOpen(false)
+      }
+      // Auto-collapse bottom panel if window is shorter than 600px
+      if (window.innerHeight < 600 && bottomPanelOpen) {
+        setBottomPanelOpen(false)
+      }
+    }
+
+    window.addEventListener('resize', handleResize)
+    handleResize() // Check on initial load
+    return () => window.removeEventListener('resize', handleResize)
+  }, [rightPanelOpen, bottomPanelOpen])
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', themeMode)
+    document.documentElement.style.setProperty('--arix-accent', accentColor)
+    document.documentElement.style.setProperty('--arix-font-size', `${fontSize}px`)
+  }, [themeMode, accentColor, fontSize])
+
+  // Only show inspector if we have a valid active module that needs context
+  const shouldShowInspector = [
+    'leads',
+    'jobs',
+    'browser',
+    'campaigns',
+    'discovery',
+    'settings'
+  ].includes(activeModule)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', background: 'var(--arix-bg)', overflow: 'hidden' }}>
+    <div
+      className={`theme-${themeMode}`}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100vh',
+        background:
+          themeMode === 'dark'
+            ? 'radial-gradient(circle at 50% 0%, #1a153a 0%, #0d0a1b 70%)'
+            : 'radial-gradient(circle at 50% 0%, #e0e7ff 0%, #f3f4f6 70%)',
+        overflow: 'hidden'
+      }}
+    >
       <CommandPalette />
       <Topbar />
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+      <div style={{ display: 'flex', flex: 1, overflow: 'hidden', minWidth: 0, minHeight: 0 }}>
         <Sidebar />
-        <DockLayout />
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            flex: 1,
+            overflow: 'hidden',
+            minWidth: 0,
+            minHeight: 0
+          }}
+        >
+          <div style={{ display: 'flex', flex: 1, overflow: 'hidden', minWidth: 0, minHeight: 0 }}>
+            <div style={{ flex: 1, overflow: 'hidden', minWidth: 0, minHeight: 0 }}>
+              <DockLayout />
+            </div>
+            {rightPanelOpen && shouldShowInspector && (
+              <div
+                style={{
+                  width: rightPanelWidth,
+                  minWidth: 280,
+                  maxWidth: 500,
+                  background: 'rgba(26, 22, 56, 0.4)',
+                  borderLeft: '1px solid var(--arix-border)',
+                  backdropFilter: 'blur(16px)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  overflow: 'hidden',
+                  flexShrink: 0
+                }}
+              >
+                <RightPanel
+                  activeModule={activeModule}
+                  onClose={() => setRightPanelOpen(false)}
+                  onResize={(width) => setRightPanelWidth(width)}
+                />
+              </div>
+            )}
+          </div>
+          {bottomPanelOpen && (
+            <div
+              style={{
+                height: bottomPanelHeight,
+                minHeight: 120,
+                maxHeight: 400,
+                background: 'rgba(26, 22, 56, 0.4)',
+                borderTop: '1px solid var(--arix-border)',
+                backdropFilter: 'blur(16px)',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                flexShrink: 0
+              }}
+            >
+              <BottomActivityPanel
+                activeModule={activeModule}
+                onClose={() => setBottomPanelOpen(false)}
+                onResize={(height) => setBottomPanelHeight(height)}
+              />
+            </div>
+          )}
+        </div>
       </div>
-      <StatusBar />
+      <StatusBar
+        rightPanelOpen={rightPanelOpen}
+        bottomPanelOpen={bottomPanelOpen}
+        onToggleRightPanel={() => setRightPanelOpen(!rightPanelOpen)}
+        onToggleBottomPanel={() => setBottomPanelOpen(!bottomPanelOpen)}
+      />
     </div>
-  );
+  )
 }
