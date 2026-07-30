@@ -56,6 +56,7 @@ function createWindow(): void {
     })
     mainWindow.show()
     mainWindow.focus()
+    mainWindow.webContents.closeDevTools()
   })
 
   mainWindow.webContents.on('context-menu', (_, params) => {
