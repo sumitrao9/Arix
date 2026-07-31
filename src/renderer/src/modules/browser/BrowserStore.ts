@@ -5,6 +5,9 @@ export interface Tab {
   id: string
   url: string
   title: string
+  loading?: boolean
+  error?: string | null
+  profileId?: string
 }
 export interface Bookmark {
   id: string
@@ -18,12 +21,18 @@ export interface HistoryEntry {
   visitedAt: number
 }
 
+export interface TabGroup {
+  name: string
+  tabs: Tab[]
+}
+
 interface BrowserState {
   tabs: Tab[]
   bookmarks: Bookmark[]
   history: HistoryEntry[]
+  tabGroups: TabGroup[]
   activeTabId: string | null
-  addTab: (url?: string) => Promise<void>
+  addTab: (url?: string, profileId?: string) => Promise<void>
   setActiveTab: (id: string) => void
   removeTab: (id: string) => void
   navigateTab: (url: string) => void
@@ -31,6 +40,8 @@ interface BrowserState {
   removeBookmark: (id: string) => void
   addHistory: (url: string, title: string) => void
   clearHistory: () => void
+  saveTabGroup: (name: string) => void
+  restoreTabGroup: (name: string) => Promise<void>
   loadPersistentState: () => void
 }
 
@@ -38,11 +49,12 @@ export const useBrowserStore = create<BrowserState>((set, get) => ({
   tabs: [],
   bookmarks: [],
   history: [],
+  tabGroups: [],
   activeTabId: null,
 
-  addTab: async (url = 'https://google.com') => {
-    const id = await ipc.createTab(url)
-    const newTab = { id, url, title: 'New Tab' }
+  addTab: async (url = 'https://google.com', profileId = 'default') => {
+    const id = await ipc.createTab(url, profileId)
+    const newTab = { id, url, title: 'New Tab', profileId }
     set((state) => {
       const nextTabs = [...state.tabs, newTab]
       localStorage.setItem('browser-tabs', JSON.stringify(nextTabs))
@@ -96,29 +108,54 @@ export const useBrowserStore = create<BrowserState>((set, get) => ({
     })
   },
 
-  addHistory: (url, title) => {
+  addHistory: async (url, title) => {
+    // @ts-ignore
+    await window.electron?.ipcRenderer.invoke('history:add', { url, title })
+    // Reload history list from DB
+    // @ts-ignore
+    const items = await window.electron?.ipcRenderer.invoke('history:list')
+    set({ history: items || [] })
+  },
+
+  clearHistory: async () => {
+    // @ts-ignore
+    await window.electron?.ipcRenderer.invoke('history:clear')
+    set({ history: [] })
+  },
+
+  saveTabGroup: (name) => {
+    const currentTabs = get().tabs
     set((state) => {
-      const next = [
-        { id: `h-${Date.now()}`, url, title, visitedAt: Date.now() },
-        ...state.history
-      ].slice(0, 100)
-      localStorage.setItem('browser-history', JSON.stringify(next))
-      return { history: next }
+      const next = [...state.tabGroups.filter((g) => g.name !== name), { name, tabs: currentTabs }]
+      localStorage.setItem('browser-tab-groups', JSON.stringify(next))
+      return { tabGroups: next }
     })
   },
 
-  clearHistory: () => {
-    set({ history: [] })
-    localStorage.removeItem('browser-history')
+  restoreTabGroup: async (name) => {
+    const group = get().tabGroups.find((g) => g.name === name)
+    if (!group) return
+
+    // Close existing tabs
+    get().tabs.forEach((t) => get().removeTab(t.id))
+
+    // Open new ones
+    for (const t of group.tabs) {
+      await get().addTab(t.url, t.profileId)
+    }
   },
 
-  loadPersistentState: () => {
+  loadPersistentState: async () => {
     try {
       const savedBookmarks = localStorage.getItem('browser-bookmarks')
       if (savedBookmarks) set({ bookmarks: JSON.parse(savedBookmarks) })
 
-      const savedHistory = localStorage.getItem('browser-history')
-      if (savedHistory) set({ history: JSON.parse(savedHistory) })
+      const savedGroups = localStorage.getItem('browser-tab-groups')
+      if (savedGroups) set({ tabGroups: JSON.parse(savedGroups) })
+
+      // @ts-ignore
+      const items = await window.electron?.ipcRenderer.invoke('history:list')
+      set({ history: items || [] })
     } catch (e) {
       console.error(e)
     }
@@ -126,8 +163,9 @@ export const useBrowserStore = create<BrowserState>((set, get) => ({
 }))
 
 // Listen to links intercepted by the main process and open them internally
-if (typeof window !== 'undefined' && (window as any).arix?.onTabCreatedByMain) {
-  ;(window as any).arix.onTabCreatedByMain((data: { id: string; url: string }) => {
+if (typeof window !== 'undefined') {
+  // @ts-ignore
+  window.electron?.ipcRenderer.on('tab:created-by-main', (_, data: { id: string; url: string }) => {
     const newTab = { id: data.id, url: data.url, title: 'New Tab' }
     useBrowserStore.setState((state) => {
       if (state.tabs.some((t) => t.id === data.id)) return state
@@ -137,6 +175,40 @@ if (typeof window !== 'undefined' && (window as any).arix?.onTabCreatedByMain) {
         tabs: nextTabs,
         activeTabId: data.id
       }
+    })
+  })
+
+  // @ts-ignore
+  window.electron?.ipcRenderer.on('tab:titleUpdated', (_, data: { id: string; title: string }) => {
+    useBrowserStore.setState((state) => {
+      const nextTabs = state.tabs.map((t) => (t.id === data.id ? { ...t, title: data.title } : t))
+      localStorage.setItem('browser-tabs', JSON.stringify(nextTabs))
+      return { tabs: nextTabs }
+    })
+  })
+
+  // @ts-ignore
+  window.electron?.ipcRenderer.on('tab:urlUpdated', (_, data: { id: string; url: string }) => {
+    useBrowserStore.setState((state) => {
+      const nextTabs = state.tabs.map((t) => (t.id === data.id ? { ...t, url: data.url } : t))
+      localStorage.setItem('browser-tabs', JSON.stringify(nextTabs))
+      return { tabs: nextTabs }
+    })
+  })
+
+  // @ts-ignore
+  window.electron?.ipcRenderer.on('tab:loadingUpdated', (_, data: { id: string; loading: boolean }) => {
+    useBrowserStore.setState((state) => {
+      const nextTabs = state.tabs.map((t) => (t.id === data.id ? { ...t, loading: data.loading } : t))
+      return { tabs: nextTabs }
+    })
+  })
+
+  // @ts-ignore
+  window.electron?.ipcRenderer.on('tab:loadFailed', (_, data: { id: string; error: string | null }) => {
+    useBrowserStore.setState((state) => {
+      const nextTabs = state.tabs.map((t) => (t.id === data.id ? { ...t, error: data.error } : t))
+      return { tabs: nextTabs }
     })
   })
 }

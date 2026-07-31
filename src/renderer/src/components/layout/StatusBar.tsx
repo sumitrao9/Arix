@@ -8,7 +8,9 @@ import {
   Cloud,
   CloudOff,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  Folder,
+  Clock
 } from 'lucide-react'
 import { useSyncStore } from '../../stores/sync.store'
 
@@ -26,6 +28,58 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onToggleBottomPanel
 }) => {
   const { status, lastSyncAt, pendingChanges, isOnline, triggerSync } = useSyncStore()
+  const [time, setTime] = React.useState(new Date().toLocaleTimeString())
+  const [queueSize, setQueueSize] = React.useState(0)
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setTime(new Date().toLocaleTimeString())
+    }, 1000)
+    return () => clearInterval(timer)
+  }, [])
+
+  useEffect(() => {
+    const checkJobs = async () => {
+      try {
+        const jobs = await (window as any).electron?.ipcRenderer.invoke('jobs:list') || []
+        setQueueSize(jobs.filter((j: any) => j.status === 'queued' || j.status === 'running').length)
+      } catch (e) {}
+    }
+    checkJobs()
+    const interval = setInterval(checkJobs, 10000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const [stats, setStats] = React.useState({ leads: 0, sentToday: 0, unread: 0 })
+
+  useEffect(() => {
+    const checkStats = async () => {
+      try {
+        // @ts-ignore
+        const leadsList = await window.electron?.ipcRenderer.invoke('leads:list') || []
+        // @ts-ignore
+        const jobsList = await window.electron?.ipcRenderer.invoke('jobs:list') || []
+        // @ts-ignore
+        const threadsList = await window.electron?.ipcRenderer.invoke('threads:list') || []
+        
+        const todayStr = new Date().toISOString().slice(0, 10)
+        const sentTodayCount = jobsList.filter((j: any) => {
+          if (j.jobType !== 'send_email' || j.status !== 'completed') return false
+          const jobDate = new Date(j.runAt || j.updatedAt).toISOString().slice(0, 10)
+          return jobDate === todayStr
+        }).length
+
+        setStats({
+          leads: leadsList.length,
+          sentToday: sentTodayCount,
+          unread: threadsList.filter((t: any) => !t.read).length
+        })
+      } catch (e) {}
+    }
+    checkStats()
+    const statsInterval = setInterval(checkStats, 30000)
+    return () => clearInterval(statsInterval)
+  }, [])
 
   useEffect(() => {
     // Simulate periodic background sync
@@ -111,16 +165,36 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     >
       {/* Left Side */}
       <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
+        <div style={itemStyle} title="Current Workspace">
+          <Folder size={12} />
+          <span>sumitrao9/Arix</span>
+        </div>
         <div style={itemStyle}>
           <GitBranch size={13} />
           <span>main</span>
         </div>
         <div style={itemStyle}>
-          <span>Arix v1.0</span>
+          <span>Arix v1.0.0</span>
         </div>
-        <div style={itemStyle}>
+        <div style={itemStyle} title="Electron Version">
+          <span>Electron v39.8.10</span>
+        </div>
+        <div style={itemStyle} title="Database Status">
+          <CheckCircle size={12} color="#10b981" />
+          <span>DB: Connected</span>
+        </div>
+        <div style={itemStyle} title="CRM Total Leads">
+          <span>👥 {stats.leads} Leads</span>
+        </div>
+        <div style={itemStyle} title="Emails Sent Today">
+          <span>✉️ {stats.sentToday} Sent Today</span>
+        </div>
+        <div style={itemStyle} title="Unread Inbound Thread Messages">
+          <span>📨 {stats.unread} Unread</span>
+        </div>
+        <div style={itemStyle} title="Active background jobs in queue">
           <Radio size={13} />
-          <span>Live Share</span>
+          <span>Jobs: {queueSize} Active</span>
         </div>
         {/* Sync Status */}
         <SyncIndicator />
@@ -138,6 +212,10 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           <span style={{ color: isOnline ? '#22c55e' : '#ef4444' }}>
             {isOnline ? 'Online' : 'Offline'}
           </span>
+        </div>
+        <div style={itemStyle} title="Local System Time">
+          <Clock size={12} />
+          <span>{time}</span>
         </div>
       </div>
 

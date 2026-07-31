@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain, screen, Menu } from 'electron'
+import { app, BrowserWindow, ipcMain, screen, Menu, Tray, nativeImage, globalShortcut } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import Store from 'electron-store'
 import icon from '../../resources/icon.png?asset'
 import { TabManager } from './tab-manager'
 import { setupIpcHandlers } from './ipc-handlers'
@@ -14,20 +15,64 @@ import { TerminalManager } from './terminal-manager'
 // if (electronDl.default) electronDl.default();
 // else if (typeof electronDl === 'function') electronDl();
 
+const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
+const store = new StoreClass()
+
 let tabManager: TabManager | null = null
 let workspaceManager: WorkspaceManager | null = null
 let sessionManager: SessionManager | null = null
 let pluginRegistry: PluginRegistry | null = null
+let tray: Tray | null = null
+
+function createTray(mainWindow: BrowserWindow) {
+  // Use in-memory nativeImage to avoid resource load crashes if icon doesn't exist
+  const iconImg = nativeImage.createFromPath(join(__dirname, '../../resources/icon.png'))
+  const finalIcon = iconImg.isEmpty() ? nativeImage.createFromBuffer(Buffer.alloc(0)) : iconImg
+
+  tray = new Tray(finalIcon)
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: 'Open Arix Workspace',
+      click: () => {
+        mainWindow.show()
+        mainWindow.focus()
+      }
+    },
+    {
+      label: 'Quick Launch Browser',
+      click: () => {
+        mainWindow.show()
+        mainWindow.focus()
+        mainWindow.webContents.send('workspace:launch-browser')
+      }
+    },
+    { type: 'separator' },
+    {
+      label: 'Quit Arix',
+      click: () => {
+        app.quit()
+      }
+    }
+  ])
+  tray.setToolTip('Arix Personal OS')
+  tray.setContextMenu(contextMenu)
+
+  tray.on('click', () => {
+    mainWindow.show()
+    mainWindow.focus()
+  })
+}
 
 function createWindow(): void {
   const { width, height, x, y } = screen.getPrimaryDisplay().workArea
+  const savedBounds = (store.get('window-bounds') || {}) as any
 
   // Create the browser window taking up the left half of the screen workArea
   const mainWindow = new BrowserWindow({
-    x: x,
-    y: y,
-    width: Math.floor(width / 2),
-    height: height,
+    x: savedBounds.x !== undefined ? savedBounds.x : x,
+    y: savedBounds.y !== undefined ? savedBounds.y : y,
+    width: savedBounds.width || width,
+    height: savedBounds.height || height,
     minWidth: 150,
     minHeight: 150,
     show: false,
@@ -46,16 +91,18 @@ function createWindow(): void {
   })
 
   mainWindow.on('ready-to-show', () => {
-    const { width, height, x, y } = screen.getPrimaryDisplay().workArea
-    mainWindow.setBounds({
-      x: x,
-      y: y,
-      width: Math.floor(width / 2),
-      height: height
-    })
     mainWindow.show()
     mainWindow.focus()
     mainWindow.webContents.closeDevTools()
+  })
+
+  mainWindow.on('close', () => {
+    try {
+      const bounds = mainWindow.getBounds()
+      store.set('window-bounds', bounds)
+    } catch (e) {
+      console.error('Failed to save window bounds:', e)
+    }
   })
 
   mainWindow.webContents.on('context-menu', (_, params) => {
@@ -120,14 +167,51 @@ app.whenReady().then(() => {
 
   const mainWindow = BrowserWindow.getAllWindows()[0]
   if (mainWindow) {
+    createTray(mainWindow)
     mainWindow.show()
     mainWindow.focus()
+
+    // Register Alt+Space global hotkey to show/hide Arix window
+    globalShortcut.register('Alt+Space', () => {
+      if (mainWindow.isVisible() && mainWindow.isFocused()) {
+        mainWindow.hide()
+      } else {
+        mainWindow.show()
+        mainWindow.focus()
+      }
+    })
+
+    // Enable autostart on system boot
+    try {
+      app.setLoginItemSettings({
+        openAtLogin: true,
+        path: app.getPath('exe')
+      })
+    } catch (e) {
+      console.error('Failed to configure login item settings:', e)
+    }
+
     workspaceManager = new WorkspaceManager()
     sessionManager = new SessionManager()
     pluginRegistry = new PluginRegistry()
     new TerminalManager()
     tabManager = new TabManager(mainWindow, sessionManager)
-    setupIpcHandlers(tabManager, workspaceManager)
+    // setupIpcHandlers is called after window creation since tabManager requires a window
+    setupIpcHandlers(tabManager, workspaceManager, sessionManager)
+
+    // Handle proxy login authentication
+    app.on('login', (event, webContents, _request, authInfo, callback) => {
+      if (authInfo.isProxy && sessionManager && tabManager) {
+        const profileId = tabManager.getProfileIdForWebContentsId(webContents.id)
+        if (profileId) {
+          const creds = sessionManager.getProxyCredentials(profileId)
+          if (creds && creds.username && creds.password) {
+            event.preventDefault()
+            callback(creds.username, creds.password)
+          }
+        }
+      }
+    })
 
     // Load plugins
     const plugins = pluginRegistry.discoverPlugins()
@@ -181,6 +265,24 @@ app.whenReady().then(() => {
       mainWindow.isMaximized() ? mainWindow.unmaximize() : mainWindow.maximize()
     )
     ipcMain.on('window:close', () => mainWindow.close())
+
+    // File Download Manager integration
+    mainWindow.webContents.session.on('will-download', (event, item) => {
+      const filename = item.getFilename()
+      const totalBytes = item.getTotalBytes()
+      
+      item.on('updated', (evt, state) => {
+        if (state === 'progressing') {
+          const received = item.getReceivedBytes()
+          const percent = totalBytes > 0 ? (received / totalBytes) * 100 : 0
+          mainWindow.webContents.send('download:progress', { filename, percent })
+        }
+      })
+      
+      item.on('done', (evt, state) => {
+        mainWindow.webContents.send('download:done', { filename, state })
+      })
+    })
     ipcMain.handle('window:toggleDevTools', () => {
       if (mainWindow.webContents.isDevToolsOpened()) {
         mainWindow.webContents.closeDevTools()

@@ -2,7 +2,8 @@ import simpleGit from 'simple-git'
 import { safeStorage } from 'electron'
 import Store from 'electron-store'
 
-const store = new Store()
+const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
+const store = new StoreClass()
 
 export class GitService {
   static getCredentials() {

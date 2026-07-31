@@ -33,29 +33,68 @@ function isRoleEmail(email?: string): boolean {
 }
 
 /**
- * Evaluate deterministic tags based on lead parameters
+ * Evaluate deterministic tags based on lead parameters querying custom rules from DB
  */
 export function evaluateTags(lead: {
   website?: string | null
   phone?: string | null
   email?: string | null
   reviewCount?: number | null
-  customFields?: string | null // stringified JSON
+  customFields?: string | null
 }): string[] {
   const tags: string[] = []
 
-  if (!lead.website) tags.push('No Website')
-  else tags.push('Has Website')
+  // Dynamic DB lookup via direct synchronous select is ideal. We fallback to default rules if DB client throws/not imported.
+  let rules: any[] = []
+  try {
+    const { db } = require('../db/client')
+    const { scoringRules } = require('../db/schema')
+    rules = db.select().from(scoringRules).all()
+  } catch {
+    rules = [
+      { conditionType: 'has_website', tag: 'Has Website' },
+      { conditionType: 'phone_missing', tag: 'No Phone' },
+      { conditionType: 'reviews_less', value: '20', tag: 'Low Reviews' },
+      { conditionType: 'reviews_high', value: '150', tag: 'High Reviews' },
+      { conditionType: 'no_email', tag: 'No Email Found' },
+      { conditionType: 'no_ssl', tag: 'No SSL' }
+    ]
+  }
 
-  if (!lead.phone) tags.push('No Phone')
+  for (const rule of rules) {
+    let triggered = false
+    switch (rule.conditionType) {
+      case 'has_website':
+        triggered = !!lead.website
+        break
+      case 'phone_missing':
+        triggered = !lead.phone
+        break
+      case 'reviews_less':
+        triggered = (lead.reviewCount || 0) < (Number(rule.value) || 20)
+        break
+      case 'reviews_high':
+        triggered = (lead.reviewCount || 0) >= (Number(rule.value) || 150)
+        break
+      case 'no_email':
+        triggered = !lead.email
+        break
+      case 'no_ssl':
+        if (lead.customFields) {
+          try {
+            const parsed = JSON.parse(lead.customFields)
+            triggered = parsed.websiteQuality?.checked && !parsed.websiteQuality?.hasSSL
+          } catch {}
+        }
+        break
+    }
+    if (triggered) {
+      tags.push(rule.tag)
+    }
+  }
 
-  const reviewCount = lead.reviewCount || 0
-  if (reviewCount > 0 && reviewCount < 20) tags.push('Low Reviews')
-  else if (reviewCount >= 150) tags.push('High Reviews')
-
-  if (!lead.email) {
-    tags.push('No Email Found')
-  } else {
+  // Base fallback email quality tags
+  if (lead.email) {
     if (isRoleEmail(lead.email)) {
       tags.push('Role Email (Low Quality)')
     } else {
@@ -63,28 +102,15 @@ export function evaluateTags(lead: {
     }
   }
 
-  // Parse customFields website quality details if available
-  if (lead.customFields) {
-    try {
-      const parsed = JSON.parse(lead.customFields)
-      if (parsed.websiteQuality) {
-        const { checked, hasSSL, isMobileFriendly } = parsed.websiteQuality
-        if (checked) {
-          if (!hasSSL) tags.push('No SSL')
-          if (!isMobileFriendly) tags.push('Not Mobile-Friendly')
-        }
-      }
-    } catch {}
-  }
-
-  return tags
+  return [...new Set(tags)]
 }
 
 /**
- * Calculates a deterministic opportunity score between 0 and 100
+ * Calculates a dynamic opportunity score based on customized db scoring weights
  */
 export function calculateOpportunityScore(lead: {
   website?: string | null
+  phone?: string | null
   rating?: string | number | null
   reviewCount?: number | null
   companySize?: string | null
@@ -93,50 +119,59 @@ export function calculateOpportunityScore(lead: {
 }): number {
   let score = 0
 
-  // 1. Website Opportunity (+20 points max)
-  if (!lead.website) {
-    score += 20 // Highest opportunity since they don't have one
-  } else {
-    let websiteDetails: any = null
-    if (lead.customFields) {
-      try {
-        const parsed = JSON.parse(lead.customFields)
-        websiteDetails = parsed.websiteQuality
-      } catch {}
+  let rules: any[] = []
+  try {
+    const { db } = require('../db/client')
+    const { scoringRules } = require('../db/schema')
+    rules = db.select().from(scoringRules).all()
+  } catch {
+    rules = [
+      { conditionType: 'has_website', points: 15 },
+      { conditionType: 'phone_missing', points: 10 },
+      { conditionType: 'reviews_less', value: '20', points: 15 },
+      { conditionType: 'reviews_high', value: '150', points: 10 },
+      { conditionType: 'no_email', points: 20 },
+      { conditionType: 'no_ssl', points: 12 }
+    ]
+  }
+
+  for (const rule of rules) {
+    let triggered = false
+    switch (rule.conditionType) {
+      case 'has_website':
+        triggered = !!lead.website
+        break
+      case 'phone_missing':
+        triggered = !lead.phone
+        break
+      case 'reviews_less':
+        triggered = (lead.reviewCount || 0) < (Number(rule.value) || 20)
+        break
+      case 'reviews_high':
+        triggered = (lead.reviewCount || 0) >= (Number(rule.value) || 150)
+        break
+      case 'no_email':
+        triggered = !lead.email
+        break
+      case 'no_ssl':
+        if (lead.customFields) {
+          try {
+            const parsed = JSON.parse(lead.customFields)
+            triggered = parsed.websiteQuality?.checked && !parsed.websiteQuality?.hasSSL
+          } catch {}
+        }
+        break
     }
-
-    if (websiteDetails && websiteDetails.checked) {
-      if (!websiteDetails.hasSSL) score += 8 // No SSL is an easy upsell
-      if (!websiteDetails.isMobileFriendly) score += 6 // Mobile optimization opportunity
-      if (websiteDetails.speed === 'FAIL') score += 6 // Speed improvement opportunity
+    if (triggered) {
+      score += Number(rule.points) || 10
     }
   }
 
-  // 2. Business Quality & Rating (+20 points max)
-  const ratingNum = lead.rating ? Number(lead.rating) : 0
-  if (ratingNum > 0) {
-    if (ratingNum < 3.5)
-      score += 10 // Bad ratings need reputation management
-    else if (ratingNum >= 4.5) score += 5 // Good ratings are easy to use for marketing
-  }
-
-  const reviewCount = lead.reviewCount || 0
-  if (reviewCount < 20) {
-    score += 10 // Low reviews need review generation campaigns
-  }
-
-  // 3. Email & Lead Contactability (+20 points max)
-  if (!lead.email) {
-    score += 20 // High opportunity: need to find contact channel
-  } else if (isRoleEmail(lead.email)) {
-    score += 10 // Moderate opportunity: only has role email, need decision maker
-  }
-
-  // 4. Revenue Potential by Company Size (+40 points max)
+  // Base fallback scores for size potential
   const sizeScores: Record<string, number> = {
-    enterprise: 40,
-    'mid-market': 30,
-    small: 15,
+    enterprise: 30,
+    'mid-market': 20,
+    small: 10,
     solo: 5,
     unknown: 0
   }

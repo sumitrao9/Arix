@@ -12,6 +12,8 @@ import './styles/tokens.css'
 import { useState, useEffect } from 'react'
 import { Toaster } from 'react-hot-toast'
 
+import { KeyboardShortcutsModal } from './components/shared/KeyboardShortcutsModal'
+
 export default function App() {
   useKeyboard()
   const { themeMode, accentColor, fontSize, activeModule } = useUIStore()
@@ -119,6 +121,7 @@ export default function App() {
       }}
     >
       <CommandPalette />
+      <KeyboardShortcutsModal />
       <Topbar />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden', minWidth: 0, minHeight: 0 }}>
         <Sidebar />

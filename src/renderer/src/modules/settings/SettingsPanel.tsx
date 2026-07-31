@@ -1,8 +1,9 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import { useUIStore } from '../../stores/ui.store'
 import { ipc } from '../../lib/ipc'
 import { HexColorPicker } from 'react-colorful'
-import { Palette, Database, ShieldAlert, Puzzle } from 'lucide-react'
+import { Palette, Database, ShieldAlert, Puzzle, Key, Eye, EyeOff, Upload } from 'lucide-react'
 
 const RULES = [
   { id: 'website-missing', desc: 'No website detected', tag: 'No Website', priority: 'C' },
@@ -136,17 +137,117 @@ const THEMES: Theme[] = [
 export const SettingsPanel: React.FC = () => {
   const { setThemeMode, accentColor, setAccentColor, fontSize, setFontSize } = useUIStore()
   const [showColorPicker, setShowColorPicker] = useState(false)
-  const [activeTab, setActiveTab] = useState<'appearance' | 'rules' | 'database' | 'extensions'>(
+  const [activeTab, setActiveTab] = useState<'appearance' | 'rules' | 'database' | 'extensions' | 'integrations'>(
     'appearance'
   )
   const [activeThemeId, setActiveThemeId] = useState('dark')
   const [animationsEnabled, setAnimationsEnabled] = useState(true)
   const [reducedMotion, setReducedMotion] = useState(false)
 
+  // Dynamic Scoring Rules State
+  const [scoringRules, setScoringRules] = useState<any[]>([])
+  const [newRuleType, setNewRuleType] = useState('reviews_less')
+  const [newRuleValue, setNewRuleValue] = useState('')
+  const [newRuleTag, setNewRuleTag] = useState('')
+  const [newRulePriority, setNewRulePriority] = useState('B')
+  const [newRulePoints, setNewRulePoints] = useState('10')
+
+  const loadScoringRules = async () => {
+    try {
+      // @ts-ignore
+      const list = await window.electron?.ipcRenderer.invoke('scoring:getRules') || []
+      setScoringRules(list)
+    } catch (e) {
+      console.error('Failed to load scoring rules:', e)
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab === 'rules') {
+      loadScoringRules()
+    }
+  }, [activeTab])
+
+  const handleAddRule = async () => {
+    if (!newRuleTag.trim()) {
+      toast.error('Rule tag cannot be empty')
+      return
+    }
+    const updated = [
+      ...scoringRules,
+      {
+        id: `rule-${Date.now()}`,
+        conditionType: newRuleType,
+        value: newRuleValue,
+        tag: newRuleTag.trim(),
+        priority: newRulePriority,
+        points: Number(newRulePoints) || 10
+      }
+    ]
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('scoring:saveRules', { rules: updated })
+      toast.success('Lead scoring rule added!')
+      setNewRuleTag('')
+      setNewRuleValue('')
+      setNewRulePoints('10')
+      loadScoringRules()
+    } catch (e: any) {
+      toast.error('Failed to save rules: ' + e.message)
+    }
+  }
+
+  const handleDeleteRule = async (id: string) => {
+    const updated = scoringRules.filter((r) => r.id !== id)
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('scoring:saveRules', { rules: updated })
+      toast.success('Rule removed')
+      loadScoringRules()
+    } catch (e: any) {
+      toast.error('Failed to delete rule: ' + e.message)
+    }
+  }
+
+  // API Key config states
+  const [apiKey, setApiKey] = useState(() => localStorage.getItem('arix-openai-api-key') || '')
+  const [showApiKey, setShowApiKey] = useState(false)
+
+  const handleSaveApiKey = (val: string) => {
+    setApiKey(val)
+    localStorage.setItem('arix-openai-api-key', val)
+  }
+
   const handleLoadExtension = async () => {
     const res = await ipc.loadExtension()
-    if (res?.success) alert(`Extension loaded: ${res.name}`)
-    else if (res?.error) alert(`Error: ${res.error}`)
+    if (res?.success) toast.success(`Extension loaded: ${res.name}`)
+    else if (res?.error) toast.error(`Error: ${res.error}`)
+  }
+
+  const handleImportBlacklist = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    const reader = new FileReader()
+    reader.onload = async (event) => {
+      const content = event.target?.result as string
+      if (!content) return
+
+      const loadId = toast.loading('Importing blacklist domains...')
+      try {
+        // @ts-ignore
+        const res = await window.electron?.ipcRenderer.invoke('blacklist:importFile', { content })
+        if (res.success) {
+          toast.success(`Successfully imported ${res.imported} domains to blacklist!`, { id: loadId })
+        } else {
+          toast.error('Import failed: ' + res.error, { id: loadId })
+        }
+      } catch (err: any) {
+        toast.error('Error importing blacklist: ' + err.message, { id: loadId })
+      }
+    }
+    reader.readAsText(file)
+    e.target.value = ''
   }
 
   const applyTheme = (theme: Theme) => {
@@ -202,7 +303,7 @@ export const SettingsPanel: React.FC = () => {
         }}
       >
         <div>
-          <h2
+          <h1
             style={{
               margin: 0,
               fontSize: 22,
@@ -214,7 +315,7 @@ export const SettingsPanel: React.FC = () => {
             }}
           >
             Settings & Rules Engine
-          </h2>
+          </h1>
           <span
             style={{
               fontSize: 12,
@@ -242,7 +343,8 @@ export const SettingsPanel: React.FC = () => {
               { tab: 'appearance', icon: Palette, label: 'Theme' },
               { tab: 'rules', icon: ShieldAlert, label: 'Rules' },
               { tab: 'database', icon: Database, label: 'Database' },
-              { tab: 'extensions', icon: Puzzle, label: 'Extensions' }
+              { tab: 'extensions', icon: Puzzle, label: 'Extensions' },
+              { tab: 'integrations', icon: Key, label: 'API Keys' }
             ] as const
           ).map(({ tab, icon: Icon, label }) => (
             <button key={tab} onClick={() => setActiveTab(tab)} style={tabStyle(tab)}>
@@ -560,7 +662,6 @@ export const SettingsPanel: React.FC = () => {
           </div>
         </div>
       )}
-
       {/* RULES TAB */}
       {activeTab === 'rules' && (
         <div
@@ -574,21 +675,49 @@ export const SettingsPanel: React.FC = () => {
               padding: 16
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
-              Lead Scoring Rules
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginBottom: 14 }}>
-              Automatically tag and prioritize leads based on enrichment data
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
+                  Lead Scoring Rules
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
+                  Automatically tag and prioritize leads based on enrichment data
+                </div>
+              </div>
+              <label
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 12px',
+                  background: 'rgba(239, 68, 68, 0.1)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  color: '#ef4444',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  transition: 'all 0.2s'
+                }}
+              >
+                <Upload size={13} /> Import Blacklist Domains
+                <input
+                  type="file"
+                  accept=".txt"
+                  onChange={handleImportBlacklist}
+                  style={{ display: 'none' }}
+                />
+              </label>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {RULES.map((rule) => (
+              {scoringRules.map((rule) => (
                 <div
                   key={rule.id}
                   style={{
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    padding: '10px 12px',
+                    padding: '8px 12px',
                     background: 'rgba(255,255,255,0.02)',
                     border: '1px solid rgba(255,255,255,0.06)',
                     borderRadius: 8
@@ -607,35 +736,185 @@ export const SettingsPanel: React.FC = () => {
                     >
                       {rule.tag}
                     </span>
-                    <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
-                      {rule.desc}
+                    <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
+                      Type: <code style={{ color: '#fff', fontSize: 10 }}>{rule.conditionType}</code> {rule.value ? `(${rule.value})` : ''} — Weight: <strong style={{ color: '#fff' }}>+{rule.points} pts</strong>
                     </span>
                   </div>
-                  <span
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 600,
-                      padding: '2px 8px',
-                      borderRadius: 4,
-                      background:
-                        rule.priority === 'A'
-                          ? 'rgba(239,68,68,0.15)'
-                          : rule.priority === 'B'
-                            ? 'rgba(245,158,11,0.15)'
-                            : 'rgba(59,130,246,0.15)',
-                      color:
-                        rule.priority === 'A'
-                          ? '#ef4444'
-                          : rule.priority === 'B'
-                            ? '#f59e0b'
-                            : '#3b82f6'
-                    }}
-                  >
-                    Priority {rule.priority}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 600,
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        background:
+                          rule.priority === 'A'
+                            ? 'rgba(239,68,68,0.15)'
+                            : rule.priority === 'B'
+                              ? 'rgba(245,158,11,0.15)'
+                              : 'rgba(59,130,246,0.15)',
+                        color:
+                          rule.priority === 'A'
+                            ? '#ef4444'
+                            : rule.priority === 'B'
+                              ? '#f59e0b'
+                              : '#3b82f6'
+                      }}
+                    >
+                      Priority {rule.priority}
+                    </span>
+                    <button
+                      onClick={() => handleDeleteRule(rule.id)}
+                      style={{
+                        background: 'rgba(239,68,68,0.1)',
+                        border: '1px solid rgba(239,68,68,0.2)',
+                        color: '#ef4444',
+                        cursor: 'pointer',
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        fontSize: 10
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Add scoring rule form */}
+          <div
+            style={{
+              background: 'var(--arix-bg-elevated)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 12,
+              padding: 16,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12
+            }}
+          >
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>Add Custom Scoring Rule</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Rule Condition Trigger</label>
+                <select
+                  value={newRuleType}
+                  onChange={(e) => setNewRuleType(e.target.value)}
+                  style={{
+                    padding: 8,
+                    borderRadius: 6,
+                    background: 'rgba(0,0,0,0.3)',
+                    color: '#fff',
+                    border: '1px solid var(--arix-border)',
+                    fontSize: 12
+                  }}
+                >
+                  <option value="has_website">Has Website</option>
+                  <option value="phone_missing">No Phone Number</option>
+                  <option value="reviews_less">Reviews Count Less Than</option>
+                  <option value="reviews_high">Reviews Count More Than</option>
+                  <option value="no_email">No Email Address</option>
+                  <option value="no_ssl">Website Missing SSL</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Trigger Threshold Value (Optional)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 20"
+                  value={newRuleValue}
+                  onChange={(e) => setNewRuleValue(e.target.value)}
+                  style={{
+                    padding: 8,
+                    borderRadius: 6,
+                    background: 'rgba(0,0,0,0.3)',
+                    color: '#fff',
+                    border: '1px solid var(--arix-border)',
+                    fontSize: 12
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Target Tag Applied</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Unsecured Website"
+                  value={newRuleTag}
+                  onChange={(e) => setNewRuleTag(e.target.value)}
+                  style={{
+                    padding: 8,
+                    borderRadius: 6,
+                    background: 'rgba(0,0,0,0.3)',
+                    color: '#fff',
+                    border: '1px solid var(--arix-border)',
+                    fontSize: 12
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Priority</label>
+                    <select
+                      value={newRulePriority}
+                      onChange={(e) => setNewRulePriority(e.target.value)}
+                      style={{
+                        padding: 8,
+                        borderRadius: 6,
+                        background: 'rgba(0,0,0,0.3)',
+                        color: '#fff',
+                        border: '1px solid var(--arix-border)',
+                        fontSize: 12
+                      }}
+                    >
+                      <option value="A">A (High)</option>
+                      <option value="B">B (Medium)</option>
+                      <option value="C">C (Low)</option>
+                    </select>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Score Weight</label>
+                    <input
+                      type="number"
+                      placeholder="Points"
+                      value={newRulePoints}
+                      onChange={(e) => setNewRulePoints(e.target.value)}
+                      style={{
+                        padding: 8,
+                        borderRadius: 6,
+                        background: 'rgba(0,0,0,0.3)',
+                        color: '#fff',
+                        border: '1px solid var(--arix-border)',
+                        fontSize: 12
+                      }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button
+              onClick={handleAddRule}
+              style={{
+                marginTop: 8,
+                padding: '8px 16px',
+                background: 'var(--arix-accent)',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 8,
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 600,
+                alignSelf: 'flex-start'
+              }}
+            >
+              Save New Rule
+            </button>
           </div>
         </div>
       )}
@@ -821,6 +1100,74 @@ export const SettingsPanel: React.FC = () => {
                 <span style={{ color: '#fff', fontWeight: 600 }}>{s.value}</span>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* INTEGRATIONS TAB */}
+      {activeTab === 'integrations' && (
+        <div
+          style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}
+        >
+          <div
+            style={{
+              background: 'var(--arix-bg-elevated)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 12,
+              padding: 20,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14
+            }}
+          >
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>
+              API Keys & Credentials
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', lineHeight: 1.6 }}>
+              Configure and mask third-party integration keys used for automatic lead scoring, enrichment, and LLM automation.
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%', maxWidth: 480 }}>
+              <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}>
+                OPENAI API KEY (MASKED)
+              </label>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input
+                  type={showApiKey ? 'text' : 'password'}
+                  placeholder="sk-proj-..."
+                  value={apiKey}
+                  onChange={(e) => handleSaveApiKey(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 40px 8px 12px',
+                    background: 'rgba(0,0,0,0.3)',
+                    border: '1px solid var(--arix-border)',
+                    color: '#fff',
+                    borderRadius: 8,
+                    fontSize: 12,
+                    outline: 'none',
+                    boxSizing: 'border-box'
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowApiKey(!showApiKey)}
+                  style={{
+                    position: 'absolute',
+                    right: 10,
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--arix-text-secondary)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: 0
+                  }}
+                >
+                  {showApiKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

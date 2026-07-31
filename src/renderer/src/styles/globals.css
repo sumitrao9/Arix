@@ -64,3 +64,12 @@ body,
 .dockview-tab.selected::after {
   opacity: 1 !important;
 }
+
+@keyframes arix-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { GitBranch, GitCommit, CheckCircle, RefreshCw, Key } from 'lucide-react'
+import { GitBranch, GitCommit, CheckCircle, RefreshCw, Key, Eye, EyeOff } from 'lucide-react'
 import { toast } from 'react-hot-toast'
 
 interface GitStatus {
@@ -30,6 +30,7 @@ export const GitPanel: React.FC = () => {
   // Git account config state
   const [username, setUsername] = useState('')
   const [token, setToken] = useState('')
+  const [showToken, setShowToken] = useState(false)
   const [showConfig, setShowConfig] = useState(false)
 
   const loadGitData = async () => {
@@ -124,7 +125,7 @@ export const GitPanel: React.FC = () => {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h2
+          <h1
             style={{
               margin: 0,
               fontSize: 22,
@@ -136,7 +137,7 @@ export const GitPanel: React.FC = () => {
             }}
           >
             Version Control & Git
-          </h2>
+          </h1>
           <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)', marginTop: 4, display: 'block' }}>
             Stage, commit, and push updates directly to GitHub
           </span>
@@ -215,22 +216,42 @@ export const GitPanel: React.FC = () => {
                 outline: 'none'
               }}
             />
-            <input
-              type="password"
-              placeholder="Personal Access Token (PAT)"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
-              style={{
-                flex: 2,
-                padding: '8px 12px',
-                background: 'rgba(0,0,0,0.3)',
-                border: '1px solid var(--arix-border)',
-                color: '#fff',
-                borderRadius: 6,
-                fontSize: 12,
-                outline: 'none'
-              }}
-            />
+             <div style={{ flex: 2, position: 'relative', display: 'flex', alignItems: 'center' }}>
+               <input
+                 type={showToken ? 'text' : 'password'}
+                 placeholder="Personal Access Token (PAT)"
+                 value={token}
+                 onChange={(e) => setToken(e.target.value)}
+                 style={{
+                   width: '100%',
+                   padding: '8px 40px 8px 12px',
+                   background: 'rgba(0,0,0,0.3)',
+                   border: '1px solid var(--arix-border)',
+                   color: '#fff',
+                   borderRadius: 6,
+                   fontSize: 12,
+                   outline: 'none',
+                   boxSizing: 'border-box'
+                 }}
+               />
+               <button
+                 type="button"
+                 onClick={() => setShowToken(!showToken)}
+                 style={{
+                   position: 'absolute',
+                   right: 10,
+                   background: 'none',
+                   border: 'none',
+                   color: 'var(--arix-text-secondary)',
+                   cursor: 'pointer',
+                   display: 'flex',
+                   alignItems: 'center',
+                   padding: 0
+                 }}
+               >
+                 {showToken ? <EyeOff size={15} /> : <Eye size={15} />}
+               </button>
+             </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button

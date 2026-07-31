@@ -1,6 +1,6 @@
 export const ipc = (window as any).arix
   ? {
-      createTab: (url: string) => (window as any).arix.createTab(url),
+      createTab: (url: string, profileId?: string) => (window as any).arix.createTab(url, profileId),
       activateTab: (id: string) => (window as any).arix.activateTab(id),
       destroyTab: (id: string) => (window as any).arix.destroyTab(id),
       navigateTab: (id: string, url: string) => (window as any).arix.navigateTab(id, url),
@@ -13,7 +13,7 @@ export const ipc = (window as any).arix
     }
   : {
       // mock for browser
-      createTab: async (_url: string) => 'mock-id',
+      createTab: async (_url: string, _profileId?: string) => 'mock-id',
       activateTab: async (_id: string) => {},
       destroyTab: async (_id: string) => {},
       navigateTab: async (_id: string, _url: string) => {},

@@ -188,7 +188,7 @@ export const AssetManagerPanel: React.FC = () => {
     <div style={panelStyle}>
       {/* Header */}
       <div style={{ flexShrink: 0 }}>
-        <h2
+        <h1
           style={{
             margin: 0,
             fontSize: 22,
@@ -200,7 +200,7 @@ export const AssetManagerPanel: React.FC = () => {
           }}
         >
           Asset & File Manager
-        </h2>
+        </h1>
         <span
           style={{
             fontSize: 12,

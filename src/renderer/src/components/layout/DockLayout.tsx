@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { DockviewReact, DockviewReadyEvent, DockviewApi } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
+import { LayoutGrid } from 'lucide-react'
 import { BrowserPanel } from '../../modules/browser/BrowserPanel'
 import { SettingsPanel } from '../../modules/settings/SettingsPanel'
 import { DashboardPanel } from '../../modules/dashboard/DashboardPanel'
@@ -60,7 +61,6 @@ const components = {
   bgJobsPanel: () => <BackgroundJobs />,
   automationsPanel: () => <AutomationsPanel />,
   leadsPanel: () => <LeadsPanel />,
-  discoveryPanel: () => <DiscoveryPanel />,
   enrichmentPanel: () => <EnrichmentPanel />,
   campaignsPanel: () => <CampaignsPanel />,
   dedupePanel: () => <DedupePanel />,
@@ -80,7 +80,30 @@ export const DockLayout: React.FC = () => {
   const onReady = (event: DockviewReadyEvent) => {
     const dockApi = event.api
     setApi(dockApi)
-    dockApi.addPanel({ id: 'home', component: 'defaultPanel', title: 'Workspace' })
+    
+    // Restore layout session state
+    const saved = localStorage.getItem('arix-dockview-session')
+    if (saved) {
+      try {
+        dockApi.fromJSON(JSON.parse(saved))
+      } catch (e) {
+        console.error('Failed to restore dock layout session:', e)
+        dockApi.addPanel({ id: 'home', component: 'defaultPanel', title: 'Workspace' })
+      }
+    } else {
+      dockApi.addPanel({ id: 'home', component: 'defaultPanel', title: 'Workspace' })
+    }
+
+    // Auto-save changes on layout updates
+    dockApi.onDidLayoutChange(() => {
+      try {
+        const layout = dockApi.toJSON()
+        localStorage.setItem('arix-dockview-session', JSON.stringify(layout))
+      } catch (e) {
+        console.error('Failed to save layout change:', e)
+      }
+    })
+
     dockApi.onDidActivePanelChange((event) => {
       if (event.panel?.id) {
         useUIStore.getState().setActiveModule(event.panel.id as any)
@@ -104,6 +127,51 @@ export const DockLayout: React.FC = () => {
     }
   }, [activeModule, api])
 
+  const applyPreset = (preset: string) => {
+    if (!api) return
+    api.panels.forEach((p) => api.removePanel(p))
+
+    if (preset === 'default') {
+      api.addPanel({ id: 'home', component: 'defaultPanel', title: 'Workspace' })
+      api.addPanel({
+        id: 'browser',
+        component: 'browserPanel',
+        title: '🌐 Browser',
+        position: { direction: 'right' }
+      })
+    } else if (preset === 'sales') {
+      api.addPanel({ id: 'leads', component: 'leadsPanel', title: '👥 Leads / CRM' })
+      api.addPanel({
+        id: 'campaigns',
+        component: 'campaignsPanel',
+        title: '📨 Outreach Campaigns',
+        position: { direction: 'right' }
+      })
+      api.addPanel({
+        id: 'email-accounts',
+        component: 'emailAccountsPanel',
+        title: '📧 Smart Inbox',
+        position: { direction: 'below' }
+      })
+    } else if (preset === 'automation') {
+      api.addPanel({ id: 'automations', component: 'automationsPanel', title: '⚡ Visual Automations' })
+      api.addPanel({
+        id: 'jobs',
+        component: 'jobsPanel',
+        title: '⏰ Job Scheduler',
+        position: { direction: 'right' }
+      })
+    } else if (preset === 'research') {
+      api.addPanel({ id: 'browser', component: 'browserPanel', title: '🌐 Browser' })
+      api.addPanel({
+        id: 'notes',
+        component: 'notesPanel',
+        title: '📝 Notes',
+        position: { direction: 'right' }
+      })
+    }
+  }
+
   return (
     <div
       style={{
@@ -115,6 +183,46 @@ export const DockLayout: React.FC = () => {
         minHeight: 0
       }}
     >
+      {/* Floating Layout Preset Toolbar */}
+      <div
+        style={{
+          position: 'absolute',
+          top: 16,
+          right: 24,
+          zIndex: 99,
+          background: 'rgba(30, 26, 47, 0.75)',
+          backdropFilter: 'blur(12px)',
+          border: '1px solid rgba(255, 255, 255, 0.08)',
+          borderRadius: '8px',
+          padding: '4px 10px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          boxShadow: '0 4px 16px rgba(0,0,0,0.3)'
+        }}
+      >
+        <LayoutGrid size={13} color="#a09cbb" />
+        <span style={{ fontSize: '11px', color: '#a09cbb', fontWeight: 600 }}>Workspace Layout:</span>
+        <select
+          onChange={(e) => applyPreset(e.target.value)}
+          defaultValue="default"
+          style={{
+            background: 'transparent',
+            border: 'none',
+            color: '#fff',
+            fontSize: '11px',
+            fontWeight: 500,
+            outline: 'none',
+            cursor: 'pointer'
+          }}
+        >
+          <option value="default" style={{ background: '#1e1a2f', color: '#fff' }}>Default Layout</option>
+          <option value="sales" style={{ background: '#1e1a2f', color: '#fff' }}>Sales CRM</option>
+          <option value="automation" style={{ background: '#1e1a2f', color: '#fff' }}>Automations</option>
+          <option value="research" style={{ background: '#1e1a2f', color: '#fff' }}>Research Workspace</option>
+        </select>
+      </div>
+
       <div
         style={{
           position: 'absolute',

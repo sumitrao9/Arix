@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import {
   Sparkles,
   AlertCircle,
@@ -9,7 +10,7 @@ import {
   Square,
   RefreshCw
 } from 'lucide-react'
-
+import { ScoreGauge } from '../../components/shared/ScoreGauge'
 export const EnrichmentPanel: React.FC = () => {
   const [leads, setLeads] = useState<any[]>([])
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null)
@@ -38,11 +39,10 @@ export const EnrichmentPanel: React.FC = () => {
     try {
       // @ts-ignore
       await window.electron?.ipcRenderer.invoke('leads:enrich', { leadId: id })
-      alert('Lead enrichment completed successfully!')
+      toast.success('Lead enrichment completed successfully!')
       await loadLeads()
     } catch (e: any) {
-      console.error(e)
-      alert('Enrichment failed: ' + e.message)
+      toast.error('Enrichment failed: ' + e.message)
     }
     setIsEnriching(false)
   }
@@ -57,12 +57,11 @@ export const EnrichmentPanel: React.FC = () => {
         await window.electron?.ipcRenderer.invoke('leads:enrich', { leadId: id })
         success++
       }
-      alert(`Successfully enqueued enrichment for ${success} lead(s).`)
+      toast.success(`Successfully enqueued enrichment for ${success} lead(s).`)
       setSelectedLeadIds([])
       await loadLeads()
     } catch (e: any) {
-      console.error(e)
-      alert('Bulk enrichment failed: ' + e.message)
+      toast.error('Bulk enrichment failed: ' + e.message)
     }
     setIsEnriching(false)
   }
@@ -71,7 +70,7 @@ export const EnrichmentPanel: React.FC = () => {
     // Find leads with no enrichmentScore or low opportunity scores
     const failedOrUnscored = leads.filter((l) => !l.enrichmentScore)
     if (failedOrUnscored.length === 0) {
-      alert('No failed or unscored leads detected in the database.')
+      toast.error('No failed or unscored leads detected in the database.')
       return
     }
     setIsEnriching(true)
@@ -82,11 +81,10 @@ export const EnrichmentPanel: React.FC = () => {
         await window.electron?.ipcRenderer.invoke('leads:enrich', { leadId: lead.id })
         success++
       }
-      alert(`Re-enqueued enrichment for ${success} failed/unscored lead(s).`)
+      toast.success(`Re-enqueued enrichment for ${success} failed/unscored lead(s).`)
       await loadLeads()
     } catch (e: any) {
-      console.error(e)
-      alert('Retry failed: ' + e.message)
+      toast.error('Retry failed: ' + e.message)
     }
     setIsEnriching(false)
   }
@@ -126,7 +124,7 @@ export const EnrichmentPanel: React.FC = () => {
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Lead Enrichment Engine</h2>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Lead Enrichment Engine</h1>
           <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
             Gather firmographic details, search decision-makers, and calculate scoring using
             AgencyOS automation pipeline
@@ -396,31 +394,8 @@ export const EnrichmentPanel: React.FC = () => {
                   gap: 16
                 }}
               >
-                <Award
-                  size={36}
-                  color={(selectedLead.enrichmentScore || 0) >= 40 ? '#22c55e' : '#a09cbb'}
-                />
-                <div>
-                  <div style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
-                    Opportunity & Data Quality Score
-                  </div>
-                  <div
-                    style={{
-                      fontSize: 20,
-                      fontWeight: 600,
-                      marginTop: 2,
-                      color:
-                        (selectedLead.enrichmentScore || 0) >= 70
-                          ? '#22c55e'
-                          : (selectedLead.enrichmentScore || 0) >= 40
-                            ? '#f59e0b'
-                            : '#a09cbb'
-                    }}
-                  >
-                    {selectedLead.enrichmentScore
-                      ? `${selectedLead.enrichmentScore}/100`
-                      : 'Not Enriched / Scored yet'}
-                  </div>
+                <div style={{ flex: 1 }}>
+                  <ScoreGauge score={selectedLead.enrichmentScore} />
                 </div>
               </div>
 

@@ -78,13 +78,18 @@ export const JobsPanel: React.FC = () => {
 
   useEffect(() => {
     loadJobs()
+    const pollInterval = setInterval(loadJobs, 5000)
+
     // Simulate token bucket refill
     const interval = setInterval(() => {
       if (engineRunning) {
         setTokens((t) => Math.min(rateLimiter.burstCapacity, t + rateLimiter.tokensPerSecond * 0.5))
       }
     }, 500)
-    return () => clearInterval(interval)
+    return () => {
+      clearInterval(pollInterval)
+      clearInterval(interval)
+    }
   }, [engineRunning, rateLimiter])
 
   const handleRetryJob = async (jobId: string) => {
@@ -153,7 +158,7 @@ export const JobsPanel: React.FC = () => {
         }}
       >
         <div>
-          <h2
+          <h1
             style={{
               margin: 0,
               fontSize: 20,
@@ -164,7 +169,7 @@ export const JobsPanel: React.FC = () => {
             }}
           >
             Smart Job Scheduler
-          </h2>
+          </h1>
           <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
             Token-bucket rate limiting, auto back-off, and scheduled pipeline management
           </span>

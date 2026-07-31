@@ -1,38 +1,68 @@
 export const SIMILARITY_THRESHOLD = 0.7 // 70% match threshold
 
 /**
- * Calculates string similarity using normalized Levenshtein Distance
+ * Calculates string similarity using Jaro-Winkler Distance (best for names)
  */
-export function computeSimilarity(str1: string, str2: string): number {
-  if (!str1 || !str2) return 0
-  const s1 = str1.toLowerCase().trim()
-  const s2 = str2.toLowerCase().trim()
-  if (s1 === s2) return 1
+export function computeSimilarity(s1: string, s2: string): number {
+  if (!s1 || !s2) return 0
+  const str1 = s1.toLowerCase().trim()
+  const str2 = s2.toLowerCase().trim()
 
-  const m = s1.length
-  const n = s2.length
-  const dp: number[][] = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0))
+  if (str1 === str2) return 1.0
+  if (str1.length === 0 || str2.length === 0) return 0.0
 
-  for (let i = 0; i <= m; i++) dp[i][0] = i
-  for (let j = 0; j <= n; j++) dp[0][j] = j
-
-  for (let i = 1; i <= m; i++) {
-    for (let j = 1; j <= n; j++) {
-      if (s1[i - 1] === s2[j - 1]) {
-        dp[i][j] = dp[i - 1][j - 1]
-      } else {
-        dp[i][j] = Math.min(
-          dp[i - 1][j] + 1, // Deletion
-          dp[i][j - 1] + 1, // Insertion
-          dp[i - 1][j - 1] + 1 // Substitution
-        )
+  const len1 = str1.length
+  const len2 = str2.length
+  
+  // Maximum distance between matching characters
+  const matchWindow = Math.max(0, Math.floor(Math.max(len1, len2) / 2) - 1)
+  
+  const matches1 = new Array(len1).fill(false)
+  const matches2 = new Array(len2).fill(false)
+  
+  let m = 0 // matches
+  
+  for (let i = 0; i < len1; i++) {
+    const start = Math.max(0, i - matchWindow)
+    const end = Math.min(len2, i + matchWindow + 1)
+    
+    for (let j = start; j < end; j++) {
+      if (!matches2[j] && str1[i] === str2[j]) {
+        matches1[i] = true
+        matches2[j] = true
+        m++
+        break
       }
     }
   }
-
-  const distance = dp[m][n]
-  const maxLength = Math.max(m, n)
-  return 1 - distance / maxLength
+  
+  if (m === 0) return 0.0
+  
+  // Count transpositions
+  let t = 0
+  let k = 0
+  for (let i = 0; i < len1; i++) {
+    if (matches1[i]) {
+      while (k < len2 && !matches2[k]) k++
+      if (k < len2 && str1[i] !== str2[k]) t++
+      k++
+    }
+  }
+  t = t / 2
+  
+  const jaro = (m / len1 + m / len2 + (m - t) / m) / 3.0
+  
+  // Winkler modification (scaling factor 0.1, max 4 prefix characters)
+  let prefix = 0
+  for (let i = 0; i < Math.min(4, len1, len2); i++) {
+    if (str1[i] === str2[i]) {
+      prefix++
+    } else {
+      break
+    }
+  }
+  
+  return jaro + prefix * 0.1 * (1.0 - jaro)
 }
 
 /**

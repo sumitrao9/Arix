@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import { X, GripVertical, Play, CheckCircle, XCircle, Loader2, AlertCircle } from 'lucide-react'
 import { TerminalView } from '../TerminalView'
+import { NotesPanel } from '../../modules/notes/NotesPanel'
+import { WhiteboardView } from '../WhiteboardView'
+import { EditorView } from '../EditorView'
 
 type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'retrying'
 
@@ -38,7 +41,7 @@ const STATUS_CONFIG: Record<
 
 export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClose, onResize }) => {
   const [activeTab, setActiveTab] = useState<
-    'problems' | 'output' | 'terminal' | 'debug' | 'activity'
+    'activity' | 'terminal' | 'notes' | 'whiteboard' | 'editor'
   >('activity')
   const [jobs, setJobs] = useState<Job[]>([])
   const isMountedRef = useRef(true)
@@ -153,11 +156,11 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClos
       >
         <div style={{ display: 'flex', gap: 16 }}>
           {[
-            { id: 'problems', label: 'Problems' },
-            { id: 'output', label: 'Output' },
+            { id: 'activity', label: `Activity (${runningJobsCount})` },
             { id: 'terminal', label: 'Terminal' },
-            { id: 'debug', label: 'Debug Console' },
-            { id: 'activity', label: `Activity (${runningJobsCount})` }
+            { id: 'notes', label: 'Notes' },
+            { id: 'whiteboard', label: 'Whiteboard' },
+            { id: 'editor', label: 'Editor' }
           ].map((tab) => (
             <button
               key={tab.id}
@@ -199,51 +202,14 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClos
 
       {/* Tabs Content client space */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px' }}>
-        {activeTab === 'problems' && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              color: 'var(--arix-text-secondary)',
-              fontSize: 12
-            }}
-          >
-            <CheckCircle size={14} color="#22c55e" />
-            <span>No problems have been detected in the workspace.</span>
-          </div>
-        )}
-
-        {activeTab === 'output' && (
-          <pre
-            style={{
-              margin: 0,
-              fontFamily: 'Consolas, monospace',
-              fontSize: 11,
-              color: 'var(--arix-text-secondary)'
-            }}
-          >
-            [info] Arix Build System standby. Ready to bundle plugins.
-          </pre>
-        )}
+        {activeTab === 'notes' && <NotesPanel />}
+        {activeTab === 'whiteboard' && <WhiteboardView />}
+        {activeTab === 'editor' && <EditorView />}
 
         {activeTab === 'terminal' && (
           <div style={{ height: '100%', minHeight: 120 }}>
             <TerminalView />
           </div>
-        )}
-
-        {activeTab === 'debug' && (
-          <pre
-            style={{
-              margin: 0,
-              fontFamily: 'Consolas, monospace',
-              fontSize: 11,
-              color: 'var(--arix-text-secondary)'
-            }}
-          >
-            Debug Console standby. Use console.log() in main process to output logs here.
-          </pre>
         )}
 
         {activeTab === 'activity' && (

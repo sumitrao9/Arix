@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import { Mail, Plus, Loader2, Send, Inbox, Users, Sparkles, RefreshCw, Reply } from 'lucide-react'
 
 interface Thread {
@@ -122,7 +123,7 @@ export const EmailAccountsPanel: React.FC = () => {
         accountId: t.accountId
       }))
 
-      setThreads(mappedThreads.length > 0 ? mappedThreads : MOCK_THREADS)
+      setThreads(mappedThreads)
 
       if (accountsList.length > 0 && !selectedAccountId) setSelectedAccountId(accountsList[0].id)
       if (leadsList.length > 0 && !selectedLeadId) setSelectedLeadId(leadsList[0].id)
@@ -137,7 +138,7 @@ export const EmailAccountsPanel: React.FC = () => {
 
   const handleSync = async () => {
     if (accounts.length === 0) {
-      alert('Please add an email account first!')
+      toast.error('Please add an email account first!')
       return
     }
     setIsSyncing(true)
@@ -148,9 +149,9 @@ export const EmailAccountsPanel: React.FC = () => {
         })
       }
       await loadData()
-      alert('Inbox sync completed!')
-    } catch (e) {
-      console.error(e)
+      toast.success('Inbox sync completed!')
+    } catch (e: any) {
+      toast.error('Sync failed: ' + e.message)
     }
     setIsSyncing(false)
   }
@@ -222,9 +223,9 @@ export const EmailAccountsPanel: React.FC = () => {
       setSubject('')
       setBody('')
       await loadData()
-      alert('Email sent successfully!')
-    } catch (err) {
-      console.error(err)
+      toast.success('Email sent successfully!')
+    } catch (err: any) {
+      toast.error('Failed to send email: ' + err.message)
     }
     setIsSending(false)
   }
@@ -261,7 +262,7 @@ export const EmailAccountsPanel: React.FC = () => {
     >
       {/* Header */}
       <div style={{ flexShrink: 0 }}>
-        <h2
+        <h1
           style={{
             margin: 0,
             fontSize: 22,
@@ -273,7 +274,7 @@ export const EmailAccountsPanel: React.FC = () => {
           }}
         >
           Unified Smart Inbox
-        </h2>
+        </h1>
         <span
           style={{
             fontSize: 12,

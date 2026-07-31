@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import toast from 'react-hot-toast'
 import { Search, Clock, Play, Loader2, Filter, Save } from 'lucide-react'
 
 export const DiscoveryPanel: React.FC = () => {
@@ -69,8 +70,7 @@ export const DiscoveryPanel: React.FC = () => {
         ]
       })
     } catch (err: any) {
-      console.error(err)
-      alert('Failed to plan crawl: ' + err.message)
+      toast.error('Failed to plan crawl: ' + err.message)
     }
     setIsLoading(false)
   }
@@ -156,7 +156,7 @@ export const DiscoveryPanel: React.FC = () => {
           category: niche || 'Discovered Lead',
           rating: lead.rating.toString(),
           reviewCount: lead.reviewCount,
-          leadSource: `crawler-${source}`
+          leadSource: 'google-maps'
         })
         savedCount++
       }
@@ -195,7 +195,7 @@ export const DiscoveryPanel: React.FC = () => {
       }}
     >
       <div style={{ flexShrink: 0 }}>
-        <h2
+        <h1
           style={{
             margin: 0,
             fontSize: 22,
@@ -207,7 +207,7 @@ export const DiscoveryPanel: React.FC = () => {
           }}
         >
           Discovery & Crawler
-        </h2>
+        </h1>
         <span
           style={{
             fontSize: 12,

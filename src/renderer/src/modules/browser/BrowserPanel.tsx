@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
+import toast from 'react-hot-toast'
 import { AddressBar } from './AddressBar'
+import { Bookmarks } from './Bookmarks'
 import { useBrowserStore } from './BrowserStore'
 import { ipc } from '../../lib/ipc'
 import {
@@ -14,7 +16,9 @@ import {
   Shield,
   Globe,
   Key,
-  X
+  X,
+  BookOpen,
+  Camera
 } from 'lucide-react'
 
 interface ProxyConfig {
@@ -56,8 +60,12 @@ export const BrowserPanel: React.FC = () => {
     navigateTab,
     clearHistory,
     loadPersistentState,
-    removeBookmark
+    removeBookmark,
+    tabGroups,
+    saveTabGroup,
+    restoreTabGroup
   } = useBrowserStore()
+  const activeTab = tabs.find((t) => t.id === activeTabId)
 
   const [showSidebar, setShowSidebar] = useState(false)
   const [sidebarTab, setSidebarTab] = useState<'bookmarks' | 'history' | 'sessions'>('bookmarks')
@@ -88,6 +96,17 @@ export const BrowserPanel: React.FC = () => {
   ])
   const [activeSessionId, setActiveSessionId] = useState('default')
   const [showSessionModal, setShowSessionModal] = useState(false)
+
+  useEffect(() => {
+    // Configure all sessions on the main process
+    sessions.forEach((s) => {
+      // @ts-ignore
+      window.electron?.ipcRenderer.invoke('session:configure', {
+        profileId: s.id,
+        config: { proxy: s.proxy, userAgent: s.userAgent }
+      })
+    })
+  }, [sessions])
   const [editSession, setEditSession] = useState<SessionConfig | null>(null)
 
   // Scraper UI States
@@ -116,18 +135,60 @@ export const BrowserPanel: React.FC = () => {
       }
     } catch {}
     if (!tabs.length) addTab()
+
+    // Listen to download events
+    let downloadToastId: string | undefined
+    // @ts-ignore
+    const onProgress = (_, data: { filename: string; percent: number }) => {
+      const msg = `Downloading ${data.filename}: ${Math.round(data.percent)}%`
+      if (!downloadToastId) {
+        downloadToastId = toast.loading(msg)
+      } else {
+        toast.loading(msg, { id: downloadToastId })
+      }
+    }
+
+    // @ts-ignore
+    const onDone = (_, data: { filename: string; state: string }) => {
+      if (downloadToastId) {
+        toast.dismiss(downloadToastId)
+        downloadToastId = undefined
+      }
+      if (data.state === 'completed') {
+        toast.success(`Download finished: ${data.filename}`)
+      } else {
+        toast.error(`Download failed/cancelled: ${data.filename}`)
+      }
+    }
+
+    // @ts-ignore
+    window.electron?.ipcRenderer.on('download:progress', onProgress)
+    // @ts-ignore
+    window.electron?.ipcRenderer.on('download:done', onDone)
+
+    return () => {
+      // @ts-ignore
+      window.electron?.ipcRenderer.off('download:progress', onProgress)
+      // @ts-ignore
+      window.electron?.ipcRenderer.off('download:done', onDone)
+    }
   }, [])
 
   useEffect(() => {
     const update = () => {
       if (containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect()
-        ipc.updateTabBounds({
-          x: Math.round(rect.x),
-          y: Math.round(rect.y),
-          width: Math.round(rect.width),
-          height: Math.round(rect.height)
-        })
+        const activeTab = tabs.find((t) => t.id === activeTabId)
+        if (activeTab?.error) {
+          ipc.updateTabBounds({ x: 0, y: 0, width: 0, height: 0 })
+        } else {
+          ipc.updateTabBounds({
+            x: Math.round(rect.x),
+            y: Math.round(rect.y),
+            width: Math.round(rect.width),
+            height: Math.round(rect.height)
+          })
+        }
       }
     }
     update()
@@ -150,9 +211,9 @@ export const BrowserPanel: React.FC = () => {
       if (res?.length > 0) {
         setScrapedResults(res)
         setSelectedResultIndices(res.map((_: any, i: number) => i))
-      } else alert('No structured LocalBusiness or schema patterns detected.')
+      } else toast.error('No structured LocalBusiness or schema patterns detected.')
     } catch (err: any) {
-      alert('Extraction failed: ' + err.message)
+      toast.error('Extraction failed: ' + err.message)
     }
     setIsScrapingActive(false)
   }
@@ -168,14 +229,15 @@ export const BrowserPanel: React.FC = () => {
           email: item.email || '',
           phone: item.phone || '',
           address: item.address || '',
-          category: item.category || ''
+          category: item.category || '',
+          leadSource: 'browser-scrape'
         })
       }
-      alert(`${selected.length} lead(s) saved to CRM!`)
+      toast.success(`${selected.length} lead(s) saved to CRM!`)
       setScrapedResults([])
       setSelectedResultIndices([])
     } catch (err: any) {
-      alert('Save failed: ' + err.message)
+      toast.error('Save failed: ' + err.message)
     }
   }
 
@@ -298,7 +360,7 @@ export const BrowserPanel: React.FC = () => {
           </div>
         ))}
         <button
-          onClick={() => addTab()}
+          onClick={() => addTab('https://google.com', activeSessionId)}
           style={{
             width: 26,
             height: 26,
@@ -316,6 +378,52 @@ export const BrowserPanel: React.FC = () => {
         >
           +
         </button>
+
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          {tabGroups.length > 0 && (
+            <select
+              onChange={(e) => {
+                if (e.target.value) restoreTabGroup(e.target.value)
+              }}
+              defaultValue=""
+              style={{
+                background: 'rgba(0,0,0,0.3)',
+                border: '1px solid var(--arix-border)',
+                color: '#fff',
+                fontSize: 10,
+                borderRadius: 4,
+                padding: '3px 6px',
+                outline: 'none',
+                cursor: 'pointer'
+              }}
+            >
+              <option value="" disabled>Restore Tab Group...</option>
+              {tabGroups.map((g) => (
+                <option key={g.name} value={g.name}>{g.name}</option>
+              ))}
+            </select>
+          )}
+          <button
+            onClick={() => {
+              const name = prompt('Enter a name for this tab group:')
+              if (name) {
+                saveTabGroup(name)
+                toast.success(`Saved tab group "${name}"`)
+              }
+            }}
+            style={{
+              background: 'rgba(255,255,255,0.06)',
+              border: '1px solid rgba(255,255,255,0.1)',
+              color: '#a09cbb',
+              fontSize: 10,
+              padding: '3px 8px',
+              borderRadius: 4,
+              cursor: 'pointer'
+            }}
+          >
+            Save Group
+          </button>
+        </div>
       </div>
 
       {/* Address Bar + Session Indicator */}
@@ -361,6 +469,109 @@ export const BrowserPanel: React.FC = () => {
           <Shield size={11} /> {activeSession?.proxy.enabled ? 'PROXY ON' : 'NO PROXY'}
         </button>
         <div style={{ display: 'flex', gap: 4 }}>
+          <button
+            title="Save Page as Lead (CRM)"
+            onClick={async () => {
+              toast.loading('Scraping current page...', { id: 'quick-saver' })
+              try {
+                const rawRes = await (window as any).electron?.ipcRenderer.invoke('browser:scrape')
+                const res = Array.isArray(rawRes) ? rawRes : rawRes?.rows || []
+                if (res?.length > 0) {
+                  let savedCount = 0
+                  for (const item of res) {
+                    await (window as any).electron?.ipcRenderer.invoke('leads:add', {
+                      businessName: item.businessName || 'Scraped Business',
+                      website: item.website || '',
+                      email: item.email || '',
+                      phone: item.phone || '',
+                      address: item.address || '',
+                      category: item.category || '',
+                      leadSource: 'browser-scrape'
+                    })
+                    savedCount++
+                  }
+                  toast.success(`Successfully saved ${savedCount} lead(s) to CRM!`, { id: 'quick-saver' })
+                } else {
+                  toast.error('No structured business details found on this page.', { id: 'quick-saver' })
+                }
+              } catch (e: any) {
+                toast.error('Saver failed: ' + e.message, { id: 'quick-saver' })
+              }
+            }}
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 6,
+              border: '1px solid rgba(245,158,11,0.4)',
+              background: 'rgba(245,158,11,0.1)',
+              color: '#f59e0b',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: 4
+            }}
+          >
+            <Sparkles size={13} />
+          </button>
+          <button
+            title="Reader Mode"
+            onClick={async () => {
+              try {
+                // @ts-ignore
+                await window.electron?.ipcRenderer.invoke('browser:readerMode')
+                toast.success('Reader Mode activated')
+              } catch (e: any) {
+                toast.error('Failed to start Reader Mode: ' + e.message)
+              }
+            }}
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 6,
+              border: '1px solid var(--arix-border)',
+              background: 'transparent',
+              color: 'var(--arix-text-secondary)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: 4
+            }}
+          >
+            <BookOpen size={13} />
+          </button>
+          <button
+            title="Take Screenshot & Save to Assets"
+            onClick={async () => {
+              try {
+                // @ts-ignore
+                const res = await window.electron?.ipcRenderer.invoke('browser:screenshot')
+                if (res.success) {
+                  toast.success(`Screenshot saved to assets: ${res.filename}`)
+                } else {
+                  toast.error('Screenshot failed: ' + res.error)
+                }
+              } catch (e: any) {
+                toast.error('Screenshot error: ' + e.message)
+              }
+            }}
+            style={{
+              width: 28,
+              height: 28,
+              borderRadius: 6,
+              border: '1px solid var(--arix-border)',
+              background: 'transparent',
+              color: 'var(--arix-text-secondary)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: 4
+            }}
+          >
+            <Camera size={13} />
+          </button>
           {[
             { icon: Book, label: 'Bookmarks', tab: 'bookmarks' as const },
             { icon: History, label: 'History', tab: 'history' as const },
@@ -399,6 +610,28 @@ export const BrowserPanel: React.FC = () => {
           })}
         </div>
       </div>
+
+      {activeTab?.loading && (
+        <div style={{ height: 2, background: 'rgba(255,255,255,0.05)', position: 'relative', overflow: 'hidden', flexShrink: 0 }}>
+          <div style={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            height: '100%',
+            background: 'var(--arix-accent)',
+            width: '100%',
+            animation: 'browserProgress 1.5s infinite linear',
+            transformOrigin: 'left'
+          }} />
+          <style>{`
+            @keyframes browserProgress {
+              0% { transform: translateX(-100%) scaleX(0.1); }
+              50% { transform: translateX(-30%) scaleX(0.4); }
+              100% { transform: translateX(100%) scaleX(0.1); }
+            }
+          `}</style>
+        </div>
+      )}
 
       {/* Main Browser Area */}
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
@@ -464,61 +697,9 @@ export const BrowserPanel: React.FC = () => {
 
             <div style={{ flex: 1, overflowY: 'auto', padding: 8 }}>
               {/* BOOKMARKS */}
-              {sidebarTab === 'bookmarks' &&
-                (bookmarks.length === 0 ? (
-                  <div
-                    style={{
-                      padding: 16,
-                      color: 'var(--arix-text-secondary)',
-                      fontSize: 12,
-                      textAlign: 'center'
-                    }}
-                  >
-                    No bookmarks yet
-                  </div>
-                ) : (
-                  bookmarks.map((bm: any) => (
-                    <div
-                      key={bm.id}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '8px 4px',
-                        borderBottom: '1px solid rgba(255,255,255,0.04)',
-                        cursor: 'pointer'
-                      }}
-                      onClick={() => handleOpenLink(bm.url)}
-                    >
-                      <span
-                        style={{
-                          fontSize: 11,
-                          color: '#e2e0ed',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                          whiteSpace: 'nowrap',
-                          maxWidth: 180
-                        }}
-                      >
-                        {bm.title || bm.url}
-                      </span>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          removeBookmark(bm.id)
-                        }}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          color: '#ef4444',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        <Trash size={11} />
-                      </button>
-                    </div>
-                  ))
-                ))}
+              {sidebarTab === 'bookmarks' && (
+                <Bookmarks onSelectUrl={handleOpenLink} />
+              )}
 
               {/* HISTORY */}
               {sidebarTab === 'history' && (
@@ -701,24 +882,76 @@ export const BrowserPanel: React.FC = () => {
             ref={containerRef}
             style={{ flex: 1, background: '#1a1a2e', position: 'relative', overflow: 'hidden' }}
           >
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexDirection: 'column',
-                gap: 12,
-                color: 'var(--arix-text-secondary)'
-              }}
-            >
-              <Globe size={48} style={{ opacity: 0.2 }} />
-              <span style={{ fontSize: 14, opacity: 0.4 }}>Browser renders here in Electron</span>
-              <span style={{ fontSize: 11, opacity: 0.3 }}>
-                Use the address bar above to navigate
-              </span>
-            </div>
+            {activeTab?.error ? (
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexDirection: 'column',
+                  gap: 16,
+                  color: '#fff',
+                  background: '#0d0a1b',
+                  padding: 24,
+                  textAlign: 'center'
+                }}
+              >
+                <div style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: '50%',
+                  background: 'rgba(239, 68, 68, 0.1)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#ef4444',
+                  marginBottom: 8
+                }}>
+                  <Globe size={32} />
+                </div>
+                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Failed to load page</h3>
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--arix-text-secondary)', maxWidth: 400 }}>
+                  {activeTab.error || 'The server at this address is not responding or the URL is invalid.'}
+                </p>
+                <button
+                  onClick={() => navigateTab(activeTab.url)}
+                  style={{
+                    padding: '8px 16px',
+                    background: 'var(--arix-accent)',
+                    border: 'none',
+                    color: '#fff',
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    boxShadow: '0 2px 8px rgba(99, 102, 241, 0.4)'
+                  }}
+                >
+                  Retry Connection
+                </button>
+              </div>
+            ) : (
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexDirection: 'column',
+                  gap: 12,
+                  color: 'var(--arix-text-secondary)'
+                }}
+              >
+                <Globe size={48} style={{ opacity: 0.2 }} />
+                <span style={{ fontSize: 14, opacity: 0.4 }}>Browser renders here in Electron</span>
+                <span style={{ fontSize: 11, opacity: 0.3 }}>
+                  Use the address bar above to navigate
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Scraper Panel */}

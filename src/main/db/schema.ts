@@ -42,7 +42,8 @@ export const leads = sqliteTable(
     companySize: text('company_size'),
     enrichmentScore: integer('enrichment_score'),
     enrichedAt: integer('enriched_at'),
-    scoringVersion: text('scoring_version')
+    scoringVersion: text('scoring_version'),
+    screenshotPath: text('screenshot_path')
   },
   (table) => {
     return {
@@ -129,3 +130,12 @@ export const jobQueue = sqliteTable(
     }
   }
 )
+
+export const scoringRules = sqliteTable('scoring_rules', {
+  id: text('id').primaryKey(),
+  conditionType: text('condition_type').notNull(), // 'has_website', 'phone_missing', 'reviews_less', etc.
+  value: text('value'), // parameter e.g. '20'
+  tag: text('tag').notNull(),
+  priority: text('priority').notNull(), // 'A' | 'B' | 'C'
+  points: integer('points').notNull()
+})

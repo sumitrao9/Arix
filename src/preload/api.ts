@@ -1,7 +1,7 @@
 import { ipcRenderer } from 'electron'
 
 export const arixApi = {
-  createTab: (url: string) => ipcRenderer.invoke('tab:create', { url }),
+  createTab: (url: string, profileId?: string) => ipcRenderer.invoke('tab:create', { url, profileId }),
   activateTab: (id: string) => ipcRenderer.invoke('tab:activate', { id }),
   destroyTab: (id: string) => ipcRenderer.invoke('tab:destroy', { id }),
   navigateTab: (id: string, url: string) => ipcRenderer.invoke('tab:navigate', { id, url }),

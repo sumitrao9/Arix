@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import {
   Sparkles,
   ShieldAlert,
@@ -9,7 +10,9 @@ import {
   LayoutGrid,
   Tag,
   CheckSquare,
-  Square
+  Square,
+  Upload,
+  Download
 } from 'lucide-react'
 import {
   useReactTable,
@@ -18,10 +21,27 @@ import {
   createColumnHelper
 } from '@tanstack/react-table'
 
+import { SkeletonRows } from '../../components/shared/Skeleton'
+import { EmptyState } from '../../components/shared/EmptyState'
+import { ScoreGauge } from '../../components/shared/ScoreGauge'
+import { Users } from 'lucide-react'
+
 export const LeadsPanel: React.FC = () => {
   const [leads, setLeads] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedLead, setSelectedLead] = useState<any | null>(null)
+
+  const [leadTimelineEmails, setLeadTimelineEmails] = useState<any[]>([])
+
+  let auditLogsFromSelection: any[] = []
+  if (selectedLead && selectedLead.history) {
+    try {
+      auditLogsFromSelection = JSON.parse(selectedLead.history)
+    } catch {
+      auditLogsFromSelection = []
+    }
+  }
 
   // Edit form state
   const [editNotes, setEditNotes] = useState('')
@@ -43,6 +63,7 @@ export const LeadsPanel: React.FC = () => {
   const [newCategory, setNewCategory] = useState('')
 
   const loadLeads = async () => {
+    setIsLoading(true)
     try {
       // @ts-ignore
       const list = (await window.electron?.ipcRenderer.invoke('leads:list')) || []
@@ -54,6 +75,8 @@ export const LeadsPanel: React.FC = () => {
       }
     } catch (err) {
       console.error(err)
+    } finally {
+      setIsLoading(false)
     }
   }
 
@@ -99,9 +122,9 @@ export const LeadsPanel: React.FC = () => {
         }
       })
       loadLeads()
-      alert('Lead details saved successfully!')
+      toast.success('Lead details saved successfully!')
     } catch (err) {
-      console.error(err)
+      toast.error('Failed to save lead details')
     }
   }
 
@@ -128,9 +151,9 @@ export const LeadsPanel: React.FC = () => {
       setNewCategory('')
       setIsAddOpen(false)
       loadLeads()
-      alert('New lead added successfully!')
+      toast.success('New lead added successfully!')
     } catch (err) {
-      console.error(err)
+      toast.error('Failed to add new lead')
     }
   }
 
@@ -152,9 +175,9 @@ export const LeadsPanel: React.FC = () => {
         updateData: { status: 'Lost', notes: `${lead.notes || ''}\n[Blacklisted manually]` }
       })
       loadLeads()
-      alert(`Added ${value} to blacklist and marked lead as Lost.`)
+      toast.success(`Added ${value} to blacklist and marked lead as Lost.`)
     } catch (e) {
-      console.error(e)
+      toast.error('Failed to blacklist lead')
     }
   }
 
@@ -163,9 +186,9 @@ export const LeadsPanel: React.FC = () => {
       // @ts-ignore
       await window.electron?.ipcRenderer.invoke('leads:enrich', { leadId: id })
       loadLeads()
-      alert('Lead enrichment queued successfully!')
+      toast.success('Lead enrichment queued successfully!')
     } catch (e) {
-      console.error(e)
+      toast.error('Failed to enqueue enrichment')
     }
   }
 
@@ -255,9 +278,9 @@ export const LeadsPanel: React.FC = () => {
       }
       setSelectedLeadIds([])
       loadLeads()
-      alert(`Bulk updated status to ${status} for selected leads.`)
+      toast.success(`Bulk updated status to ${status} for selected leads.`)
     } catch (e) {
-      console.error(e)
+      toast.error('Failed to bulk update status')
     }
   }
 
@@ -273,9 +296,9 @@ export const LeadsPanel: React.FC = () => {
       }
       setSelectedLeadIds([])
       loadLeads()
-      alert(`Bulk updated priority to ${priority} for selected leads.`)
+      toast.success(`Bulk updated priority to ${priority} for selected leads.`)
     } catch (e) {
-      console.error(e)
+      toast.error('Failed to bulk update priority')
     }
   }
 
@@ -288,9 +311,9 @@ export const LeadsPanel: React.FC = () => {
       }
       setSelectedLeadIds([])
       loadLeads()
-      alert(`Queued bulk enrichment tasks.`)
+      toast.success(`Queued bulk enrichment tasks.`)
     } catch (e) {
-      console.error(e)
+      toast.error('Failed to bulk enrich leads')
     }
   }
 
@@ -298,18 +321,91 @@ export const LeadsPanel: React.FC = () => {
     try {
       // @ts-ignore
       const res = await window.electron?.ipcRenderer.invoke('leads:dedupe')
-      alert(`Deduplication completed. Merged ${res.mergeCount} duplicate entries.`)
+      toast.success(`Deduplication completed. Merged ${res.mergeCount} duplicate entries.`)
       loadLeads()
     } catch (e) {
-      console.error(e)
+      toast.error('Deduplication failed')
     }
   }
 
-  const selectLeadItem = (lead: any) => {
+  const handleImportCSV = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    const reader = new FileReader()
+    reader.onload = async (event) => {
+      const content = event.target?.result as string
+      if (!content) return
+
+      try {
+        // @ts-ignore
+        const res = await window.electron?.ipcRenderer.invoke('leads:importCSV', { content })
+        if (res.success) {
+          toast.success(`Successfully imported ${res.imported} leads! (Skipped ${res.skipped} duplicates)`)
+          loadLeads()
+        } else {
+          toast.error(res.error || 'Failed to import CSV')
+        }
+      } catch (err) {
+        toast.error('CSV import failed')
+      }
+    }
+    reader.readAsText(file)
+    // reset target value
+    e.target.value = ''
+  }
+  const handleExportCSV = () => {
+    if (leads.length === 0) {
+      toast.error('No leads to export')
+      return
+    }
+
+    const headers = ['Business Name', 'Category', 'Website', 'Phone', 'Email', 'Address', 'Rating', 'Reviews', 'Priority', 'Status']
+    const csvContent = [
+      headers.join(','),
+      ...leads.map((l) =>
+        [
+          `"${(l.businessName || '').replace(/"/g, '""')}"`,
+          `"${(l.category || '').replace(/"/g, '""')}"`,
+          `"${(l.website || '').replace(/"/g, '""')}"`,
+          `"${(l.phone || '').replace(/"/g, '""')}"`,
+          `"${(l.email || '').replace(/"/g, '""')}"`,
+          `"${(l.address || '').replace(/"/g, '""')}"`,
+          `"${l.rating || ''}"`,
+          `"${l.reviewCount || 0}"`,
+          `"${l.priority || 'B'}"`,
+          `"${l.status || 'New'}"`
+        ].join(',')
+      )
+    ].join('\n')
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.setAttribute('href', url)
+    link.setAttribute('download', `leads_export_${Date.now()}.csv`)
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    toast.success('Leads exported successfully!')
+  }
+  const selectLeadItem = async (lead: any) => {
     setSelectedLead(lead)
     setEditNotes(lead.notes || '')
     setEditStatus(lead.status || 'New')
     setEditPriority(lead.priority || 'B')
+    setLeadTimelineEmails([])
+    if (lead.email) {
+      try {
+        // @ts-ignore
+        const allMsgs = await window.electron?.ipcRenderer.invoke('threads:list') || []
+        const matched = allMsgs.filter((m: any) => 
+          (m.fromAddr && m.fromAddr.toLowerCase().includes(lead.email.toLowerCase())) ||
+          (m.toAddr && m.toAddr.toLowerCase().includes(lead.email.toLowerCase()))
+        )
+        setLeadTimelineEmails(matched)
+      } catch (e) {}
+    }
   }
 
   const filteredLeads = leads.filter(
@@ -473,8 +569,8 @@ export const LeadsPanel: React.FC = () => {
         gap: 20,
         overflow: 'hidden',
         color: 'var(--arix-text-primary)',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
-        fontFamily: 'Inter, system-ui, sans-serif'
+        background: 'var(--arix-bg)',
+        fontFamily: 'var(--arix-font-sans)'
       }}
     >
       {/* Header bar */}
@@ -487,7 +583,7 @@ export const LeadsPanel: React.FC = () => {
         }}
       >
         <div>
-          <h2
+          <h1
             style={{
               margin: 0,
               fontSize: 22,
@@ -499,7 +595,7 @@ export const LeadsPanel: React.FC = () => {
             }}
           >
             Leads & CRM Pipeline
-          </h2>
+          </h1>
           <span
             style={{
               fontSize: 12,
@@ -562,6 +658,53 @@ export const LeadsPanel: React.FC = () => {
             </button>
           </div>
 
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '8px 16px',
+              background: 'rgba(30, 26, 47, 0.6)',
+              border: '1px solid rgba(255,255,255,0.08)',
+              color: '#fff',
+              borderRadius: 8,
+              cursor: 'pointer',
+              fontSize: 12,
+              fontWeight: 500,
+              transition: 'all 0.2s'
+            }}
+            onMouseOver={(e) => (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)')}
+            onMouseOut={(e) => (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)')}
+          >
+            <Upload size={14} /> Import CSV
+            <input
+              type="file"
+              accept=".csv"
+              onChange={handleImportCSV}
+              style={{ display: 'none' }}
+            />
+          </label>
+          <button
+            onClick={handleExportCSV}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '8px 16px',
+              background: 'rgba(30, 26, 47, 0.6)',
+              border: '1px solid rgba(255,255,255,0.08)',
+              color: '#fff',
+              borderRadius: 8,
+              cursor: 'pointer',
+              fontSize: 12,
+              fontWeight: 500,
+              transition: 'all 0.2s'
+            }}
+            onMouseOver={(e) => (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)')}
+            onMouseOut={(e) => (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)')}
+          >
+            <Download size={14} /> Export CSV
+          </button>
           <button
             onClick={handleDedupe}
             style={{
@@ -582,6 +725,46 @@ export const LeadsPanel: React.FC = () => {
             onMouseOut={(e) => (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)')}
           >
             <GitMerge size={14} /> Merge Duplicates
+          </button>
+          <button
+            onClick={async () => {
+              if (selectedLeadIds.length === 0) {
+                toast.error('Select leads using checkboxes first to validate emails.')
+                return
+              }
+              const loadId = toast.loading('Running bulk MX DNS lookup validations...')
+              try {
+                // @ts-ignore
+                const res = await window.electron?.ipcRenderer.invoke('leads:validateEmails', { leadIds: selectedLeadIds })
+                if (res.success) {
+                  toast.success(`Validated emails! Tagged ${res.updated} invalid emails with 'Bad Email'`, { id: loadId })
+                  loadLeads()
+                  setSelectedLeadIds([])
+                } else {
+                  toast.error('Validation failed: ' + res.error, { id: loadId })
+                }
+              } catch (e: any) {
+                toast.error('Error during validation: ' + e.message, { id: loadId })
+              }
+            }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '8px 16px',
+              background: 'rgba(30, 26, 47, 0.6)',
+              border: '1px solid rgba(255,255,255,0.08)',
+              color: '#fff',
+              borderRadius: 8,
+              cursor: 'pointer',
+              fontSize: 12,
+              fontWeight: 500,
+              transition: 'all 0.2s'
+            }}
+            onMouseOver={(e) => (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)')}
+            onMouseOut={(e) => (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.08)')}
+          >
+            <CheckSquare size={14} /> Validate Emails
           </button>
           <button
             onClick={() => setIsAddOpen(true)}
@@ -622,10 +805,10 @@ export const LeadsPanel: React.FC = () => {
               display: 'flex',
               flexDirection: 'column',
               gap: 14,
-              background: 'rgba(30, 26, 47, 0.4)',
-              backdropFilter: 'blur(16px)',
-              borderRadius: 12,
-              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'var(--arix-bg-surface)',
+              backdropFilter: 'blur(20px)',
+              borderRadius: 'var(--arix-radius)',
+              border: '1px solid var(--arix-border)',
               padding: 18,
               minHeight: 0,
               position: 'relative'
@@ -671,17 +854,18 @@ export const LeadsPanel: React.FC = () => {
                 background: 'rgba(0,0,0,0.1)'
               }}
             >
-              {filteredLeads.length === 0 ? (
-                <div
-                  style={{
-                    padding: 40,
-                    textAlign: 'center',
-                    color: 'var(--arix-text-secondary)',
-                    fontSize: 13
-                  }}
-                >
-                  No leads found. Choose Niche & Location under Discovery.
+              {isLoading ? (
+                <div style={{ padding: 24 }}>
+                  <SkeletonRows count={6} height={20} />
                 </div>
+              ) : filteredLeads.length === 0 ? (
+                <EmptyState
+                  icon={<Users size={32} />}
+                  title="No leads found"
+                  description="Import a CSV file, search the web via Discovery, or add your first lead manually to start."
+                  actionLabel="Add First Lead"
+                  onAction={() => setIsAddOpen(true)}
+                />
               ) : (
                 <table
                   style={{
@@ -850,6 +1034,23 @@ export const LeadsPanel: React.FC = () => {
               return (
                 <div
                   key={status}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={async (e) => {
+                    e.preventDefault()
+                    const leadId = e.dataTransfer.getData('text/plain')
+                    if (!leadId) return
+                    try {
+                      // @ts-ignore
+                      await window.electron?.ipcRenderer.invoke('leads:update', {
+                        leadId,
+                        updateData: { status }
+                      })
+                      loadLeads()
+                      toast.success(`Moved to ${status}`)
+                    } catch (err) {
+                      toast.error('Failed to move lead')
+                    }
+                  }}
                   style={{
                     flexShrink: 0,
                     width: 260,
@@ -903,13 +1104,17 @@ export const LeadsPanel: React.FC = () => {
                     {statusLeads.map((lead) => (
                       <div
                         key={lead.id}
+                        draggable
+                        onDragStart={(e) => {
+                          e.dataTransfer.setData('text/plain', lead.id)
+                        }}
                         onClick={() => selectLeadItem(lead)}
                         style={{
                           background: 'rgba(0,0,0,0.2)',
                           border: '1px solid rgba(255,255,255,0.04)',
                           borderRadius: 8,
                           padding: 12,
-                          cursor: 'pointer',
+                          cursor: 'grab',
                           transition: 'all 0.2s'
                         }}
                         onMouseOver={(e) =>
@@ -1204,47 +1409,105 @@ export const LeadsPanel: React.FC = () => {
             {/* Audit Logs Timeline */}
             <div>
               <label style={{ fontSize: 11, color: 'var(--arix-text-secondary)', fontWeight: 500 }}>
-                Activity History Logs
+                Activity History Timeline
               </label>
               <div
                 style={{
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: 8,
-                  marginTop: 6,
-                  maxHeight: 110,
+                  gap: 12,
+                  marginTop: 8,
+                  maxHeight: 180,
                   overflowY: 'auto',
                   background: 'rgba(0,0,0,0.2)',
-                  padding: 10,
-                  borderRadius: 6,
+                  padding: 12,
+                  borderRadius: 8,
                   border: '1px solid rgba(255,255,255,0.04)'
                 }}
               >
-                {auditLogs.length === 0 ? (
-                  <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
-                    Manually created at: {new Date(selectedLead.createdAt).toLocaleString()}
-                  </div>
-                ) : (
-                  auditLogs.map((log: any, i: number) => (
+                {(() => {
+                  const items: any[] = []
+                  
+                  // Add audit logs
+                  auditLogs.forEach((log: any) => {
+                    items.push({
+                      type: 'log',
+                      title: log.event,
+                      desc: '',
+                      timestamp: log.timestamp || Date.now()
+                    })
+                  })
+
+                  // Add emails
+                  leadTimelineEmails.forEach((email: any) => {
+                    const direction = email.direction === 'outbound' ? 'Sent' : 'Received'
+                    items.push({
+                      type: 'email',
+                      title: `Email ${direction}`,
+                      desc: `Subject: ${email.subject || 'No Subject'}`,
+                      timestamp: email.at || Date.now()
+                    })
+                  })
+
+                  // Add base discovery log
+                  items.push({
+                    type: 'base',
+                    title: 'Lead Discovered',
+                    desc: `Source: ${selectedLead.leadSource || 'manual'}`,
+                    timestamp: selectedLead.createdAt
+                  })
+
+                  // Sort desc
+                  items.sort((a, b) => b.timestamp - a.timestamp)
+
+                  return items.map((item: any, i: number) => (
                     <div
                       key={i}
                       style={{
                         display: 'flex',
-                        flexDirection: 'column',
-                        borderBottom:
-                          i === auditLogs.length - 1 ? 'none' : '1px solid rgba(255,255,255,0.04)',
-                        paddingBottom: 4
+                        gap: 10,
+                        position: 'relative',
+                        paddingBottom: i === items.length - 1 ? 0 : 8
                       }}
                     >
-                      <span style={{ fontSize: 10, fontWeight: 500, color: '#fff' }}>
-                        {log.event}
-                      </span>
-                      <span style={{ fontSize: 8, color: 'var(--arix-text-secondary)' }}>
-                        {new Date(log.timestamp).toLocaleString()}
-                      </span>
+                      {/* Timeline line */}
+                      {i !== items.length - 1 && (
+                        <div
+                          style={{
+                            position: 'absolute',
+                            left: 5,
+                            top: 12,
+                            bottom: 0,
+                            width: 1,
+                            background: 'rgba(255,255,255,0.08)'
+                          }}
+                        />
+                      )}
+                      {/* Dot indicator */}
+                      <div
+                        style={{
+                          width: 10,
+                          height: 10,
+                          borderRadius: '50%',
+                          background: item.type === 'email' ? 'var(--arix-accent)' : item.type === 'log' ? '#eab308' : '#3b82f6',
+                          marginTop: 3,
+                          flexShrink: 0
+                        }}
+                      />
+                      <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>{item.title}</span>
+                        {item.desc && (
+                          <span style={{ fontSize: 9, color: 'var(--arix-text-secondary)', marginTop: 1 }}>
+                            {item.desc}
+                          </span>
+                        )}
+                        <span style={{ fontSize: 8, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
+                          {new Date(item.timestamp).toLocaleString()}
+                        </span>
+                      </div>
                     </div>
                   ))
-                )}
+                })()}
               </div>
             </div>
 
@@ -1278,21 +1541,25 @@ export const LeadsPanel: React.FC = () => {
               <div>
                 <strong>Address:</strong> {selectedLead.address || '-'}
               </div>
-              <div>
-                <strong>Opportunity Score:</strong>{' '}
-                <span
-                  style={{
-                    color:
-                      (selectedLead.enrichmentScore || 0) >= 70
-                        ? '#22c55e'
-                        : (selectedLead.enrichmentScore || 0) >= 40
-                          ? '#eab308'
-                          : '#ef4444',
-                    fontWeight: 600
-                  }}
-                >
-                  {selectedLead.enrichmentScore || 'Unscored'}/100
-                </span>
+              {selectedLead.screenshotPath && (
+                <div style={{ marginTop: 8 }}>
+                  <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginBottom: 4, fontWeight: 500 }}>WEBSITE PREVIEW</div>
+                  <img
+                    src={selectedLead.screenshotPath}
+                    alt="Website Screenshot Preview"
+                    style={{
+                      width: '100%',
+                      maxHeight: 140,
+                      objectFit: 'cover',
+                      borderRadius: 8,
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      background: 'rgba(0,0,0,0.2)'
+                    }}
+                  />
+                </div>
+              )}
+              <div style={{ marginTop: 8 }}>
+                <ScoreGauge score={selectedLead.enrichmentScore} />
               </div>
             </div>
 

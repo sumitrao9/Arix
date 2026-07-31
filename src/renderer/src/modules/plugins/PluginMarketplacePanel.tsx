@@ -176,7 +176,7 @@ export const PluginMarketplacePanel: React.FC = () => {
       <div style={{ flexShrink: 0 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>
-            <h2
+            <h1
               style={{
                 margin: 0,
                 fontSize: 22,
@@ -188,7 +188,7 @@ export const PluginMarketplacePanel: React.FC = () => {
               }}
             >
               Plugin Marketplace
-            </h2>
+            </h1>
             <span
               style={{
                 fontSize: 12,

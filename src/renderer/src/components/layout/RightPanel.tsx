@@ -1,5 +1,5 @@
 import React, { useCallback, useRef } from 'react'
-import { X, GripHorizontal } from 'lucide-react'
+import { X, GripHorizontal, Bell, Pin, Clipboard, Download, PlayCircle } from 'lucide-react'
 
 // Panel configuration constants
 const PANEL_MIN_WIDTH = 280
@@ -14,6 +14,21 @@ interface RightPanelProps {
 export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, onResize }) => {
   // Ref to track if component is mounted
   const isMountedRef = useRef(true)
+
+  const [downloadsList, setDownloadsList] = React.useState<any[]>([])
+
+  React.useEffect(() => {
+    if (activeModule !== 'home') return
+    const fetchDownloads = async () => {
+      try {
+        const list = await (window as any).electron?.ipcRenderer.invoke('downloads:list') || []
+        setDownloadsList(list)
+      } catch (e) {}
+    }
+    fetchDownloads()
+    const interval = setInterval(fetchDownloads, 2000)
+    return () => clearInterval(interval)
+  }, [activeModule])
 
   // Handle resizing with proper cleanup and boundary checks
   const handleMouseDown = useCallback(
@@ -52,6 +67,91 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
   // Render module-specific content
   const renderContextualContent = () => {
     switch (activeModule) {
+      case 'home':
+        return (
+          <div
+            style={{
+              padding: '16px 16px 24px 16px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16
+            }}
+          >
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
+              Operations Control
+            </h3>
+            
+            {/* Pinned Items */}
+            <div style={{ background: 'var(--arix-bg-surface)', borderRadius: 'var(--arix-radius)', padding: 16, border: '1px solid var(--arix-border)' }}>
+              <h4 style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Pin size={12} /> Pinned Items
+              </h4>
+              <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-primary)' }}>
+                • Outreach Campaign Template
+              </p>
+            </div>
+
+            {/* Notifications */}
+            <div style={{ background: 'var(--arix-bg-surface)', borderRadius: 'var(--arix-radius)', padding: 16, border: '1px solid var(--arix-border)' }}>
+              <h4 style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Bell size={12} /> Notifications
+              </h4>
+              <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-primary)' }}>
+                No unread alerts
+              </p>
+            </div>
+
+            {/* Background Jobs */}
+            <div style={{ background: 'var(--arix-bg-surface)', borderRadius: 'var(--arix-radius)', padding: 16, border: '1px solid var(--arix-border)' }}>
+              <h4 style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <PlayCircle size={12} /> Background Jobs
+              </h4>
+              <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-primary)' }}>
+                • Syncing outreach@test.local (Idle)
+              </p>
+            </div>
+
+            {/* Clipboard History */}
+            <div style={{ background: 'var(--arix-bg-surface)', borderRadius: 'var(--arix-radius)', padding: 16, border: '1px solid var(--arix-border)' }}>
+              <h4 style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Clipboard size={12} /> Clipboard History
+              </h4>
+              <p style={{ margin: 0, fontSize: 11, color: '#a09cbb', fontStyle: 'italic' }}>
+                Clipboard is empty
+              </p>
+            </div>
+
+            {/* Downloads */}
+            <div style={{ background: 'var(--arix-bg-surface)', borderRadius: 'var(--arix-radius)', padding: 16, border: '1px solid var(--arix-border)' }}>
+              <h4 style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Download size={12} /> Recent Downloads
+              </h4>
+              {downloadsList.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 11, color: '#a09cbb', fontStyle: 'italic' }}>
+                  No active downloads
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {downloadsList.map((dl) => (
+                    <div key={dl.id} style={{ fontSize: 11, color: 'var(--arix-text-primary)' }}>
+                      <div style={{ wordBreak: 'break-all' }}>{dl.filename}</div>
+                      <div style={{ fontSize: 10, color: '#a09cbb', display: 'flex', justifyContent: 'space-between', marginTop: 2 }}>
+                        <span>Status: {dl.state}</span>
+                        {dl.state === 'progressing' && <span>{dl.progress}%</span>}
+                      </div>
+                      {dl.state === 'progressing' && (
+                        <div style={{ height: 3, background: 'rgba(255,255,255,0.1)', borderRadius: 1.5, overflow: 'hidden', marginTop: 4 }}>
+                          <div style={{ height: '100%', width: `${dl.progress}%`, background: 'var(--arix-accent)' }} />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )
+
       case 'browser':
         return (
           <div

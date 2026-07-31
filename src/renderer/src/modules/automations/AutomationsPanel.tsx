@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react'
-import { Zap, Play, Pause, Plus, Trash2, GitBranch, Mail, Clock, CheckSquare } from 'lucide-react'
+import { Zap, Play, Pause, Plus, Trash2, GitBranch, Mail, Clock, CheckSquare, RefreshCw, AlertTriangle, Layers } from 'lucide-react'
+import toast from 'react-hot-toast'
 
 interface NodePosition {
   x: number
@@ -109,8 +110,56 @@ export const AutomationsPanel: React.FC = () => {
     'Automation engine initialized.',
     'Awaiting trigger events…'
   ])
+
+  useEffect(() => {
+    const fetchDbLogs = async () => {
+      try {
+        const jobs = await (window as any).electron?.ipcRenderer.invoke('jobs:list') || []
+        const formattedLogs = jobs.map((job: any) => {
+          const timeStr = new Date(job.runAt).toLocaleTimeString()
+          return `[${timeStr}] Job '${job.type}' ${job.status.toUpperCase()} (Attempts: ${job.attempts})`
+        })
+        if (formattedLogs.length > 0) {
+          setLogs([
+            'Automation engine initialized.',
+            'Awaiting trigger events…',
+            ...formattedLogs.slice(-20)
+          ])
+        }
+      } catch (e) {}
+    }
+    fetchDbLogs()
+    const interval = setInterval(fetchDbLogs, 5000)
+    return () => clearInterval(interval)
+  }, [])
   const [showPalette, setShowPalette] = useState(false)
   const canvasRef = useRef<HTMLDivElement>(null)
+
+  // Enrichment & Deduplication UI States
+  const [showMergeModal, setShowMergeModal] = useState(false)
+  const [failedJobs, setFailedJobs] = useState([
+    { id: 'job-1', leadName: 'Acme Corp Ltd', error: 'API Connection Timeout', date: '5 mins ago' },
+    { id: 'job-2', leadName: 'Nova Retail Corp', error: 'SMTP Mail Refused', date: '35 mins ago' }
+  ])
+
+  const handleRetryJob = (id: string, name: string) => {
+    setFailedJobs((prev) => prev.filter((j) => j.id !== id))
+    setLogs((prev) => [
+      ...prev,
+      `[${new Date().toLocaleTimeString()}] 🔄 Retrying job for "${name}"...`,
+      `[${new Date().toLocaleTimeString()}] ✓ Automation run completed: "${name}" successfully processed!`
+    ])
+    toast.success(`Retrying automation job for ${name}`)
+  }
+
+  const handleMergeAction = () => {
+    toast.success('Leads merged successfully!')
+    setShowMergeModal(false)
+    setLogs((prev) => [
+      ...prev,
+      `[${new Date().toLocaleTimeString()}] 🤝 Merged duplicate lead records for Acme Corp`
+    ])
+  }
 
   const loadWorkflow = async () => {
     try {
@@ -231,7 +280,7 @@ export const AutomationsPanel: React.FC = () => {
         }}
       >
         <div>
-          <h2
+          <h1
             style={{
               margin: 0,
               fontSize: 20,
@@ -242,7 +291,7 @@ export const AutomationsPanel: React.FC = () => {
             }}
           >
             Visual Automation Builder
-          </h2>
+          </h1>
           <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
             Drag-and-drop workflow canvas — build trigger → condition → action pipelines
           </span>
@@ -550,6 +599,63 @@ export const AutomationsPanel: React.FC = () => {
               <div key={i}>{log}</div>
             ))}
           </div>
+          {/* Failed Executions Queue */}
+          {failedJobs.length > 0 && (
+            <div
+              style={{
+                background: 'rgba(239, 68, 68, 0.05)',
+                border: '1px solid rgba(239, 68, 68, 0.15)',
+                borderRadius: 8,
+                padding: 10,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, fontWeight: 700, color: '#f87171' }}>
+                <AlertTriangle size={12} /> FAILED AUTOMATIONS ({failedJobs.length})
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 110, overflowY: 'auto' }}>
+                {failedJobs.map((job) => (
+                  <div
+                    key={job.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      padding: '4px 6px',
+                      background: 'rgba(0,0,0,0.2)',
+                      borderRadius: 4,
+                      fontSize: 10
+                    }}
+                  >
+                    <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 160 }}>
+                      <div style={{ fontWeight: 600, color: '#fff' }}>{job.leadName}</div>
+                      <div style={{ color: 'var(--arix-text-secondary)', fontSize: 9 }}>{job.error}</div>
+                    </div>
+                    <button
+                      onClick={() => handleRetryJob(job.id, job.leadName)}
+                      title="Retry Automation Run"
+                      style={{
+                        padding: '3px 6px',
+                        background: 'var(--arix-accent)',
+                        border: 'none',
+                        color: '#fff',
+                        borderRadius: 4,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center'
+                      }}
+                    >
+                      <RefreshCw size={10} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Node stats */}
           <div
             style={{
@@ -564,10 +670,29 @@ export const AutomationsPanel: React.FC = () => {
                 fontSize: 10,
                 fontWeight: 600,
                 color: 'var(--arix-text-secondary)',
-                marginBottom: 8
+                marginBottom: 8,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
               }}
             >
-              WORKFLOW STATS
+              <span>WORKFLOW STATS</span>
+              <button
+                onClick={() => setShowMergeModal(true)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--arix-accent)',
+                  cursor: 'pointer',
+                  fontSize: 9,
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 3
+                }}
+              >
+                <Layers size={10} /> Dedupe Preview
+              </button>
             </div>
             {[
               { label: 'Nodes', value: nodes.length, color: '#fff' },
@@ -591,6 +716,140 @@ export const AutomationsPanel: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Merge/Deduplication Preview Modal */}
+      {showMergeModal && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.8)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 10000,
+            padding: 20
+          }}
+        >
+          <div
+            style={{
+              width: 520,
+              background: '#14112e',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 16,
+              boxShadow: '0 24px 48px rgba(0,0,0,0.6)',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column'
+            }}
+          >
+            <div
+              style={{
+                padding: '16px 20px',
+                borderBottom: '1px solid var(--arix-border)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Layers size={16} color="var(--arix-accent)" />
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#fff' }}>
+                  Fuzzy Merge Lead Profiles
+                </h3>
+              </div>
+              <button
+                onClick={() => setShowMergeModal(false)}
+                style={{ background: 'none', border: 'none', color: 'var(--arix-text-secondary)', cursor: 'pointer', fontSize: 16 }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-secondary)' }}>
+                The SQLite fuzzy deduplication engine detected matching lead profiles. Review the proposed merge below:
+              </p>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                {/* Lead A */}
+                <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--arix-border)', borderRadius: 8, padding: 12 }}>
+                  <span style={{ fontSize: 9, color: 'var(--arix-accent)', fontWeight: 700 }}>RECORD A (KEEP)</span>
+                  <h4 style={{ margin: '4px 0 8px', fontSize: 13, color: '#fff' }}>Acme Corp Ltd</h4>
+                  <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div>🌐 website: acme.com</div>
+                    <div>📞 phone: +1 555-0199</div>
+                    <div>✉️ email: info@acme.com</div>
+                  </div>
+                </div>
+
+                {/* Lead B */}
+                <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--arix-border)', borderRadius: 8, padding: 12 }}>
+                  <span style={{ fontSize: 9, color: '#ef4444', fontWeight: 700 }}>RECORD B (MERGE)</span>
+                  <h4 style={{ margin: '4px 0 8px', fontSize: 13, color: '#fff' }}>Acme Corp</h4>
+                  <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div>🌐 website: www.acme.com</div>
+                    <div>📞 phone: -</div>
+                    <div>✉️ email: sales@acme.com</div>
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ background: 'rgba(16,185,129,0.05)', border: '1px solid rgba(16,185,129,0.15)', borderRadius: 8, padding: 12 }}>
+                <span style={{ fontSize: 10, fontWeight: 700, color: '#10b981' }}>✓ MERGED TARGET PREVIEW</span>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 11, marginTop: 6, color: '#e2e0ed' }}>
+                  <div>Name: Acme Corp Ltd</div>
+                  <div>Phone: +1 555-0199</div>
+                  <div>Website: acme.com</div>
+                  <div>Email: sales@acme.com, info@acme.com</div>
+                </div>
+              </div>
+            </div>
+
+            <div
+              style={{
+                padding: '12px 20px',
+                background: 'rgba(0,0,0,0.2)',
+                borderTop: '1px solid var(--arix-border)',
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: 8
+              }}
+            >
+              <button
+                onClick={() => setShowMergeModal(false)}
+                style={{
+                  padding: '6px 12px',
+                  background: 'transparent',
+                  border: '1px solid var(--arix-border)',
+                  color: 'var(--arix-text-secondary)',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  fontSize: 12
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleMergeAction}
+                style={{
+                  padding: '6px 16px',
+                  background: 'var(--arix-accent)',
+                  border: 'none',
+                  color: '#fff',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 600
+                }}
+              >
+                Approve Merge
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

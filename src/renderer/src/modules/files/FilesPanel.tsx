@@ -44,7 +44,7 @@ export const FilesPanel: React.FC = () => {
     >
       <div style={{ padding: '24px 24px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
         <HardDrive size={20} color="var(--arix-accent)" />
-        <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>File Explorer</h2>
+        <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>File Explorer</h1>
       </div>
 
       <div style={{ padding: '0 24px 16px', display: 'flex', gap: 8 }}>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import { Plus, FileText, Trash, Settings } from 'lucide-react'
 
 export const CampaignsPanel: React.FC = () => {
@@ -14,6 +15,32 @@ export const CampaignsPanel: React.FC = () => {
   const [sendInterval, setSendInterval] = useState(120) // in seconds
   const [stopOnReply, setStopOnReply] = useState(true)
   const [followUpDays, setFollowUpDays] = useState(3)
+
+  // AI template copilot states
+  const [aiNiche, setAiNiche] = useState('')
+  const [aiTarget, setAiTarget] = useState('')
+  const [isGeneratingAI, setIsGeneratingAI] = useState(false)
+
+  const handleGenerateAITemplate = async () => {
+    setIsGeneratingAI(true)
+    const loadId = toast.loading('Consulting AI outreach Copilot...')
+    try {
+      // @ts-ignore
+      const res = await window.electron?.ipcRenderer.invoke('openai:generateTemplate', {
+        niche: aiNiche,
+        targetAudience: aiTarget
+      })
+      if (res) {
+        setNewTemplateSubject(res.subject || '')
+        setNewTemplateBody(res.body || '')
+        setNewTemplateName(`${aiNiche || 'AI'} Outreach Pitch`)
+        toast.success('AI outreach copy generated! Review details below.', { id: loadId })
+      }
+    } catch (e: any) {
+      toast.error('AI generation failed: ' + e.message, { id: loadId })
+    }
+    setIsGeneratingAI(false)
+  }
 
   const loadTemplates = async () => {
     try {
@@ -48,10 +75,9 @@ export const CampaignsPanel: React.FC = () => {
       setNewTemplateSubject('')
       setNewTemplateBody('')
       loadTemplates()
-      alert('Outreach template saved successfully!')
+      toast.success('Outreach template saved successfully!')
     } catch (err: any) {
-      console.error(err)
-      alert('Failed to save template: ' + err.message)
+      toast.error('Failed to save template: ' + err.message)
     }
   }
 
@@ -66,6 +92,25 @@ export const CampaignsPanel: React.FC = () => {
     }
   }
 
+  const [progress, setProgress] = useState<{ sent: number; total: number; active: boolean }>({ sent: 0, total: 0, active: false })
+
+  useEffect(() => {
+    // @ts-ignore
+    const listener = (_, data) => {
+      setProgress({
+        sent: data.sent,
+        total: data.total,
+        active: data.sent < data.total
+      })
+    }
+    // @ts-ignore
+    window.electron?.ipcRenderer.on('campaign:progress', listener)
+    return () => {
+      // @ts-ignore
+      window.electron?.ipcRenderer.removeListener('campaign:progress', listener)
+    }
+  }, [])
+
   return (
     <div
       style={{
@@ -78,11 +123,42 @@ export const CampaignsPanel: React.FC = () => {
         color: 'var(--arix-text-primary)'
       }}
     >
-      <div style={{ flexShrink: 0 }}>
-        <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Outreach Campaigns</h2>
-        <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
-          Design cold outbox email templates, sequence variables, and manage prospects copy
-        </span>
+      <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Outreach Campaigns</h1>
+          <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
+            Design cold outbox email templates, sequence variables, and manage prospects copy
+          </span>
+        </div>
+        {progress.active && (
+          <div
+            style={{
+              background: 'rgba(99, 102, 241, 0.1)',
+              border: '1px solid rgba(99, 102, 241, 0.3)',
+              borderRadius: 10,
+              padding: '10px 14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              width: 240
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 600 }}>
+              <span style={{ color: 'var(--arix-accent)' }}>Active Send Queue</span>
+              <span>{progress.sent} / {progress.total}</span>
+            </div>
+            <div style={{ width: '100%', height: 6, background: 'rgba(255,255,255,0.06)', borderRadius: 3, overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${(progress.sent / progress.total) * 100}%`,
+                  height: '100%',
+                  background: 'var(--arix-accent)',
+                  transition: 'width 0.4s ease'
+                }}
+              />
+            </div>
+          </div>
+        )}
       </div>
 
       <div
@@ -213,6 +289,73 @@ export const CampaignsPanel: React.FC = () => {
                 </label>
               </div>
             </div>
+          </div>
+
+          <hr style={{ border: 'none', borderBottom: '1px solid var(--arix-border)', margin: 0 }} />
+
+          {/* AI Template Copilot Panel */}
+          <div
+            style={{
+              background: 'rgba(99, 102, 241, 0.05)',
+              border: '1px solid rgba(99, 102, 241, 0.2)',
+              borderRadius: 8,
+              padding: 12,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8
+            }}
+          >
+            <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}>
+              ✨ AI Template Copilot
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <input
+                type="text"
+                placeholder="Niche (e.g. SEO, Web Dev)"
+                value={aiNiche}
+                onChange={(e) => setAiNiche(e.target.value)}
+                style={{
+                  padding: '5px 8px',
+                  borderRadius: 4,
+                  background: 'rgba(0,0,0,0.3)',
+                  border: '1px solid var(--arix-border)',
+                  color: '#fff',
+                  fontSize: 11
+                }}
+              />
+              <input
+                type="text"
+                placeholder="Target (e.g. Dentists)"
+                value={aiTarget}
+                onChange={(e) => setAiTarget(e.target.value)}
+                style={{
+                  padding: '5px 8px',
+                  borderRadius: 4,
+                  background: 'rgba(0,0,0,0.3)',
+                  border: '1px solid var(--arix-border)',
+                  color: '#fff',
+                  fontSize: 11
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleGenerateAITemplate}
+              disabled={isGeneratingAI}
+              style={{
+                padding: '6px 12px',
+                background: 'var(--arix-accent)',
+                border: 'none',
+                borderRadius: 4,
+                color: '#fff',
+                cursor: 'pointer',
+                fontSize: 11,
+                fontWeight: 600,
+                alignSelf: 'flex-start'
+              }}
+            >
+              {isGeneratingAI ? 'Generating Copy...' : 'Generate AI outreach Template'}
+            </button>
           </div>
 
           <hr style={{ border: 'none', borderBottom: '1px solid var(--arix-border)', margin: 0 }} />

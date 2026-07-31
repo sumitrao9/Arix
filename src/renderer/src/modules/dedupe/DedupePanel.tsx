@@ -174,7 +174,7 @@ export const DedupePanel: React.FC = () => {
       }}
     >
       <div style={{ flexShrink: 0 }}>
-        <h2
+        <h1
           style={{
             margin: 0,
             fontSize: 22,
@@ -186,7 +186,7 @@ export const DedupePanel: React.FC = () => {
           }}
         >
           AI Deduplication & Blacklist
-        </h2>
+        </h1>
         <span
           style={{
             fontSize: 12,

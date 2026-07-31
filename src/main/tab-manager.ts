@@ -5,6 +5,7 @@ export class TabManager {
   private views = new Map<string, WebContentsView>()
   private activeId: string | null = null
   private contentBounds = { x: 56, y: 76, width: 1200, height: 700 }
+  private wcToProfile = new Map<number, string>()
 
   constructor(
     private win: BrowserWindow,
@@ -13,12 +14,66 @@ export class TabManager {
 
   createTab(url: string = 'https://google.com', profileId: string = 'default'): string {
     const id = `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const ses = this.sessionManager.getSession(profileId)
     const view = new WebContentsView({
       webPreferences: {
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
-        session: this.sessionManager.getSession(profileId)
+        session: ses
+      }
+    })
+
+    this.wcToProfile.set(view.webContents.id, profileId)
+
+    // Ad blocker / Tracker request interception
+    const AD_HOSTS = [
+      'doubleclick.net',
+      'googlesyndication.com',
+      'google-analytics.com',
+      'facebook.net',
+      'facebook.com/tr',
+      'hotjar.com',
+      'intercom.io',
+      'scorecardresearch.com',
+      'quantserve.com',
+      'adnxs.com',
+      'adsystem.com',
+      'smartadserver.com',
+      'rubiconproject.com',
+      'pubmatic.com',
+      'openx.net'
+    ]
+    ses.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
+      const blocked = AD_HOSTS.some(host => details.url.includes(host))
+      callback({ cancel: blocked })
+    })
+
+    // Listen to title and url changes
+    view.webContents.on('page-title-updated', (_event, title) => {
+      this.win.webContents.send('tab:titleUpdated', { id, title })
+    })
+
+    view.webContents.on('did-navigate', (_event, targetUrl) => {
+      this.win.webContents.send('tab:urlUpdated', { id, url: targetUrl })
+      this.win.webContents.send('tab:loadFailed', { id, error: null }) // Reset error on successful navigation
+    })
+
+    view.webContents.on('did-navigate-in-page', (_event, targetUrl) => {
+      this.win.webContents.send('tab:urlUpdated', { id, url: targetUrl })
+    })
+
+    view.webContents.on('did-start-loading', () => {
+      this.win.webContents.send('tab:loadingUpdated', { id, loading: true })
+    })
+
+    view.webContents.on('did-stop-loading', () => {
+      this.win.webContents.send('tab:loadingUpdated', { id, loading: false })
+    })
+
+    view.webContents.on('did-fail-load', (_event, _errorCode, errorDescription, _validatedURL, isMainFrame) => {
+      if (isMainFrame) {
+        this.win.webContents.send('tab:loadFailed', { id, error: errorDescription })
       }
     })
 
@@ -57,9 +112,14 @@ export class TabManager {
     const view = this.views.get(id)
     if (view) {
       this.win.contentView.removeChildView(view)
+      this.wcToProfile.delete(view.webContents.id)
       ;(view.webContents as any).close?.()
       this.views.delete(id)
     }
+  }
+
+  getProfileIdForWebContentsId(wcId: number): string | undefined {
+    return this.wcToProfile.get(wcId)
   }
 
   navigate(id: string, url: string) {
