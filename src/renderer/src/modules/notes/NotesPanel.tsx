@@ -21,13 +21,15 @@ export const NotesPanel: React.FC = () => {
   const loadNotes = async (selectFilename?: string) => {
     try {
       // @ts-ignore
-      const list = await window.electron?.ipcRenderer.invoke('notes:list')
+      const list = (await window.electron?.ipcRenderer.invoke('notes:list')) || []
       setNotesList(list)
-      if (list.length > 0) {
+      if (list && list.length > 0) {
         const target = selectFilename || list[0].filename
         setActiveNoteFilename(target)
         // @ts-ignore
-        const content = await window.electron?.ipcRenderer.invoke('notes:read', { filename: target })
+        const content = await window.electron?.ipcRenderer.invoke('notes:read', {
+          filename: target
+        })
         setNoteContent(content)
       } else {
         setActiveNoteFilename('')
@@ -35,6 +37,7 @@ export const NotesPanel: React.FC = () => {
       }
     } catch (e) {
       console.error(e)
+      setNotesList([])
     }
   }
 
@@ -74,11 +77,16 @@ export const NotesPanel: React.FC = () => {
         let finalFilename = activeNoteFilename
         const firstLine = nextVal.split('\n')[0] || ''
         if (firstLine.startsWith('# ')) {
-          const newTitle = firstLine.replace('# ', '').trim().replace(/[^a-zA-Z0-9\s-_]/g, '')
+          const newTitle = firstLine
+            .replace('# ', '')
+            .trim()
+            .replace(/[^a-zA-Z0-9\s-_]/g, '')
           if (newTitle && newTitle + '.md' !== activeNoteFilename) {
             // Delete old file
             // @ts-ignore
-            await window.electron?.ipcRenderer.invoke('notes:delete', { filename: activeNoteFilename })
+            await window.electron?.ipcRenderer.invoke('notes:delete', {
+              filename: activeNoteFilename
+            })
             finalFilename = newTitle + '.md'
             setActiveNoteFilename(finalFilename)
           }
@@ -89,7 +97,7 @@ export const NotesPanel: React.FC = () => {
           filename: finalFilename,
           content: nextVal
         })
-        
+
         // Refresh notes sidebar list without disrupting active editor focus
         // @ts-ignore
         const list = await window.electron?.ipcRenderer.invoke('notes:list')
@@ -173,7 +181,7 @@ export const NotesPanel: React.FC = () => {
           </button>
         </div>
         <div style={{ flex: 1, overflowY: 'auto', padding: '8px 4px' }}>
-          {notesList.map((item) => (
+          {(notesList || []).map((item) => (
             <div
               key={item.filename}
               onClick={() => handleSelectNote(item.filename)}
@@ -185,18 +193,48 @@ export const NotesPanel: React.FC = () => {
                 borderRadius: 8,
                 cursor: 'pointer',
                 marginBottom: 4,
-                background: activeNoteFilename === item.filename ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
-                border: activeNoteFilename === item.filename ? '1px solid rgba(99, 102, 241, 0.3)' : '1px solid transparent',
+                background:
+                  activeNoteFilename === item.filename ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
+                border:
+                  activeNoteFilename === item.filename
+                    ? '1px solid rgba(99, 102, 241, 0.3)'
+                    : '1px solid transparent',
                 transition: 'all 0.2s'
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                <FileText size={14} style={{ color: activeNoteFilename === item.filename ? 'var(--arix-accent)' : 'var(--arix-text-secondary)', flexShrink: 0 }} />
+                <FileText
+                  size={14}
+                  style={{
+                    color:
+                      activeNoteFilename === item.filename
+                        ? 'var(--arix-accent)'
+                        : 'var(--arix-text-secondary)',
+                    flexShrink: 0
+                  }}
+                />
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: '#fff',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
                     {item.title}
                   </span>
-                  <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      color: 'var(--arix-text-secondary)',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
                     {item.preview}
                   </span>
                 </div>
@@ -210,8 +248,8 @@ export const NotesPanel: React.FC = () => {
                   cursor: 'pointer',
                   padding: 2
                 }}
-                onMouseEnter={e => e.currentTarget.style.color = '#ef4444'}
-                onMouseLeave={e => e.currentTarget.style.color = 'rgba(255,255,255,0.2)'}
+                onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
+                onMouseLeave={(e) => (e.currentTarget.style.color = 'rgba(255,255,255,0.2)')}
               >
                 <Trash2 size={12} />
               </button>
@@ -221,7 +259,15 @@ export const NotesPanel: React.FC = () => {
       </div>
 
       {/* Editor Space */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+          overflow: 'hidden'
+        }}
+      >
         {activeNoteFilename ? (
           <div style={{ flex: 1, padding: 16, overflow: 'hidden' }} data-color-mode={themeMode}>
             <MDEditor
@@ -232,7 +278,17 @@ export const NotesPanel: React.FC = () => {
             />
           </div>
         ) : (
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', color: 'var(--arix-text-secondary)', gap: 8 }}>
+          <div
+            style={{
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexDirection: 'column',
+              color: 'var(--arix-text-secondary)',
+              gap: 8
+            }}
+          >
             <FileText size={32} style={{ opacity: 0.3 }} />
             <span style={{ fontSize: 13 }}>No note selected. Click + to create one!</span>
           </div>

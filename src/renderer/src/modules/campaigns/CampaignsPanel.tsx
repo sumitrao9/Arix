@@ -92,7 +92,11 @@ export const CampaignsPanel: React.FC = () => {
     }
   }
 
-  const [progress, setProgress] = useState<{ sent: number; total: number; active: boolean }>({ sent: 0, total: 0, active: false })
+  const [progress, setProgress] = useState<{ sent: number; total: number; active: boolean }>({
+    sent: 0,
+    total: 0,
+    active: false
+  })
 
   useEffect(() => {
     // @ts-ignore
@@ -123,7 +127,14 @@ export const CampaignsPanel: React.FC = () => {
         color: 'var(--arix-text-primary)'
       }}
     >
-      <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div
+        style={{
+          flexShrink: 0,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center'
+        }}
+      >
         <div>
           <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Outreach Campaigns</h1>
           <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
@@ -143,11 +154,28 @@ export const CampaignsPanel: React.FC = () => {
               width: 240
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, fontWeight: 600 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                fontSize: 11,
+                fontWeight: 600
+              }}
+            >
               <span style={{ color: 'var(--arix-accent)' }}>Active Send Queue</span>
-              <span>{progress.sent} / {progress.total}</span>
+              <span>
+                {progress.sent} / {progress.total}
+              </span>
             </div>
-            <div style={{ width: '100%', height: 6, background: 'rgba(255,255,255,0.06)', borderRadius: 3, overflow: 'hidden' }}>
+            <div
+              style={{
+                width: '100%',
+                height: 6,
+                background: 'rgba(255,255,255,0.06)',
+                borderRadius: 3,
+                overflow: 'hidden'
+              }}
+            >
               <div
                 style={{
                   width: `${(progress.sent / progress.total) * 100}%`,
@@ -305,7 +333,16 @@ export const CampaignsPanel: React.FC = () => {
               gap: 8
             }}
           >
-            <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6
+              }}
+            >
               ✨ AI Template Copilot
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>

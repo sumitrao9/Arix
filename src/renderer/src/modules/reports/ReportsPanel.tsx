@@ -72,7 +72,9 @@ export const ReportsPanel: React.FC = () => {
   const [commandUsage, setCommandUsage] = useState<any[]>([])
   const [topWebsites, setTopWebsites] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(false)
-  const [activeMetric, setActiveMetric] = useState<'leads' | 'email' | 'funnel' | 'productivity'>('leads')
+  const [activeMetric, setActiveMetric] = useState<'leads' | 'email' | 'funnel' | 'productivity'>(
+    'leads'
+  )
 
   const loadData = async () => {
     setIsLoading(true)
@@ -90,7 +92,7 @@ export const ReportsPanel: React.FC = () => {
       setEmails(emailsList)
 
       // Retrieve and parse browser history for most visited websites
-      const historyList = await (window as any).electron?.ipcRenderer.invoke('history:list') || []
+      const historyList = (await (window as any).electron?.ipcRenderer.invoke('history:list')) || []
       const domainCounts: Record<string, number> = {}
       historyList.forEach((h: any) => {
         try {
@@ -104,7 +106,7 @@ export const ReportsPanel: React.FC = () => {
         .slice(0, 5)
       setTopWebsites(sortedDomains)
 
-  // Retrieve and parse Command Palette usage frequency clicks count
+      // Retrieve and parse Command Palette usage frequency clicks count
       const clicks = JSON.parse(localStorage.getItem('command-clicks') || '{}')
       const sortedClicks = Object.entries(clicks)
         .map(([id, count]) => ({ id, count: count as number }))
@@ -125,7 +127,13 @@ export const ReportsPanel: React.FC = () => {
     setIsLoading(false)
   }
 
-  const [dbEmailStats, setDbEmailStats] = useState({ sent: 0, opened: 0, clicked: 0, replied: 0, bounced: 0 })
+  const [dbEmailStats, setDbEmailStats] = useState({
+    sent: 0,
+    opened: 0,
+    clicked: 0,
+    replied: 0,
+    bounced: 0
+  })
 
   useEffect(() => {
     loadData()
@@ -168,7 +176,9 @@ export const ReportsPanel: React.FC = () => {
   const leadSourceBorderColors = ['#8b5cf6', '#10b981', '#3b82f6', '#f59e0b']
 
   const leadSourceChartData = {
-    labels: leadSourceLabels.length ? leadSourceLabels : ['manual', 'csv-import', 'google-maps', 'browser-scrape'],
+    labels: leadSourceLabels.length
+      ? leadSourceLabels
+      : ['manual', 'csv-import', 'google-maps', 'browser-scrape'],
     datasets: [
       {
         label: 'Lead Source',
@@ -182,7 +192,7 @@ export const ReportsPanel: React.FC = () => {
 
   // Email campaign real stats
   const emailStats = {
-    sent: dbEmailStats.sent || (284 + emails.length * 40),
+    sent: dbEmailStats.sent || 284 + emails.length * 40,
     opened: dbEmailStats.opened || 127,
     clicked: dbEmailStats.clicked || 54,
     replied: dbEmailStats.replied || 22,
@@ -426,7 +436,13 @@ export const ReportsPanel: React.FC = () => {
               cursor: 'pointer'
             }}
           >
-            {m === 'productivity' ? 'Personal Insights' : m === 'funnel' ? 'Email Funnel' : m === 'email' ? 'Outreach' : 'Lead Pipeline'}
+            {m === 'productivity'
+              ? 'Personal Insights'
+              : m === 'funnel'
+                ? 'Email Funnel'
+                : m === 'email'
+                  ? 'Outreach'
+                  : 'Lead Pipeline'}
           </button>
         ))}
       </div>
@@ -663,18 +679,48 @@ export const ReportsPanel: React.FC = () => {
         )}
 
         {activeMetric === 'productivity' && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, flexWrap: 'wrap' }}>
+          <div
+            style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, flexWrap: 'wrap' }}
+          >
             {/* Top Visited Websites */}
-            <div style={{ background: 'var(--arix-bg-elevated)', border: '1px solid var(--arix-border)', borderRadius: 12, padding: 16 }}>
-              <h3 style={{ margin: '0 0 12px', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div
+              style={{
+                background: 'var(--arix-bg-elevated)',
+                border: '1px solid var(--arix-border)',
+                borderRadius: 12,
+                padding: 16
+              }}
+            >
+              <h3
+                style={{
+                  margin: '0 0 12px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}
+              >
                 <Eye size={14} /> Most Visited Domains
               </h3>
               {topWebsites.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>No browsing history recorded yet.</div>
+                <div style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
+                  No browsing history recorded yet.
+                </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {topWebsites.map((item, idx) => (
-                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '8px 12px', background: 'rgba(255,255,255,0.02)', borderRadius: 6 }}>
+                    <div
+                      key={idx}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        fontSize: 12,
+                        padding: '8px 12px',
+                        background: 'rgba(255,255,255,0.02)',
+                        borderRadius: 6
+                      }}
+                    >
                       <span style={{ color: '#e2e0ed' }}>{item.domain}</span>
                       <span style={{ color: '#3b82f6', fontWeight: 600 }}>{item.count} views</span>
                     </div>
@@ -684,16 +730,44 @@ export const ReportsPanel: React.FC = () => {
             </div>
 
             {/* Most Used Shortcuts/Commands */}
-            <div style={{ background: 'var(--arix-bg-elevated)', border: '1px solid var(--arix-border)', borderRadius: 12, padding: 16 }}>
-              <h3 style={{ margin: '0 0 12px', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div
+              style={{
+                background: 'var(--arix-bg-elevated)',
+                border: '1px solid var(--arix-border)',
+                borderRadius: 12,
+                padding: 16
+              }}
+            >
+              <h3
+                style={{
+                  margin: '0 0 12px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}
+              >
                 <MousePointer size={14} /> Most Used Shortcuts
               </h3>
               {commandUsage.length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>No command clicks registered yet.</div>
+                <div style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
+                  No command clicks registered yet.
+                </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {commandUsage.map((item, idx) => (
-                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '8px 12px', background: 'rgba(255,255,255,0.02)', borderRadius: 6 }}>
+                    <div
+                      key={idx}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        fontSize: 12,
+                        padding: '8px 12px',
+                        background: 'rgba(255,255,255,0.02)',
+                        borderRadius: 6
+                      }}
+                    >
                       <span style={{ color: '#e2e0ed' }}>{item.id}</span>
                       <span style={{ color: '#10b981', fontWeight: 600 }}>Used {item.count}x</span>
                     </div>
@@ -702,22 +776,79 @@ export const ReportsPanel: React.FC = () => {
               )}
             </div>
             {/* Top Opportunity Leads Leaderboard */}
-            <div style={{ background: 'var(--arix-bg-elevated)', border: '1px solid var(--arix-border)', borderRadius: 12, padding: 16, gridColumn: 'span 2' }}>
-              <h3 style={{ margin: '0 0 12px', fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <div
+              style={{
+                background: 'var(--arix-bg-elevated)',
+                border: '1px solid var(--arix-border)',
+                borderRadius: 12,
+                padding: 16,
+                gridColumn: 'span 2'
+              }}
+            >
+              <h3
+                style={{
+                  margin: '0 0 12px',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}
+              >
                 <TrendingUp size={14} /> Top Leads Score Leaderboard
               </h3>
-              {leads.filter(l => l.enrichmentScore).length === 0 ? (
-                <div style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>No leads scored yet. Enrich leads in the Enrichment Panel.</div>
+              {leads.filter((l) => l.enrichmentScore).length === 0 ? (
+                <div style={{ fontSize: 12, color: 'var(--arix-text-secondary)' }}>
+                  No leads scored yet. Enrich leads in the Enrichment Panel.
+                </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12 }}>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))',
+                    gap: 12
+                  }}
+                >
                   {leads
-                    .filter(l => l.enrichmentScore)
+                    .filter((l) => l.enrichmentScore)
                     .sort((a, b) => (b.enrichmentScore || 0) - (a.enrichmentScore || 0))
                     .slice(0, 4)
                     .map((item, idx) => (
-                      <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.04)', borderRadius: 8 }}>
-                        <div style={{ fontWeight: 600, fontSize: 12, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.businessName}</div>
-                        <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.email || item.website || 'No contact details'}</div>
+                      <div
+                        key={idx}
+                        style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 8,
+                          padding: 12,
+                          background: 'rgba(255,255,255,0.02)',
+                          border: '1px solid rgba(255,255,255,0.04)',
+                          borderRadius: 8
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontWeight: 600,
+                            fontSize: 12,
+                            color: '#fff',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {item.businessName}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 10,
+                            color: 'var(--arix-text-secondary)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {item.email || item.website || 'No contact details'}
+                        </div>
                         <div style={{ marginTop: 'auto' }}>
                           <ScoreGauge score={item.enrichmentScore} />
                         </div>

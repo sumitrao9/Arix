@@ -18,7 +18,9 @@ import {
   Key,
   X,
   BookOpen,
-  Camera
+  Camera,
+  Terminal,
+  EyeOff
 } from 'lucide-react'
 
 interface ProxyConfig {
@@ -123,7 +125,9 @@ export const BrowserPanel: React.FC = () => {
   const [rateLimitMs, setRateLimitMs] = useState(2000)
   const [autoScrapeTotal, setAutoScrapeTotal] = useState(0)
   const [autoScrapeRound, setAutoScrapeRound] = useState(0)
-  const [autoScrapeStatus, setAutoScrapeStatus] = useState<'idle' | 'running' | 'captcha' | 'completed'>('idle')
+  const [autoScrapeStatus, setAutoScrapeStatus] = useState<
+    'idle' | 'running' | 'captcha' | 'completed'
+  >('idle')
   const [autoScrapeLog, setAutoScrapeLog] = useState<string[]>([])
   const [scraperUseUniversal, setScraperUseUniversal] = useState(false)
   const [scraperMaxRounds, setScraperMaxRounds] = useState(20)
@@ -180,20 +184,29 @@ export const BrowserPanel: React.FC = () => {
         setAutoScrapeRound(data.round)
         setAutoScrapeStatus('running')
         if (data.roundSaved > 0) {
-          setAutoScrapeLog(prev => [...prev.slice(-50), `Round ${data.round}: +${data.roundSaved} new leads (${data.rowsFound} found, ${data.totalSaved} total)`])
+          setAutoScrapeLog((prev) => [
+            ...prev.slice(-50),
+            `Round ${data.round}: +${data.roundSaved} new leads (${data.rowsFound} found, ${data.totalSaved} total)`
+          ])
         }
       } else if (data.status === 'captcha') {
         setAutoScrapeStatus('captcha')
-        setAutoScrapeLog(prev => [...prev.slice(-50), '⚠️ CAPTCHA detected! Please solve it in the browser.'])
+        setAutoScrapeLog((prev) => [
+          ...prev.slice(-50),
+          '⚠️ CAPTCHA detected! Please solve it in the browser.'
+        ])
       } else if (data.status === 'completed') {
         setAutoScrapeStatus('completed')
         setIsScrapingActive(false)
-        setAutoScrapeLog(prev => [...prev.slice(-50), `✅ Done! ${data.totalSaved} leads saved in ${data.round} rounds.`])
+        setAutoScrapeLog((prev) => [
+          ...prev.slice(-50),
+          `✅ Done! ${data.totalSaved} leads saved in ${data.round} rounds.`
+        ])
         toast.success(`Auto-scrape complete! ${data.totalSaved} leads saved to CRM.`)
       } else if (data.status === 'nextPage') {
-        setAutoScrapeLog(prev => [...prev.slice(-50), `📄 Navigating to next page...`])
+        setAutoScrapeLog((prev) => [...prev.slice(-50), `📄 Navigating to next page...`])
       } else if (data.status === 'error') {
-        setAutoScrapeLog(prev => [...prev.slice(-50), `❌ Error: ${data.message}`])
+        setAutoScrapeLog((prev) => [...prev.slice(-50), `❌ Error: ${data.message}`])
       }
     }
 
@@ -215,6 +228,7 @@ export const BrowserPanel: React.FC = () => {
   }, [])
 
   useEffect(() => {
+    let animationFrameId: number
     const update = () => {
       if (containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect()
@@ -231,11 +245,18 @@ export const BrowserPanel: React.FC = () => {
         }
       }
     }
-    update()
-    const observer = new ResizeObserver(update)
+    const throttledUpdate = () => {
+      cancelAnimationFrame(animationFrameId)
+      animationFrameId = requestAnimationFrame(update)
+    }
+    throttledUpdate()
+    const observer = new ResizeObserver(throttledUpdate)
     if (containerRef.current) observer.observe(containerRef.current)
+    window.addEventListener('resize', throttledUpdate)
     return () => {
+      cancelAnimationFrame(animationFrameId)
       observer.disconnect()
+      window.removeEventListener('resize', throttledUpdate)
       ipc.updateTabBounds({ x: 0, y: 0, width: 0, height: 0 })
     }
   }, [showSidebar, showScraper, tabs, activeTabId])
@@ -243,7 +264,10 @@ export const BrowserPanel: React.FC = () => {
   const handleOpenLink = (url: string) => navigateTab(url)
 
   const handleStartAutoScrape = async () => {
-    if (!activeTabId) { toast.error('Open a browser tab first'); return }
+    if (!activeTabId) {
+      toast.error('Open a browser tab first')
+      return
+    }
     setIsScrapingActive(true)
     setAutoScrapeTotal(0)
     setAutoScrapeRound(0)
@@ -266,7 +290,7 @@ export const BrowserPanel: React.FC = () => {
     await (window as any).electron?.ipcRenderer.invoke('browser:stopAutoScrape')
     setIsScrapingActive(false)
     setAutoScrapeStatus('idle')
-    setAutoScrapeLog(prev => [...prev, '⏹️ Stopped by user.'])
+    setAutoScrapeLog((prev) => [...prev, '⏹️ Stopped by user.'])
   }
 
   const handleScrapeCurrentTab = async () => {
@@ -446,7 +470,15 @@ export const BrowserPanel: React.FC = () => {
           +
         </button>
 
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <div
+          style={{
+            marginLeft: 'auto',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            flexShrink: 0
+          }}
+        >
           {tabGroups.length > 0 && (
             <select
               onChange={(e) => {
@@ -464,9 +496,13 @@ export const BrowserPanel: React.FC = () => {
                 cursor: 'pointer'
               }}
             >
-              <option value="" disabled>Restore Tab Group...</option>
+              <option value="" disabled>
+                Restore Tab Group...
+              </option>
               {tabGroups.map((g) => (
-                <option key={g.name} value={g.name}>{g.name}</option>
+                <option key={g.name} value={g.name}>
+                  {g.name}
+                </option>
               ))}
             </select>
           )}
@@ -557,9 +593,13 @@ export const BrowserPanel: React.FC = () => {
                     })
                     savedCount++
                   }
-                  toast.success(`Successfully saved ${savedCount} lead(s) to CRM!`, { id: 'quick-saver' })
+                  toast.success(`Successfully saved ${savedCount} lead(s) to CRM!`, {
+                    id: 'quick-saver'
+                  })
                 } else {
-                  toast.error('No structured business details found on this page.', { id: 'quick-saver' })
+                  toast.error('No structured business details found on this page.', {
+                    id: 'quick-saver'
+                  })
                 }
               } catch (e: any) {
                 toast.error('Saver failed: ' + e.message, { id: 'quick-saver' })
@@ -640,6 +680,26 @@ export const BrowserPanel: React.FC = () => {
             <Camera size={13} />
           </button>
           {[
+            {
+              icon: Terminal,
+              label: 'DevTools',
+              action: async () => {
+                if (!activeTabId) return
+                // @ts-ignore
+                const res = await window.electron?.ipcRenderer.invoke('tab:toggleDevTools', {
+                  id: activeTabId
+                })
+                if (res?.success) toast.success(res.opened ? 'DevTools Opened' : 'DevTools Closed')
+                else if (res?.error) toast.error(res.error)
+              }
+            },
+            {
+              icon: EyeOff,
+              label: 'Incognito Tab',
+              action: () => {
+                addTab('https://google.com', 'incognito')
+              }
+            },
             { icon: Book, label: 'Bookmarks', tab: 'bookmarks' as const },
             { icon: History, label: 'History', tab: 'history' as const },
             { icon: Key, label: 'Sessions', tab: 'sessions' as const },
@@ -679,17 +739,27 @@ export const BrowserPanel: React.FC = () => {
       </div>
 
       {activeTab?.loading && (
-        <div style={{ height: 2, background: 'rgba(255,255,255,0.05)', position: 'relative', overflow: 'hidden', flexShrink: 0 }}>
-          <div style={{
-            position: 'absolute',
-            left: 0,
-            top: 0,
-            height: '100%',
-            background: 'var(--arix-accent)',
-            width: '100%',
-            animation: 'browserProgress 1.5s infinite linear',
-            transformOrigin: 'left'
-          }} />
+        <div
+          style={{
+            height: 2,
+            background: 'rgba(255,255,255,0.05)',
+            position: 'relative',
+            overflow: 'hidden',
+            flexShrink: 0
+          }}
+        >
+          <div
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              height: '100%',
+              background: 'var(--arix-accent)',
+              width: '100%',
+              animation: 'browserProgress 1.5s infinite linear',
+              transformOrigin: 'left'
+            }}
+          />
           <style>{`
             @keyframes browserProgress {
               0% { transform: translateX(-100%) scaleX(0.1); }
@@ -764,9 +834,7 @@ export const BrowserPanel: React.FC = () => {
 
             <div style={{ flex: 1, overflowY: 'auto', padding: 8 }}>
               {/* BOOKMARKS */}
-              {sidebarTab === 'bookmarks' && (
-                <Bookmarks onSelectUrl={handleOpenLink} />
-              )}
+              {sidebarTab === 'bookmarks' && <Bookmarks onSelectUrl={handleOpenLink} />}
 
               {/* HISTORY */}
               {sidebarTab === 'history' && (
@@ -965,22 +1033,32 @@ export const BrowserPanel: React.FC = () => {
                   textAlign: 'center'
                 }}
               >
-                <div style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: '50%',
-                  background: 'rgba(239, 68, 68, 0.1)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ef4444',
-                  marginBottom: 8
-                }}>
+                <div
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: '50%',
+                    background: 'rgba(239, 68, 68, 0.1)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    color: '#ef4444',
+                    marginBottom: 8
+                  }}
+                >
                   <Globe size={32} />
                 </div>
                 <h3 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Failed to load page</h3>
-                <p style={{ margin: 0, fontSize: 13, color: 'var(--arix-text-secondary)', maxWidth: 400 }}>
-                  {activeTab.error || 'The server at this address is not responding or the URL is invalid.'}
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: 13,
+                    color: 'var(--arix-text-secondary)',
+                    maxWidth: 400
+                  }}
+                >
+                  {activeTab.error ||
+                    'The server at this address is not responding or the URL is invalid.'}
                 </p>
                 <button
                   onClick={() => navigateTab(activeTab.url)}
@@ -1086,47 +1164,106 @@ export const BrowserPanel: React.FC = () => {
                 {scraperMode === 'maps' ? (
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
                     {/* Controls row */}
-                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10, color: 'var(--arix-text-secondary)', cursor: 'pointer' }}>
+                    <div
+                      style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}
+                    >
+                      <label
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 5,
+                          fontSize: 10,
+                          color: 'var(--arix-text-secondary)',
+                          cursor: 'pointer'
+                        }}
+                      >
                         <input
                           type="checkbox"
                           checked={scraperUseUniversal}
-                          onChange={e => setScraperUseUniversal(e.target.checked)}
+                          onChange={(e) => setScraperUseUniversal(e.target.checked)}
                           style={{ accentColor: 'var(--arix-accent)' }}
                         />
                         Universal mode (any site)
                       </label>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                        <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Rounds:</span>
+                        <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                          Rounds:
+                        </span>
                         <input
                           type="number"
-                          min={1} max={100}
+                          min={1}
+                          max={100}
                           value={scraperMaxRounds}
-                          onChange={e => setScraperMaxRounds(Number(e.target.value))}
-                          style={{ width: 55, padding: '3px 6px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 4, fontSize: 10, outline: 'none' }}
+                          onChange={(e) => setScraperMaxRounds(Number(e.target.value))}
+                          style={{
+                            width: 55,
+                            padding: '3px 6px',
+                            background: 'rgba(255,255,255,0.05)',
+                            border: '1px solid var(--arix-border)',
+                            color: '#fff',
+                            borderRadius: 4,
+                            fontSize: 10,
+                            outline: 'none'
+                          }}
                         />
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                        <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Delay(ms):</span>
+                        <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                          Delay(ms):
+                        </span>
                         <input
                           type="number"
-                          min={500} max={10000}
+                          min={500}
+                          max={10000}
                           value={rateLimitMs}
-                          onChange={e => setRateLimitMs(Number(e.target.value))}
-                          style={{ width: 65, padding: '3px 6px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 4, fontSize: 10, outline: 'none' }}
+                          onChange={(e) => setRateLimitMs(Number(e.target.value))}
+                          style={{
+                            width: 65,
+                            padding: '3px 6px',
+                            background: 'rgba(255,255,255,0.05)',
+                            border: '1px solid var(--arix-border)',
+                            color: '#fff',
+                            borderRadius: 4,
+                            fontSize: 10,
+                            outline: 'none'
+                          }}
                         />
                       </div>
                       {!isScrapingActive ? (
                         <button
                           onClick={handleStartAutoScrape}
-                          style={{ padding: '5px 14px', background: 'linear-gradient(135deg, #22c55e, #16a34a)', border: 'none', color: '#fff', borderRadius: 6, cursor: 'pointer', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}
+                          style={{
+                            padding: '5px 14px',
+                            background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+                            border: 'none',
+                            color: '#fff',
+                            borderRadius: 6,
+                            cursor: 'pointer',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 5
+                          }}
                         >
                           <Play size={11} /> Run Scraper
                         </button>
                       ) : (
                         <button
                           onClick={handleStopAutoScrape}
-                          style={{ padding: '5px 14px', background: 'rgba(239,68,68,0.2)', border: '1px solid rgba(239,68,68,0.4)', color: '#ef4444', borderRadius: 6, cursor: 'pointer', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}
+                          style={{
+                            padding: '5px 14px',
+                            background: 'rgba(239,68,68,0.2)',
+                            border: '1px solid rgba(239,68,68,0.4)',
+                            color: '#ef4444',
+                            borderRadius: 6,
+                            cursor: 'pointer',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 5
+                          }}
                         >
                           <Pause size={11} /> Stop
                         </button>
@@ -1135,32 +1272,138 @@ export const BrowserPanel: React.FC = () => {
 
                     {/* Live stats bar */}
                     {autoScrapeStatus !== 'idle' && (
-                      <div style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '6px 10px', background: autoScrapeStatus === 'captcha' ? 'rgba(245,158,11,0.1)' : 'rgba(34,197,94,0.08)', border: `1px solid ${autoScrapeStatus === 'captcha' ? 'rgba(245,158,11,0.3)' : 'rgba(34,197,94,0.2)'}`, borderRadius: 6 }}>
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                          <span style={{ fontSize: 18, fontWeight: 800, color: '#22c55e', lineHeight: 1 }}>{autoScrapeTotal}</span>
-                          <span style={{ fontSize: 8, color: 'var(--arix-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Leads Saved</span>
+                      <div
+                        style={{
+                          display: 'flex',
+                          gap: 14,
+                          alignItems: 'center',
+                          padding: '6px 10px',
+                          background:
+                            autoScrapeStatus === 'captcha'
+                              ? 'rgba(245,158,11,0.1)'
+                              : 'rgba(34,197,94,0.08)',
+                          border: `1px solid ${autoScrapeStatus === 'captcha' ? 'rgba(245,158,11,0.3)' : 'rgba(34,197,94,0.2)'}`,
+                          borderRadius: 6
+                        }}
+                      >
+                        <div
+                          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}
+                        >
+                          <span
+                            style={{
+                              fontSize: 18,
+                              fontWeight: 800,
+                              color: '#22c55e',
+                              lineHeight: 1
+                            }}
+                          >
+                            {autoScrapeTotal}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 8,
+                              color: 'var(--arix-text-secondary)',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.5px'
+                            }}
+                          >
+                            Leads Saved
+                          </span>
                         </div>
-                        <div style={{ width: 1, height: 28, background: 'rgba(255,255,255,0.08)' }} />
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                          <span style={{ fontSize: 18, fontWeight: 800, color: '#a78bfa', lineHeight: 1 }}>{autoScrapeRound}</span>
-                          <span style={{ fontSize: 8, color: 'var(--arix-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Round</span>
+                        <div
+                          style={{ width: 1, height: 28, background: 'rgba(255,255,255,0.08)' }}
+                        />
+                        <div
+                          style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}
+                        >
+                          <span
+                            style={{
+                              fontSize: 18,
+                              fontWeight: 800,
+                              color: '#a78bfa',
+                              lineHeight: 1
+                            }}
+                          >
+                            {autoScrapeRound}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: 8,
+                              color: 'var(--arix-text-secondary)',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.5px'
+                            }}
+                          >
+                            Round
+                          </span>
                         </div>
-                        <div style={{ width: 1, height: 28, background: 'rgba(255,255,255,0.08)' }} />
-                        <span style={{ fontSize: 10, color: autoScrapeStatus === 'captcha' ? '#f59e0b' : autoScrapeStatus === 'completed' ? '#22c55e' : '#a09cbb' }}>
-                          {autoScrapeStatus === 'captcha' ? '⚠️ CAPTCHA — solve in browser' : autoScrapeStatus === 'completed' ? '✅ Complete' : '⏳ Scraping...'}
+                        <div
+                          style={{ width: 1, height: 28, background: 'rgba(255,255,255,0.08)' }}
+                        />
+                        <span
+                          style={{
+                            fontSize: 10,
+                            color:
+                              autoScrapeStatus === 'captcha'
+                                ? '#f59e0b'
+                                : autoScrapeStatus === 'completed'
+                                  ? '#22c55e'
+                                  : '#a09cbb'
+                          }}
+                        >
+                          {autoScrapeStatus === 'captcha'
+                            ? '⚠️ CAPTCHA — solve in browser'
+                            : autoScrapeStatus === 'completed'
+                              ? '✅ Complete'
+                              : '⏳ Scraping...'}
                         </span>
                       </div>
                     )}
 
                     {/* Log console */}
-                    <div style={{ flex: 1, overflowY: 'auto', background: 'rgba(0,0,0,0.4)', borderRadius: 6, padding: 8, fontFamily: 'monospace', fontSize: 9, color: '#4ade80', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <div
+                      style={{
+                        flex: 1,
+                        overflowY: 'auto',
+                        background: 'rgba(0,0,0,0.4)',
+                        borderRadius: 6,
+                        padding: 8,
+                        fontFamily: 'monospace',
+                        fontSize: 9,
+                        color: '#4ade80',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 2
+                      }}
+                    >
                       {autoScrapeLog.length === 0 ? (
-                        <div style={{ color: 'rgba(255,255,255,0.2)', textAlign: 'center', paddingTop: 12 }}>
+                        <div
+                          style={{
+                            color: 'rgba(255,255,255,0.2)',
+                            textAlign: 'center',
+                            paddingTop: 12
+                          }}
+                        >
                           Navigate to Google Maps (or any site) and click Run Scraper
                         </div>
-                      ) : autoScrapeLog.map((line, i) => (
-                        <div key={i} style={{ color: line.startsWith('⚠️') ? '#f59e0b' : line.startsWith('❌') ? '#ef4444' : line.startsWith('✅') ? '#22c55e' : '#4ade80' }}>{line}</div>
-                      ))}
+                      ) : (
+                        autoScrapeLog.map((line, i) => (
+                          <div
+                            key={i}
+                            style={{
+                              color: line.startsWith('⚠️')
+                                ? '#f59e0b'
+                                : line.startsWith('❌')
+                                  ? '#ef4444'
+                                  : line.startsWith('✅')
+                                    ? '#22c55e'
+                                    : '#4ade80'
+                            }}
+                          >
+                            {line}
+                          </div>
+                        ))
+                      )}
                     </div>
                   </div>
                 ) : (

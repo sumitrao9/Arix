@@ -10,13 +10,53 @@ import { useUIStore } from './stores/ui.store'
 import './styles/tokens.css'
 
 import { useState, useEffect } from 'react'
-import { Toaster } from 'react-hot-toast'
+import { Toaster, toast } from 'react-hot-toast'
 
 import { KeyboardShortcutsModal } from './components/shared/KeyboardShortcutsModal'
 
 export default function App() {
   useKeyboard()
   const { themeMode, accentColor, fontSize, activeModule } = useUIStore()
+
+  // App Lock startup protection states
+  const [isAppLocked, setIsAppLocked] = useState(false)
+  const [isUnlocked, setIsUnlocked] = useState(false)
+  const [lockPinInput, setLockPinInput] = useState('')
+  const [lockError, setLockError] = useState('')
+
+  useEffect(() => {
+    const checkLockOnStartup = async () => {
+      try {
+        // @ts-ignore
+        const enabled = await window.electron?.ipcRenderer.invoke('appLock:isEnabled')
+        if (enabled) {
+          setIsAppLocked(true)
+        }
+      } catch {}
+    }
+    checkLockOnStartup()
+  }, [])
+
+  const handleUnlockSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    try {
+      // @ts-ignore
+      const res = await window.electron?.ipcRenderer.invoke('appLock:validate', {
+        pin: lockPinInput
+      })
+      if (res?.success) {
+        setIsUnlocked(true)
+        setLockPinInput('')
+        setLockError('')
+      } else {
+        setLockError('Incorrect PIN code. Access denied.')
+        setLockPinInput('')
+      }
+    } catch (err: any) {
+      setLockError(err.message || 'Verification failed')
+    }
+  }
+
   // Collapse panels by default or load from localStorage
   const [rightPanelOpen, setRightPanelOpen] = useState(() => {
     try {
@@ -91,7 +131,44 @@ export default function App() {
   }, [rightPanelOpen, bottomPanelOpen])
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', themeMode)
+    try {
+      const savedVarsStr = localStorage.getItem('arix-theme-vars')
+      if (savedVarsStr) {
+        const vars = JSON.parse(savedVarsStr)
+        Object.entries(vars).forEach(([key, val]) => {
+          document.documentElement.style.setProperty(key, val as string)
+        })
+      } else {
+        // Default to Opera GX theme variables out of the box
+        const defaultVars = {
+          '--arix-bg': '#050507',
+          '--arix-accent': '#ff003c',
+          '--arix-bg-surface': 'rgba(14, 14, 18, 0.7)',
+          '--arix-bg-elevated': 'rgba(22, 22, 28, 0.95)',
+          '--arix-bg-hover': 'rgba(255, 0, 60, 0.08)',
+          '--arix-text-primary': '#ffffff',
+          '--arix-text-secondary': 'rgba(255, 255, 255, 0.6)',
+          '--arix-border': 'rgba(255, 255, 255, 0.04)',
+          '--arix-border-hover': 'rgba(255, 0, 60, 0.35)'
+        }
+        Object.entries(defaultVars).forEach(([key, val]) => {
+          document.documentElement.style.setProperty(key, val)
+        })
+        localStorage.setItem('arix-theme-vars', JSON.stringify(defaultVars))
+      }
+      const savedThemeId = localStorage.getItem('arix-theme-id') || 'opera-gx'
+      document.documentElement.setAttribute('data-theme', savedThemeId)
+      if (!localStorage.getItem('arix-theme-id')) {
+        localStorage.setItem('arix-theme-id', 'opera-gx')
+      }
+    } catch (e) {
+      console.error('Failed to load theme vars on startup:', e)
+    }
+  }, [])
+
+  useEffect(() => {
+    const activeTheme = localStorage.getItem('arix-theme-id') || themeMode
+    document.documentElement.setAttribute('data-theme', activeTheme)
     document.documentElement.style.setProperty('--arix-accent', accentColor)
     document.documentElement.style.setProperty('--arix-font-size', `${fontSize}px`)
   }, [themeMode, accentColor, fontSize])
@@ -99,15 +176,20 @@ export default function App() {
   useEffect(() => {
     // Listen to real-time prospect reply notifications
     const handleLeadReplied = (_event: any, data: any) => {
-      const toastClass = require('react-hot-toast').default
       if (data.isOptOut) {
-        toastClass.error(`Unsubscribe request from ${data.businessName} (${data.email}) - Lead blacklisted.`, {
-          duration: 6000
-        })
+        toast.error(
+          `Unsubscribe request from ${data.businessName} (${data.email}) - Lead blacklisted.`,
+          {
+            duration: 6000
+          }
+        )
       } else {
-        toastClass.success(`🎉 Reply received from ${data.businessName} (${data.email})! Campaign paused.`, {
-          duration: 7000
-        })
+        toast.success(
+          `🎉 Reply received from ${data.businessName} (${data.email})! Campaign paused.`,
+          {
+            duration: 7000
+          }
+        )
       }
     }
 
@@ -115,7 +197,7 @@ export default function App() {
     window.electron?.ipcRenderer.on('lead:replied', handleLeadReplied)
     return () => {
       // @ts-ignore
-      window.electron?.ipcRenderer.off('lead:replied', handleLeadReplied)
+      window.electron?.ipcRenderer.removeAllListeners('lead:replied')
     }
   }, [])
 
@@ -128,6 +210,123 @@ export default function App() {
     'discovery',
     'settings'
   ].includes(activeModule)
+
+  if (isAppLocked && !isUnlocked) {
+    return (
+      <div
+        className={`theme-${themeMode}`}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: '100vh',
+          background: 'radial-gradient(circle at 50% 0%, #1a153a 0%, #080612 70%)',
+          color: '#fff',
+          fontFamily: 'Inter, system-ui, sans-serif'
+        }}
+      >
+        <form
+          onSubmit={handleUnlockSubmit}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 20,
+            padding: 40,
+            borderRadius: 24,
+            background: 'rgba(26, 22, 56, 0.4)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            backdropFilter: 'blur(32px)',
+            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.5)',
+            width: 320,
+            textAlign: 'center'
+          }}
+        >
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: '50%',
+              background: 'rgba(99, 102, 241, 0.1)',
+              border: '1px solid rgba(99, 102, 241, 0.3)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 10
+            }}
+          >
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke={accentColor || '#6366f1'}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </div>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Arix OS Locked</h2>
+            <span style={{ fontSize: 12, color: '#a09cbb', marginTop: 4, display: 'block' }}>
+              Please enter your security PIN to unlock
+            </span>
+          </div>
+
+          <div style={{ width: '100%' }}>
+            <input
+              type="password"
+              maxLength={6}
+              autoFocus
+              value={lockPinInput}
+              onChange={(e) => setLockPinInput(e.target.value.replace(/\D/g, ''))}
+              placeholder="••••••"
+              style={{
+                width: '100%',
+                padding: '12px',
+                background: 'rgba(0, 0, 0, 0.4)',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                borderRadius: 12,
+                color: '#fff',
+                fontSize: 24,
+                textAlign: 'center',
+                letterSpacing: 8,
+                outline: 'none',
+                boxSizing: 'border-box'
+              }}
+            />
+            {lockError && (
+              <span style={{ color: '#ef4444', fontSize: 11, marginTop: 8, display: 'block' }}>
+                {lockError}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            style={{
+              width: '100%',
+              padding: '12px',
+              background: accentColor || '#6366f1',
+              border: 'none',
+              borderRadius: 12,
+              color: '#fff',
+              fontWeight: 600,
+              cursor: 'pointer',
+              fontSize: 13,
+              transition: 'opacity 0.2s'
+            }}
+          >
+            Unlock Workspace
+          </button>
+        </form>
+      </div>
+    )
+  }
 
   return (
     <div
@@ -168,7 +367,7 @@ export default function App() {
                   width: rightPanelWidth,
                   minWidth: 280,
                   maxWidth: 500,
-                  background: 'rgba(26, 22, 56, 0.4)',
+                  background: 'var(--arix-bg-surface)',
                   borderLeft: '1px solid var(--arix-border)',
                   backdropFilter: 'blur(16px)',
                   display: 'flex',
@@ -191,7 +390,7 @@ export default function App() {
                 height: bottomPanelHeight,
                 minHeight: 120,
                 maxHeight: 400,
-                background: 'rgba(26, 22, 56, 0.4)',
+                background: 'var(--arix-bg-surface)',
                 borderTop: '1px solid var(--arix-border)',
                 backdropFilter: 'blur(16px)',
                 display: 'flex',

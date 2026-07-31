@@ -80,7 +80,7 @@ export const DockLayout: React.FC = () => {
   const onReady = (event: DockviewReadyEvent) => {
     const dockApi = event.api
     setApi(dockApi)
-    
+
     // Restore layout session state
     const saved = localStorage.getItem('arix-dockview-session')
     if (saved) {
@@ -154,7 +154,11 @@ export const DockLayout: React.FC = () => {
         position: { direction: 'below' }
       })
     } else if (preset === 'automation') {
-      api.addPanel({ id: 'automations', component: 'automationsPanel', title: '⚡ Visual Automations' })
+      api.addPanel({
+        id: 'automations',
+        component: 'automationsPanel',
+        title: '⚡ Visual Automations'
+      })
       api.addPanel({
         id: 'jobs',
         component: 'jobsPanel',
@@ -202,7 +206,9 @@ export const DockLayout: React.FC = () => {
         }}
       >
         <LayoutGrid size={13} color="#a09cbb" />
-        <span style={{ fontSize: '11px', color: '#a09cbb', fontWeight: 600 }}>Workspace Layout:</span>
+        <span style={{ fontSize: '11px', color: '#a09cbb', fontWeight: 600 }}>
+          Workspace Layout:
+        </span>
         <select
           onChange={(e) => applyPreset(e.target.value)}
           defaultValue="default"
@@ -216,10 +222,18 @@ export const DockLayout: React.FC = () => {
             cursor: 'pointer'
           }}
         >
-          <option value="default" style={{ background: '#1e1a2f', color: '#fff' }}>Default Layout</option>
-          <option value="sales" style={{ background: '#1e1a2f', color: '#fff' }}>Sales CRM</option>
-          <option value="automation" style={{ background: '#1e1a2f', color: '#fff' }}>Automations</option>
-          <option value="research" style={{ background: '#1e1a2f', color: '#fff' }}>Research Workspace</option>
+          <option value="default" style={{ background: '#1e1a2f', color: '#fff' }}>
+            Default Layout
+          </option>
+          <option value="sales" style={{ background: '#1e1a2f', color: '#fff' }}>
+            Sales CRM
+          </option>
+          <option value="automation" style={{ background: '#1e1a2f', color: '#fff' }}>
+            Automations
+          </option>
+          <option value="research" style={{ background: '#1e1a2f', color: '#fff' }}>
+            Research Workspace
+          </option>
         </select>
       </div>
 

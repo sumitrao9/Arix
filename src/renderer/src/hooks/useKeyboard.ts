@@ -28,7 +28,7 @@ export function useKeyboard() {
         if (e.key === '8') setActiveModule('jobs')
         if (e.key === '9') setActiveModule('browser')
       }
-      
+
       // Global shortcut commands
       if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault()
@@ -44,7 +44,10 @@ export function useKeyboard() {
         window.dispatchEvent(new Event('arix-shortcuts-toggle'))
       }
       // Toggle DevTools (F12 or Ctrl+Shift+I)
-      if (e.key === 'F12' || ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'i')) {
+      if (
+        e.key === 'F12' ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'i')
+      ) {
         e.preventDefault()
         // @ts-ignore
         window.electron?.ipcRenderer.invoke('window:toggleDevTools')

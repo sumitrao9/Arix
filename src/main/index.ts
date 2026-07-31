@@ -1,4 +1,20 @@
-import { app, BrowserWindow, ipcMain, screen, Menu, Tray, nativeImage, globalShortcut } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  screen,
+  Menu,
+  Tray,
+  nativeImage,
+  globalShortcut
+} from 'electron'
+
+const gotTheLock = app.requestSingleInstanceLock()
+if (!gotTheLock) {
+  app.quit()
+  process.exit(0)
+}
+
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import Store from 'electron-store'
@@ -9,6 +25,9 @@ import { WorkspaceManager } from './workspace-manager'
 import { SessionManager } from './session-manager'
 import { PluginRegistry } from './plugin-registry'
 import { TerminalManager } from './terminal-manager'
+import { autoUpdater } from 'electron-updater'
+
+let mainWindowRef: BrowserWindow | null = null
 
 // Initialize electron-dl
 // const electronDl = require('electron-dl');
@@ -17,6 +36,10 @@ import { TerminalManager } from './terminal-manager'
 
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
+
+// Fix GPU shader cache access errors on Windows (disk_cache permission denied)
+app.commandLine.appendSwitch('disable-gpu-shader-disk-cache')
+app.commandLine.appendSwitch('disable-software-rasterizer')
 
 let tabManager: TabManager | null = null
 let workspaceManager: WorkspaceManager | null = null
@@ -90,10 +113,37 @@ function createWindow(): void {
     }
   })
 
+  mainWindowRef = mainWindow
+
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
     mainWindow.focus()
-    mainWindow.webContents.closeDevTools()
+  })
+
+  // One-shot guard: if Vite triggers a dep-optimization reload and leaves the
+  // window on about:blank, reload the renderer URL exactly once.
+  let blankGuardFired = false
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (blankGuardFired) return
+    const url = mainWindow.webContents.getURL()
+    if (!url || url === 'about:blank') {
+      blankGuardFired = true
+      setTimeout(() => {
+        if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+          mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
+        } else {
+          mainWindow.loadFile(join(__dirname, '../renderer/index.html'))
+        }
+      }, 600)
+    }
+  })
+
+  mainWindow.webContents.on('did-fail-load', (_event, errorCode) => {
+    // -3 = ERR_ABORTED (normal for HMR reloads), ignore it
+    if (errorCode === -3) return
+    if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
+      setTimeout(() => mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']!), 1000)
+    }
   })
 
   mainWindow.on('close', () => {
@@ -149,6 +199,13 @@ app.whenReady().then(() => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
 
+  // Check for auto-updates on startup in production
+  if (!is.dev) {
+    autoUpdater.checkForUpdatesAndNotify().catch((err) => {
+      console.error('Failed to check for updates:', err)
+    })
+  }
+
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
   // see https://github.com/alex8088/electron-toolkit/tree/master/packages/utils
@@ -156,20 +213,22 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-
-
   // SQLite DB client will load dynamically without auto-migration
 
   // IPC test
-  ipcMain.on('ping', () => console.log('pong'))
+  app.on('second-instance', () => {
+    if (mainWindowRef) {
+      if (mainWindowRef.isMinimized()) mainWindowRef.restore()
+      mainWindowRef.show()
+      mainWindowRef.focus()
+    }
+  })
 
   createWindow()
 
   const mainWindow = BrowserWindow.getAllWindows()[0]
   if (mainWindow) {
     createTray(mainWindow)
-    mainWindow.show()
-    mainWindow.focus()
 
     // Register Alt+Space global hotkey to show/hide Arix window
     globalShortcut.register('Alt+Space', () => {
@@ -244,8 +303,15 @@ app.whenReady().then(() => {
           // Register lead:outreach:drip task (3-touch drip sequence handler)
           queue.registerHandler(
             'lead:outreach:drip',
-            async (payload: { leadId: string; accountId: string; to: string | null; touchIndex: number }) => {
-              console.log(`[Queue Worker] Processing drip touch ${payload.touchIndex + 1}/3 for lead: ${payload.leadId}`)
+            async (payload: {
+              leadId: string
+              accountId: string
+              to: string | null
+              touchIndex: number
+            }) => {
+              console.log(
+                `[Queue Worker] Processing drip touch ${payload.touchIndex + 1}/3 for lead: ${payload.leadId}`
+              )
               await AutomationService.executeDripTouch(payload)
             }
           )
@@ -266,6 +332,11 @@ app.whenReady().then(() => {
               5 * 60 * 1000
             )
           })
+
+          // Start auto-backup service
+          import('./services/backup').then(({ BackupService }) => {
+            BackupService.startScheduler()
+          })
         }
       )
     })
@@ -281,7 +352,7 @@ app.whenReady().then(() => {
     mainWindow.webContents.session.on('will-download', (event, item) => {
       const filename = item.getFilename()
       const totalBytes = item.getTotalBytes()
-      
+
       item.on('updated', (evt, state) => {
         if (state === 'progressing') {
           const received = item.getReceivedBytes()
@@ -289,7 +360,7 @@ app.whenReady().then(() => {
           mainWindow.webContents.send('download:progress', { filename, percent })
         }
       })
-      
+
       item.on('done', (evt, state) => {
         mainWindow.webContents.send('download:done', { filename, state })
       })

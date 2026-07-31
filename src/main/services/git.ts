@@ -34,12 +34,14 @@ export class GitService {
 
   static async getStatus() {
     const git = simpleGit()
-    return await git.status()
+    const status = await git.status()
+    return JSON.parse(JSON.stringify(status))
   }
 
   static async getLog() {
     const git = simpleGit()
-    return await git.log({ max: 20 })
+    const log = await git.log({ max: 20 })
+    return JSON.parse(JSON.stringify(log))
   }
 
   static async commitAndPush(message: string) {

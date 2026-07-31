@@ -190,15 +190,20 @@ export async function enrichLeadData(leadId: string): Promise<void> {
   // 1. Fetch API keys from electron-store to determine LLM access
   const Store = require('electron-store')
   const store = new Store()
-  const openRouterKey = (store.get('arix-openrouter-api-key') as string) || process.env.OPENROUTER_API_KEY
+  const openRouterKey =
+    (store.get('arix-openrouter-api-key') as string) || process.env.OPENROUTER_API_KEY
   const openAiKey = (store.get('arix-openai-api-key') as string) || process.env.OPENAI_API_KEY
 
   if (html) {
     if (openRouterKey || openAiKey) {
       try {
-        console.log(`[Enricher] Extracting dynamic pain points & tech observations via AI for: ${lead.businessName}`)
-        const textSample = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '').slice(0, 3500)
-        
+        console.log(
+          `[Enricher] Extracting dynamic pain points & tech observations via AI for: ${lead.businessName}`
+        )
+        const textSample = html
+          .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+          .slice(0, 3500)
+
         const prompt = `Analyze this raw website homepage text snippet for a business named "${lead.businessName}":
 ---
 ${textSample}
@@ -240,7 +245,10 @@ Return a JSON object containing exactly three keys: "techStack", "painPoints" (a
 
         const data: any = await response.json()
         const contentText = data.choices?.[0]?.message?.content || '{}'
-        const cleanJsonStr = contentText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim()
+        const cleanJsonStr = contentText
+          .replace(/^```json\s*/i, '')
+          .replace(/```\s*$/, '')
+          .trim()
         const content = JSON.parse(cleanJsonStr)
 
         if (content.techStack || content.painPoints || content.personalizedObservation) {
@@ -257,18 +265,22 @@ Return a JSON object containing exactly three keys: "techStack", "painPoints" (a
 
     // Heuristics fallback parser if AI is unavailable or failed to produce results
     if (!customFields.aiEnrichment) {
-      console.log(`[Enricher] AI keys missing or failed. Generating local heuristics observations for: ${lead.businessName}`)
-      
+      console.log(
+        `[Enricher] AI keys missing or failed. Generating local heuristics observations for: ${lead.businessName}`
+      )
+
       let detectedStack = 'Custom Application'
       const htmlLower = html.toLowerCase()
-      if (htmlLower.includes('wp-content') || htmlLower.includes('wordpress')) detectedStack = 'WordPress'
-      else if (htmlLower.includes('shopify.com') || htmlLower.includes('cdn.shopify')) detectedStack = 'Shopify'
+      if (htmlLower.includes('wp-content') || htmlLower.includes('wordpress'))
+        detectedStack = 'WordPress'
+      else if (htmlLower.includes('shopify.com') || htmlLower.includes('cdn.shopify'))
+        detectedStack = 'Shopify'
       else if (htmlLower.includes('wix.com')) detectedStack = 'Wix'
       else if (htmlLower.includes('squarespace')) detectedStack = 'Squarespace'
-      
+
       const offlinePainPoints: string[] = []
       let sentence = ''
-      
+
       if (!customFields.websiteQuality.hasSSL) {
         offlinePainPoints.push('Missing SSL security certificate')
         sentence = `I noticed your site does not route to HTTPS secure, which could trigger security warnings for potential customers.`

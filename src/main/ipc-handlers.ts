@@ -25,20 +25,31 @@ import {
   jobQueue,
   emailAccounts,
   threads,
-  messages
+  messages,
+  scoringRules
 } from './db/schema'
+import { GitService } from './services/git'
 import { loadUnpackedExtension } from './extension-loader'
 import { planDomainCrawl } from './services/crawler'
 import { EncryptionService } from './services/encryption'
 import { AutomationService } from './services/automation'
 import { JobQueue } from './job-queue'
 import { enrichLeadData } from './services/enricher'
-import { findDuplicateGroups, mergeLeads, computeSimilarity, extractDomain, extractEmailDomain } from './services/dedupe'
+import {
+  findDuplicateGroups,
+  mergeLeads,
+  computeSimilarity,
+  extractDomain,
+  extractEmailDomain
+} from './services/dedupe'
 import { syncImapInbox } from './services/imap-sync'
 import { EmailService } from './services/email'
+import { AppLockService } from './services/app-lock'
+import { HealthService } from './services/health'
+import { ScreenshotService } from './services/screenshot'
 import { leadSchema } from '../shared/validation'
 import { randomUUID } from 'crypto'
-import { eq as eqDrizzle } from 'drizzle-orm'
+import { eq as eqDrizzle, count, sql } from 'drizzle-orm'
 
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
@@ -58,38 +69,105 @@ export function setupIpcHandlers(
 ) {
   // Remove all previously registered handlers to prevent double-registration on hot-reload
   const ALL_CHANNELS = [
-    'downloads:list', 'automations:load', 'automations:save',
-    'tab:create', 'tab:activate', 'tab:destroy', 'tab:navigate', 'tab:updateBounds',
+    'downloads:list',
+    'automations:load',
+    'automations:save',
+    'tab:create',
+    'tab:activate',
+    'tab:destroy',
+    'tab:navigate',
+    'tab:updateBounds',
     'session:configure',
-    'email-accounts:list', 'email-accounts:add', 'email-accounts:sync', 'email-accounts:delete',
-    'threads:list', 'messages:list',
+    'email-accounts:list',
+    'email-accounts:add',
+    'email-accounts:sync',
+    'email-accounts:delete',
+    'threads:list',
+    'messages:list',
     'email:send',
-    'leads:listDuplicates', 'leads:merge', 'leads:list', 'leads:add', 'leads:update',
-    'leads:delete', 'leads:importCSV', 'leads:enrich', 'leads:dedupe', 'leads:validateEmails', 'leads:clear',
+    'leads:listDuplicates',
+    'leads:merge',
+    'leads:list',
+    'leads:add',
+    'leads:update',
+    'leads:delete',
+    'leads:importCSV',
+    'leads:enrich',
+    'leads:dedupe',
+    'leads:validateEmails',
+    'leads:clear',
     'sys:getStats',
-    'workspace:save', 'workspace:load', 'workspace:list',
-    'history:list', 'history:add', 'history:clear',
+    'workspace:save',
+    'workspace:load',
+    'workspace:list',
+    'history:list',
+    'history:add',
+    'history:clear',
     'extension:load',
-    'fs:listDirectory', 'fs:readFile', 'fs:writeFile',
-    'browser:scrape', 'browser:readerMode', 'browser:screenshot', 'browser:autoScrape', 'browser:stopAutoScrape',
+    'fs:listDirectory',
+    'fs:readFile',
+    'fs:writeFile',
+    'browser:scrape',
+    'browser:readerMode',
+    'browser:screenshot',
+    'browser:autoScrape',
+    'browser:stopAutoScrape',
     'messages:listSent',
-    'scoring:getRules', 'scoring:saveRules',
-    'blacklist:list', 'blacklist:add', 'blacklist:importFile', 'blacklist:delete',
-    'jobs:list', 'jobs:retry',
+    'scoring:getRules',
+    'scoring:saveRules',
+    'blacklist:list',
+    'blacklist:add',
+    'blacklist:importFile',
+    'blacklist:delete',
+    'jobs:list',
+    'jobs:retry',
     'crawler:plan',
-    'templates:list', 'templates:save',
-    'notes:list', 'notes:save', 'notes:read', 'notes:delete',
-    'assets:list', 'assets:upload', 'assets:delete',
-    'db:backup', 'db:restore', 'db:migrate',
-    'git:status', 'git:log', 'git:getCredentials', 'git:saveCredentials', 'git:commitAndPush',
+    'templates:list',
+    'templates:save',
+    'notes:list',
+    'notes:save',
+    'notes:read',
+    'notes:delete',
+    'assets:list',
+    'assets:upload',
+    'assets:delete',
+    'db:backup',
+    'db:restore',
+    'db:migrate',
+    'git:status',
+    'git:log',
+    'git:getCredentials',
+    'git:saveCredentials',
+    'git:commitAndPush',
     'loadExtension',
-    'terminal:create', 'terminal:input', 'terminal:resize', 'terminal:kill',
-    'plugin:install', 'plugin:list', 'plugin:uninstall',
+    'terminal:create',
+    'terminal:input',
+    'terminal:resize',
+    'terminal:kill',
+    'plugin:install',
+    'plugin:list',
+    'plugin:uninstall',
     'reports:emailStats',
-    'settings:saveKeys', 'settings:getKeys',
+    'settings:saveKeys',
+    'settings:getKeys',
+    'settings:testConnection',
+    'settings:import',
+    'settings:reset',
+    'appLock:isEnabled',
+    'appLock:setup',
+    'appLock:validate',
+    'appLock:disable',
+    'health:checkWebsite',
+    'health:checkMultipleLeads',
+    'leads:captureScreenshot',
+    'tab:toggleDevTools'
   ]
   for (const ch of ALL_CHANNELS) {
-    try { ipcMain.removeHandler(ch) } catch { /* already removed */ }
+    try {
+      ipcMain.removeHandler(ch)
+    } catch {
+      /* already removed */
+    }
   }
 
   // Bind download monitoring event listener
@@ -138,11 +216,31 @@ export function setupIpcHandlers(
     return { success: true }
   })
 
-  ipcMain.handle('tab:create', (_, { url, profileId }) => tabManager.createTab(url, profileId))
+  ipcMain.handle('tab:create', (_, { url, profileId, isIncognito }) => {
+    // If incognito is requested, generate a transient profileId if not already defined as transient
+    const actualProfileId = isIncognito
+      ? `incognito-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      : profileId || 'default'
+    return tabManager.createTab(url, actualProfileId)
+  })
   ipcMain.handle('tab:activate', (_, { id }) => tabManager.activateTab(id))
   ipcMain.handle('tab:destroy', (_, { id }) => tabManager.destroyTab(id))
   ipcMain.handle('tab:navigate', (_, { id, url }) => tabManager.navigate(id, url))
   ipcMain.handle('tab:updateBounds', (_, rect) => tabManager.updateBounds(rect))
+  ipcMain.handle('tab:toggleDevTools', (_, { id }) => {
+    // Retrieve view contents and toggle Developer Tools
+    // @ts-ignore
+    const view = tabManager.views.get(id)
+    if (view) {
+      if (view.webContents.isDevToolsOpened()) {
+        view.webContents.closeDevTools()
+      } else {
+        view.webContents.openDevTools({ mode: 'bottom' })
+      }
+      return { success: true, opened: view.webContents.isDevToolsOpened() }
+    }
+    return { success: false, error: 'Tab view not found' }
+  })
 
   ipcMain.handle('session:configure', async (_, { profileId, config }) => {
     try {
@@ -154,87 +252,56 @@ export function setupIpcHandlers(
     }
   })
 
-  ipcMain.handle('email-accounts:list', async () => {
-    return await db.select().from(emailAccounts)
-  })
-
-  ipcMain.handle('email-accounts:add', async (_, { email, provider, authType, credentials }) => {
-    try {
-      const encryptedCreds = EncryptionService.encrypt(JSON.stringify({ pass: credentials }))
-      await db.insert(emailAccounts).values({
-        id: `email-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        email,
-        provider,
-        authType,
-        credentials: encryptedCreds,
-        createdAt: Date.now(),
-        updatedAt: Date.now()
-      })
-      return { success: true }
-    } catch (e: any) {
-      console.error('email-accounts:add error', e)
-      return { success: false, error: e.message }
-    }
-  })
-
-  ipcMain.handle('email-accounts:sync', async (_, { accountId }) => {
-    try {
-      const res = await syncImapInbox(accountId)
-      return res
-    } catch (e: any) {
-      console.error('email-accounts:sync error', e)
-      return { ok: false, count: 0, error: e.message }
-    }
-  })
-
-  ipcMain.handle('threads:list', async () => {
-    return await db.select().from(threads)
-  })
-
-  ipcMain.handle('email:send', async (_, { accountId, to, subject, body }) => {
-    try {
-      const account = (await db.select().from(emailAccounts).where(eqDrizzle(emailAccounts.id, accountId)))[0]
-      if (!account) throw new Error('Account not found')
-      const ok = await EmailService.sendEmail(account, to, subject, body)
-      return { success: ok }
-    } catch (e: any) {
-      console.error('email:send error', e)
-      return { success: false, error: e.message }
-    }
-  })
-
   ipcMain.handle('leads:listDuplicates', async () => {
     try {
       const leadsList = await db.select().from(leads)
       const groups = findDuplicateGroups(leadsList)
-      
+
       const candidates: any[] = []
       groups.forEach((group, idx) => {
         if (group.length >= 2) {
           const l1 = group[0]
           const l2 = group[1]
           const matchFields: string[] = []
-          if (l1.businessName && l2.businessName && computeSimilarity(l1.businessName, l2.businessName) >= 0.7) {
+          if (
+            l1.businessName &&
+            l2.businessName &&
+            computeSimilarity(l1.businessName, l2.businessName) >= 0.7
+          ) {
             matchFields.push('Business Name')
           }
           if (l1.website && l2.website && extractDomain(l1.website) === extractDomain(l2.website)) {
             matchFields.push('Website')
           }
-          if (l1.email && l2.email && extractEmailDomain(l1.email) === extractEmailDomain(l2.email)) {
+          if (
+            l1.email &&
+            l2.email &&
+            extractEmailDomain(l1.email) === extractEmailDomain(l2.email)
+          ) {
             matchFields.push('Email')
           }
-          
+
           candidates.push({
             id: `dup-${idx}-${Date.now()}`,
-            lead1: { id: l1.id, name: l1.businessName, website: l1.website || '', email: l1.email || '' },
-            lead2: { id: l2.id, name: l2.businessName, website: l2.website || '', email: l2.email || '' },
+            lead1: {
+              id: l1.id,
+              name: l1.businessName,
+              website: l1.website || '',
+              email: l1.email || ''
+            },
+            lead2: {
+              id: l2.id,
+              name: l2.businessName,
+              website: l2.website || '',
+              email: l2.email || ''
+            },
             similarity: Math.round(computeSimilarity(l1.businessName, l2.businessName) * 100),
             matchFields: matchFields.length > 0 ? matchFields : ['Business Name'],
             suggested: 'merge'
           })
         }
       })
-      
+
       return candidates
     } catch (e: any) {
       console.error('leads:listDuplicates error', e)
@@ -247,11 +314,15 @@ export function setupIpcHandlers(
       const lead1 = (await db.select().from(leads).where(eqDrizzle(leads.id, lead1Id)))[0]
       const lead2 = (await db.select().from(leads).where(eqDrizzle(leads.id, lead2Id)))[0]
       if (!lead1 || !lead2) throw new Error('Leads not found')
-      
+
       const mergedLead = mergeLeads([lead1, lead2])
 
       // Parse and format for Zod validation (tags and history logs are raw arrays)
-      const parsedTags = mergedLead.tags ? (typeof mergedLead.tags === 'string' ? JSON.parse(mergedLead.tags) : mergedLead.tags) : []
+      const parsedTags = mergedLead.tags
+        ? typeof mergedLead.tags === 'string'
+          ? JSON.parse(mergedLead.tags)
+          : mergedLead.tags
+        : []
       const validationPayload = {
         ...mergedLead,
         tags: parsedTags,
@@ -262,21 +333,28 @@ export function setupIpcHandlers(
 
       // Execute Zod Schema Validation
       leadSchema.parse(validationPayload)
-      
-      await db.update(leads).set({
-        website: mergedLead.website,
-        phone: mergedLead.phone,
-        email: mergedLead.email,
-        address: mergedLead.address,
-        category: mergedLead.category,
-        tags: typeof mergedLead.tags === 'string' ? mergedLead.tags : JSON.stringify(mergedLead.tags),
-        history: typeof mergedLead.history === 'string' ? mergedLead.history : JSON.stringify(mergedLead.history),
-        notes: mergedLead.notes,
-        updatedAt: Date.now()
-      }).where(eqDrizzle(leads.id, lead1Id))
-      
+
+      await db
+        .update(leads)
+        .set({
+          website: mergedLead.website,
+          phone: mergedLead.phone,
+          email: mergedLead.email,
+          address: mergedLead.address,
+          category: mergedLead.category,
+          tags:
+            typeof mergedLead.tags === 'string' ? mergedLead.tags : JSON.stringify(mergedLead.tags),
+          history:
+            typeof mergedLead.history === 'string'
+              ? mergedLead.history
+              : JSON.stringify(mergedLead.history),
+          notes: mergedLead.notes,
+          updatedAt: Date.now()
+        })
+        .where(eqDrizzle(leads.id, lead1Id))
+
       await db.delete(leads).where(eqDrizzle(leads.id, lead2Id))
-      
+
       return { success: true }
     } catch (e: any) {
       console.error('leads:merge error', e)
@@ -290,7 +368,8 @@ export function setupIpcHandlers(
         totalMem: os.totalmem(),
         freeMem: os.freemem(),
         cpus: os.cpus(),
-        loadAvg: [os.loadavg()[0] || 0.52]
+        loadAvg: os.loadavg(),
+        uptime: os.uptime()
       }
     } catch (e) {
       console.error('sys:getStats error', e)
@@ -403,114 +482,130 @@ export function setupIpcHandlers(
     return { stopped: true }
   })
 
-  ipcMain.handle('browser:autoScrape', async (event, { maxRounds = 20, delayMs = 2500, useUniversal = false } = {}) => {
-    autoScrapeActive = true
-    const win = tabManager['win'] // access private win ref for renderer messaging
-    const seenNames = new Set<string>()
-    let totalSaved = 0
-    let round = 0
+  ipcMain.handle(
+    'browser:autoScrape',
+    async (event, { maxRounds = 20, delayMs = 2500, useUniversal = false } = {}) => {
+      autoScrapeActive = true
+      const win = tabManager['win'] // access private win ref for renderer messaging
+      const seenNames = new Set<string>()
+      let totalSaved = 0
+      let round = 0
 
-    const emit = (data: object) => {
-      try { win?.webContents?.send('browser:scrapeProgress', data) } catch {}
-    }
-
-    emit({ status: 'started', totalSaved: 0, round: 0 })
-
-    try {
-      // Dismiss cookie banners first
-      await tabManager.executeScriptInActiveTab(UNIVERSAL_DISMISS_JS).catch(() => {})
-      await new Promise(r => setTimeout(r, 800))
-    } catch {}
-
-    while (autoScrapeActive && round < maxRounds) {
-      round++
-      emit({ status: 'running', round, totalSaved })
-
-      // Check for CAPTCHA
-      try {
-        const hasCaptcha = await tabManager.executeScriptInActiveTab(DETECT_CAPTCHA_JS).catch(() => false)
-        if (hasCaptcha) {
-          emit({ status: 'captcha', round, totalSaved, message: 'CAPTCHA detected — please solve it manually and the scraper will resume.' })
-          await new Promise(r => setTimeout(r, 8000))
-          continue
-        }
-      } catch {}
-
-      // Hover over cards to trigger lazy-load
-      try { await tabManager.executeScriptInActiveTab(HOVER_JS) } catch {}
-
-      // Scroll the results panel
-      try {
-        if (useUniversal) {
-          await tabManager.executeScriptInActiveTab(UNIVERSAL_AUTO_SCROLL_JS)
-        } else {
-          await tabManager.executeScriptInActiveTab(AUTO_SCROLL_JS)
-        }
-      } catch {}
-
-      // Extract data from current page state
-      let rows: any[] = []
-      try {
-        const raw = await tabManager.executeScriptInActiveTab(useUniversal ? UNIVERSAL_SCRAPE_JS : SCRAPE_PAGE_JS)
-        rows = Array.isArray(raw) ? raw : (raw?.rows || [])
-      } catch (e: any) {
-        emit({ status: 'error', round, totalSaved, message: e.message })
-      }
-
-      // Save only new leads (dedup by businessName)
-      let roundSaved = 0
-      for (const item of rows) {
-        if (!item.businessName || seenNames.has(item.businessName)) continue
-        seenNames.add(item.businessName)
+      const emit = (data: object) => {
         try {
-          const leadId = randomUUID()
-          const dedupeKey = item.email || item.website || `${item.businessName}-${Date.now()}`
-          await db.insert(leads).values({
-            id: leadId,
-            businessName: item.businessName || 'Scraped Business',
-            website: item.website || null,
-            email: item.email || null,
-            phone: item.phone || null,
-            address: item.address || null,
-            category: item.category || null,
-            leadSource: 'auto-scrape',
-            status: 'new',
-            dedupeKey,
-            createdAt: Date.now(),
-            updatedAt: Date.now()
-          })
-          const q = (global as any).jobQueue || new JobQueue()
-          await AutomationService.handleNewLead(leadId, q)
-          
-          roundSaved++
-          totalSaved++
+          win?.webContents?.send('browser:scrapeProgress', data)
         } catch {}
       }
 
-      emit({ status: 'running', round, totalSaved, roundSaved, rowsFound: rows.length })
+      emit({ status: 'started', totalSaved: 0, round: 0 })
 
-      // For universal mode, try to navigate to next page if scroll is exhausted
-      if (useUniversal && round > 2) {
+      try {
+        // Dismiss cookie banners first
+        await tabManager.executeScriptInActiveTab(UNIVERSAL_DISMISS_JS).catch(() => {})
+        await new Promise((r) => setTimeout(r, 800))
+      } catch {}
+
+      while (autoScrapeActive && round < maxRounds) {
+        round++
+        emit({ status: 'running', round, totalSaved })
+
+        // Check for CAPTCHA
         try {
-          const nextUrl = await tabManager.executeScriptInActiveTab(UNIVERSAL_NEXT_PAGE_JS)
-          if (nextUrl) {
-            emit({ status: 'nextPage', round, totalSaved, url: nextUrl })
-            await tabManager.navigate(tabManager['activeId']!, nextUrl)
-            await new Promise(r => setTimeout(r, delayMs + 1500))
-            await tabManager.executeScriptInActiveTab(UNIVERSAL_DISMISS_JS).catch(() => {})
+          const hasCaptcha = await tabManager
+            .executeScriptInActiveTab(DETECT_CAPTCHA_JS)
+            .catch(() => false)
+          if (hasCaptcha) {
+            emit({
+              status: 'captcha',
+              round,
+              totalSaved,
+              message: 'CAPTCHA detected — please solve it manually and the scraper will resume.'
+            })
+            await new Promise((r) => setTimeout(r, 8000))
+            continue
           }
         } catch {}
+
+        // Hover over cards to trigger lazy-load
+        try {
+          await tabManager.executeScriptInActiveTab(HOVER_JS)
+        } catch {}
+
+        // Scroll the results panel
+        try {
+          if (useUniversal) {
+            await tabManager.executeScriptInActiveTab(UNIVERSAL_AUTO_SCROLL_JS)
+          } else {
+            await tabManager.executeScriptInActiveTab(AUTO_SCROLL_JS)
+          }
+        } catch {}
+
+        // Extract data from current page state
+        let rows: any[] = []
+        try {
+          const raw = await tabManager.executeScriptInActiveTab(
+            useUniversal ? UNIVERSAL_SCRAPE_JS : SCRAPE_PAGE_JS
+          )
+          rows = Array.isArray(raw) ? raw : raw?.rows || []
+        } catch (e: any) {
+          emit({ status: 'error', round, totalSaved, message: e.message })
+        }
+
+        // Save only new leads (dedup by businessName)
+        let roundSaved = 0
+        for (const item of rows) {
+          if (!item.businessName || seenNames.has(item.businessName)) continue
+          seenNames.add(item.businessName)
+          try {
+            const leadId = randomUUID()
+            const dedupeKey = item.email || item.website || `${item.businessName}-${Date.now()}`
+            await db.insert(leads).values({
+              id: leadId,
+              businessName: item.businessName || 'Scraped Business',
+              website: item.website || null,
+              email: item.email || null,
+              phone: item.phone || null,
+              address: item.address || null,
+              category: item.category || null,
+              leadSource: 'auto-scrape',
+              status: 'new',
+              dedupeKey,
+              createdAt: Date.now(),
+              updatedAt: Date.now()
+            })
+            const q = (global as any).jobQueue || new JobQueue()
+            await AutomationService.handleNewLead(leadId, q)
+
+            roundSaved++
+            totalSaved++
+          } catch {}
+        }
+
+        emit({ status: 'running', round, totalSaved, roundSaved, rowsFound: rows.length })
+
+        // For universal mode, try to navigate to next page if scroll is exhausted
+        if (useUniversal && round > 2) {
+          try {
+            const nextUrl = await tabManager.executeScriptInActiveTab(UNIVERSAL_NEXT_PAGE_JS)
+            if (nextUrl) {
+              emit({ status: 'nextPage', round, totalSaved, url: nextUrl })
+              await tabManager.navigate(tabManager['activeId']!, nextUrl)
+              await new Promise((r) => setTimeout(r, delayMs + 1500))
+              await tabManager.executeScriptInActiveTab(UNIVERSAL_DISMISS_JS).catch(() => {})
+            }
+          } catch {}
+        }
+
+        // Randomised delay between rounds
+        const jitter = Math.random() * 800
+        await new Promise((r) => setTimeout(r, delayMs + jitter))
       }
 
-      // Randomised delay between rounds
-      const jitter = Math.random() * 800
-      await new Promise(r => setTimeout(r, delayMs + jitter))
+      autoScrapeActive = false
+      emit({ status: 'completed', round, totalSaved })
+      return { success: true, totalSaved, rounds: round }
     }
-
-    autoScrapeActive = false
-    emit({ status: 'completed', round, totalSaved })
-    return { success: true, totalSaved, rounds: round }
-  })
+  )
 
   ipcMain.handle('browser:readerMode', async () => {
     const READER_JS = `
@@ -552,15 +647,26 @@ export function setupIpcHandlers(
     if (lines.length <= 1) return { success: false, error: 'Empty or invalid CSV file' }
 
     // Parse header row
-    const headers = lines[0].split(',').map((h: string) => h.replace(/^["']|["']$/g, '').trim().toLowerCase())
-    
+    const headers = lines[0].split(',').map((h: string) =>
+      h
+        .replace(/^["']|["']$/g, '')
+        .trim()
+        .toLowerCase()
+    )
+
     // Find column indexes
-    const businessNameIdx = headers.findIndex((h: string) => h.includes('name') || h.includes('business'))
+    const businessNameIdx = headers.findIndex(
+      (h: string) => h.includes('name') || h.includes('business')
+    )
     const websiteIdx = headers.findIndex((h: string) => h.includes('site') || h.includes('web'))
     const emailIdx = headers.findIndex((h: string) => h.includes('mail'))
     const phoneIdx = headers.findIndex((h: string) => h.includes('phone') || h.includes('tel'))
-    const addressIdx = headers.findIndex((h: string) => h.includes('address') || h.includes('location') || h.includes('addr'))
-    const categoryIdx = headers.findIndex((h: string) => h.includes('category') || h.includes('niche'))
+    const addressIdx = headers.findIndex(
+      (h: string) => h.includes('address') || h.includes('location') || h.includes('addr')
+    )
+    const categoryIdx = headers.findIndex(
+      (h: string) => h.includes('category') || h.includes('niche')
+    )
 
     if (businessNameIdx === -1) {
       return { success: false, error: 'Could not find Business Name column' }
@@ -574,7 +680,9 @@ export function setupIpcHandlers(
       if (!line) continue
 
       // Handle simple comma separation (ignoring quoted commas for lightweight helper)
-      const cells = line.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(c => c.replace(/^["']|["']$/g, '').trim())
+      const cells = line
+        .split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/)
+        .map((c) => c.replace(/^["']|["']$/g, '').trim())
       if (cells.length <= businessNameIdx) continue
 
       const businessName = cells[businessNameIdx]
@@ -615,8 +723,53 @@ export function setupIpcHandlers(
 
   ipcMain.handle('leads:add', async (_, leadData) => {
     const now = Date.now()
+
+    // Check if duplicate exists by email or website
+    let existingLead: any = null
+    if (leadData.email) {
+      const match = await db
+        .select()
+        .from(leads)
+        .where(eqDrizzle(leads.email, leadData.email))
+        .limit(1)
+      if (match.length > 0) existingLead = match[0]
+    }
+    if (!existingLead && leadData.website) {
+      const match = await db
+        .select()
+        .from(leads)
+        .where(eqDrizzle(leads.website, leadData.website))
+        .limit(1)
+      if (match.length > 0) existingLead = match[0]
+    }
+    if (!existingLead && leadData.businessName) {
+      const match = await db
+        .select()
+        .from(leads)
+        .where(eqDrizzle(leads.businessName, leadData.businessName))
+        .limit(1)
+      if (match.length > 0) existingLead = match[0]
+    }
+
+    if (existingLead) {
+      // Merge values into the existing lead record
+      const updateData: any = {
+        updatedAt: now
+      }
+      if (leadData.phone && !existingLead.phone) updateData.phone = leadData.phone
+      if (leadData.email && !existingLead.email) updateData.email = leadData.email
+      if (leadData.address && !existingLead.address) updateData.address = leadData.address
+      if (leadData.category && !existingLead.category) updateData.category = leadData.category
+      if (leadData.notes)
+        updateData.notes = (existingLead.notes ? existingLead.notes + '\n' : '') + leadData.notes
+
+      await db.update(leads).set(updateData).where(eqDrizzle(leads.id, existingLead.id))
+      return { success: true, id: existingLead.id, merged: true }
+    }
+
     const id = randomUUID()
-    const dedupeKey = leadData.dedupeKey || leadData.website || `${leadData.businessName}-${now}`
+    const dedupeKey =
+      leadData.dedupeKey || leadData.website || leadData.email || `${leadData.businessName}-${now}`
 
     await db.insert(leads).values({
       id,
@@ -647,18 +800,59 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('scoring:getRules', async () => {
-    const { scoringRules } = require('./db/schema')
     let list = await db.select().from(scoringRules)
-    
+
     // Seed default rules if empty
     if (list.length === 0) {
       const defaults = [
-        { id: 'rule-1', conditionType: 'has_website', value: '', tag: 'Has Website', priority: 'B', points: 15 },
-        { id: 'rule-2', conditionType: 'phone_missing', value: '', tag: 'No Phone', priority: 'B', points: 10 },
-        { id: 'rule-3', conditionType: 'reviews_less', value: '20', tag: 'Low Reviews', priority: 'A', points: 15 },
-        { id: 'rule-4', conditionType: 'reviews_high', value: '150', tag: 'High Reviews', priority: 'B', points: 10 },
-        { id: 'rule-5', conditionType: 'no_email', value: '', tag: 'No Email Found', priority: 'C', points: 20 },
-        { id: 'rule-6', conditionType: 'no_ssl', value: '', tag: 'No SSL', priority: 'A', points: 12 }
+        {
+          id: 'rule-1',
+          conditionType: 'has_website',
+          value: '',
+          tag: 'Has Website',
+          priority: 'B',
+          points: 15
+        },
+        {
+          id: 'rule-2',
+          conditionType: 'phone_missing',
+          value: '',
+          tag: 'No Phone',
+          priority: 'B',
+          points: 10
+        },
+        {
+          id: 'rule-3',
+          conditionType: 'reviews_less',
+          value: '20',
+          tag: 'Low Reviews',
+          priority: 'A',
+          points: 15
+        },
+        {
+          id: 'rule-4',
+          conditionType: 'reviews_high',
+          value: '150',
+          tag: 'High Reviews',
+          priority: 'B',
+          points: 10
+        },
+        {
+          id: 'rule-5',
+          conditionType: 'no_email',
+          value: '',
+          tag: 'No Email Found',
+          priority: 'C',
+          points: 20
+        },
+        {
+          id: 'rule-6',
+          conditionType: 'no_ssl',
+          value: '',
+          tag: 'No SSL',
+          priority: 'A',
+          points: 12
+        }
       ]
       for (const d of defaults) {
         await db.insert(scoringRules).values(d)
@@ -669,7 +863,6 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('scoring:saveRules', async (_, { rules }) => {
-    const { scoringRules } = require('./db/schema')
     await db.delete(scoringRules)
     for (const rule of rules) {
       await db.insert(scoringRules).values({
@@ -717,10 +910,13 @@ export function setupIpcHandlers(
           }
           if (!tagsArr.includes('Bad Email')) {
             tagsArr.push('Bad Email')
-            await db.update(leads).set({
-              tags: JSON.stringify(tagsArr),
-              updatedAt: Date.now()
-            }).where(eqDrizzle(leads.id, leadId))
+            await db
+              .update(leads)
+              .set({
+                tags: JSON.stringify(tagsArr),
+                updatedAt: Date.now()
+              })
+              .where(eqDrizzle(leads.id, leadId))
             updated++
           }
           results.push({ id: leadId, valid: false, reason: 'No MX records' })
@@ -734,10 +930,13 @@ export function setupIpcHandlers(
         }
         if (!tagsArr.includes('Bad Email')) {
           tagsArr.push('Bad Email')
-          await db.update(leads).set({
-            tags: JSON.stringify(tagsArr),
-            updatedAt: Date.now()
-          }).where(eqDrizzle(leads.id, leadId))
+          await db
+            .update(leads)
+            .set({
+              tags: JSON.stringify(tagsArr),
+              updatedAt: Date.now()
+            })
+            .where(eqDrizzle(leads.id, leadId))
           updated++
         }
         results.push({ id: leadId, valid: false, reason: 'MX check lookup failed' })
@@ -747,21 +946,19 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('reports:emailStats', async () => {
-    const { count, isNotNull, eq } = require('drizzle-orm')
-    const { messages } = require('./db/schema')
     try {
       // Outbound emails count
       const totalRes = await db
         .select({ count: count() })
         .from(messages)
-        .where(eq(messages.direction, 'outbound'))
+        .where(eqDrizzle(messages.direction, 'outbound'))
       const sent = totalRes[0]?.count || 0
 
       // Inbound reply emails count
       const repliedRes = await db
         .select({ count: count() })
         .from(messages)
-        .where(eq(messages.direction, 'inbound'))
+        .where(eqDrizzle(messages.direction, 'inbound'))
       const replied = repliedRes[0]?.count || 0
 
       // Mock opens/clicks/bounces to avoid pixel server dependency
@@ -807,82 +1004,6 @@ export function setupIpcHandlers(
     return { success: true, mergeCount }
   })
 
-  ipcMain.handle('leads:listDuplicates', async () => {
-    const leadsList = await db.select().from(leads)
-    const groups = findDuplicateGroups(leadsList, 0.7)
-
-    const candidates: any[] = []
-    let idCounter = 1
-    for (const group of groups) {
-      if (group.length > 1) {
-        const l1 = group[0]
-        const l2 = group[1]
-        candidates.push({
-          id: `c${idCounter++}`,
-          lead1: {
-            id: l1.id,
-            name: l1.businessName,
-            website: l1.website || '',
-            email: l1.email || ''
-          },
-          lead2: {
-            id: l2.id,
-            name: l2.businessName,
-            website: l2.website || '',
-            email: l2.email || ''
-          },
-          similarity: Math.round(
-            require('string-similarity').compareTwoStrings(
-              l1.businessName || '',
-              l2.businessName || ''
-            ) * 100
-          ),
-          matchFields: [
-            'Business Name',
-            l1.website && l2.website && l1.website === l2.website ? 'Website' : ''
-          ].filter(Boolean),
-          suggested: 'merge'
-        })
-      }
-    }
-    return candidates
-  })
-
-  ipcMain.handle('leads:merge', async (_, { lead1Id, lead2Id }) => {
-    const l1 = (await db.select().from(leads).where(eqDrizzle(leads.id, lead1Id)))[0]
-    const l2 = (await db.select().from(leads).where(eqDrizzle(leads.id, lead2Id)))[0]
-    if (!l1 || !l2) return { success: false }
-
-    await db
-      .update(leads)
-      .set({
-        website: l1.website || l2.website || null,
-        email: l1.email || l2.email || null,
-        phone: l1.phone || l2.phone || null,
-        updatedAt: Date.now()
-      })
-      .where(eqDrizzle(leads.id, l1.id))
-
-    await db.delete(leads).where(eqDrizzle(leads.id, lead2Id))
-    return { success: true }
-  })
-
-  ipcMain.handle('leads:update', async (_, { leadId, updateData }) => {
-    await db
-      .update(leads)
-      .set({
-        ...updateData,
-        updatedAt: Date.now()
-      })
-      .where(eqDrizzle(leads.id, leadId))
-    return { success: true }
-  })
-
-  ipcMain.handle('leads:delete', async (_, { leadId }) => {
-    await db.delete(leads).where(eqDrizzle(leads.id, leadId))
-    return { success: true }
-  })
-
   // --- Blacklist IPC handlers ---
   ipcMain.handle('blacklist:list', async () => {
     return await db.select().from(blacklist)
@@ -901,7 +1022,10 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('blacklist:importFile', async (_, { content }) => {
-    const lines = content.split(/\r?\n/).map((l: string) => l.trim()).filter(Boolean)
+    const lines = content
+      .split(/\r?\n/)
+      .map((l: string) => l.trim())
+      .filter(Boolean)
     let imported = 0
     let skipped = 0
     const now = Date.now()
@@ -969,25 +1093,117 @@ export function setupIpcHandlers(
     return { success: true }
   })
 
-  ipcMain.handle('settings:saveKeys', async (_, { openRouterKey, openAiKey }) => {
-    const store = new Store()
-    if (openRouterKey !== undefined) store.set('arix-openrouter-api-key', openRouterKey)
-    if (openAiKey !== undefined) store.set('arix-openai-api-key', openAiKey)
-    return { success: true }
-  })
+  ipcMain.handle(
+    'settings:saveKeys',
+    async (
+      _,
+      { openRouterKey, openAiKey, openRouterModel, temperature, maxTokens, systemPrompt }
+    ) => {
+      const store = new Store()
+
+      if (openRouterKey !== undefined) {
+        const encrypted = openRouterKey ? EncryptionService.encrypt(openRouterKey) : ''
+        store.set('arix-openrouter-api-key', encrypted)
+      }
+      if (openAiKey !== undefined) {
+        const encrypted = openAiKey ? EncryptionService.encrypt(openAiKey) : ''
+        store.set('arix-openai-api-key', encrypted)
+      }
+      if (openRouterModel !== undefined) store.set('arix-openrouter-model', openRouterModel)
+      if (temperature !== undefined) store.set('arix-temperature', temperature)
+      if (maxTokens !== undefined) store.set('arix-max-tokens', maxTokens)
+      if (systemPrompt !== undefined) store.set('arix-system-prompt', systemPrompt)
+
+      return { success: true }
+    }
+  )
 
   ipcMain.handle('settings:getKeys', async () => {
     const store = new Store()
+
+    const rawOrKey = (store.get('arix-openrouter-api-key') as string) || ''
+    const rawOaiKey = (store.get('arix-openai-api-key') as string) || ''
+
     return {
-      openRouterKey: store.get('arix-openrouter-api-key') || '',
-      openAiKey: store.get('arix-openai-api-key') || ''
+      openRouterKey: rawOrKey ? EncryptionService.decrypt(rawOrKey) : '',
+      openAiKey: rawOaiKey ? EncryptionService.decrypt(rawOaiKey) : '',
+      openRouterModel: store.get('arix-openrouter-model') || 'meta-llama/llama-3-8b-instruct:free',
+      temperature: store.get('arix-temperature') ?? 0.7,
+      maxTokens: store.get('arix-max-tokens') ?? 1000,
+      systemPrompt:
+        store.get('arix-system-prompt') ||
+        'You are an advanced cold outreach sales engineer. Write clear, personalized emails.'
     }
+  })
+
+  ipcMain.handle('settings:testConnection', async (_, { provider, key }) => {
+    try {
+      let url = ''
+      let headers: Record<string, string> = { 'Content-Type': 'application/json' }
+      let body: any = {}
+
+      if (provider === 'openrouter') {
+        url = 'https://openrouter.ai/api/v1/auth/key'
+        headers['Authorization'] = `Bearer ${key}`
+      } else {
+        url = 'https://api.openai.com/v1/models'
+        headers['Authorization'] = `Bearer ${key}`
+      }
+
+      const response = await fetch(url, { method: 'GET', headers })
+      if (response.ok) {
+        return { success: true }
+      } else {
+        const errText = await response.text()
+        return {
+          success: false,
+          error: `API status: ${response.status} - ${errText || 'Unauthorized'}`
+        }
+      }
+    } catch (e: any) {
+      return { success: false, error: e.message }
+    }
+  })
+
+  ipcMain.handle('settings:import', async (_, { config }) => {
+    try {
+      const store = new Store()
+      const data = typeof config === 'string' ? JSON.parse(config) : config
+
+      if (data.openRouterModel) store.set('arix-openrouter-model', data.openRouterModel)
+      if (data.temperature !== undefined) store.set('arix-temperature', data.temperature)
+      if (data.maxTokens !== undefined) store.set('arix-max-tokens', data.maxTokens)
+      if (data.systemPrompt) store.set('arix-system-prompt', data.systemPrompt)
+
+      if (data.openRouterKey) {
+        store.set('arix-openrouter-api-key', EncryptionService.encrypt(data.openRouterKey))
+      }
+      if (data.openAiKey) {
+        store.set('arix-openai-api-key', EncryptionService.encrypt(data.openAiKey))
+      }
+
+      return { success: true }
+    } catch (e: any) {
+      return { success: false, error: e.message }
+    }
+  })
+
+  ipcMain.handle('settings:reset', async () => {
+    const store = new Store()
+    store.delete('arix-openrouter-api-key')
+    store.delete('arix-openai-api-key')
+    store.delete('arix-openrouter-model')
+    store.delete('arix-temperature')
+    store.delete('arix-max-tokens')
+    store.delete('arix-system-prompt')
+    return { success: true }
   })
 
   ipcMain.handle('openai:generateTemplate', async (_, { niche, targetAudience }) => {
     // 1. Prioritize OpenRouter API Key for free model generation
     const store = new Store()
-    const openRouterKey = (store.get('arix-openrouter-api-key') as string) || process.env.OPENROUTER_API_KEY
+    const openRouterKey =
+      (store.get('arix-openrouter-api-key') as string) || process.env.OPENROUTER_API_KEY
     const openAiKey = (store.get('arix-openai-api-key') as string) || process.env.OPENAI_API_KEY
 
     if (!openRouterKey && !openAiKey) {
@@ -1000,7 +1216,7 @@ export function setupIpcHandlers(
 
     try {
       const prompt = `Write a high-converting cold email template for a B2B sales sequence targeting: "${targetAudience || 'prospects'}". The service niche is: "${niche || 'web development'}". Make sure to use the personalization tag "{{businessName}}" exactly as written. Return a JSON object containing exactly two keys: "subject" and "body". Do not wrap it in markdown formatting, return raw JSON string only.`
-      
+
       let url = 'https://api.openai.com/v1/chat/completions'
       let headers: Record<string, string> = {
         'Content-Type': 'application/json'
@@ -1032,14 +1248,19 @@ export function setupIpcHandlers(
 
       const data: any = await response.json()
       const contentText = data.choices?.[0]?.message?.content || '{}'
-      
+
       // Clean up markdown codeblocks if AI output was wrapped in ```json
-      const cleanJsonStr = contentText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim()
+      const cleanJsonStr = contentText
+        .replace(/^```json\s*/i, '')
+        .replace(/```\s*$/, '')
+        .trim()
       const content = JSON.parse(cleanJsonStr)
 
       return {
         subject: content.subject || `Collaboration query for {{businessName}}`,
-        body: content.body || `Hi,\n\nI noticed some digital optimization opportunities for {{businessName}}.\n\nBest regards.`
+        body:
+          content.body ||
+          `Hi,\n\nI noticed some digital optimization opportunities for {{businessName}}.\n\nBest regards.`
       }
     } catch (e: any) {
       console.error('LLM template generation failed, falling back:', e)
@@ -1050,17 +1271,6 @@ export function setupIpcHandlers(
     }
   })
 
-  ipcMain.handle('automations:save', async (_, { nodes, connections }) => {
-    const store = new Store()
-    store.set('visual_automations', { nodes, connections })
-    return { success: true }
-  })
-
-  ipcMain.handle('automations:load', async () => {
-    const store = new Store()
-    return store.get('visual_automations', { nodes: [], connections: [] })
-  })
-
   // --- Notes Panel persistent files handlers ---
   ipcMain.handle('notes:list', async () => {
     const { app } = require('electron')
@@ -1068,23 +1278,29 @@ export function setupIpcHandlers(
     if (!fs.existsSync(notesDir)) {
       fs.mkdirSync(notesDir, { recursive: true })
       // Create a default welcome note
-      fs.writeFileSync(path.join(notesDir, 'Welcome.md'), '# Welcome to Notes\n\nWrite your markdown here!', 'utf-8')
+      fs.writeFileSync(
+        path.join(notesDir, 'Welcome.md'),
+        '# Welcome to Notes\n\nWrite your markdown here!',
+        'utf-8'
+      )
     }
     const files = fs.readdirSync(notesDir)
-    return files.filter(f => f.endsWith('.md')).map(file => {
-      const filePath = path.join(notesDir, file)
-      const stats = fs.statSync(filePath)
-      const content = fs.readFileSync(filePath, 'utf-8')
-      const lines = content.split('\n')
-      const preview = lines.slice(1).join(' ').trim().substring(0, 60) || 'No additional content'
-      return {
-        id: file,
-        filename: file,
-        title: file.replace(/\.md$/, ''),
-        preview,
-        updatedAt: stats.mtimeMs
-      }
-    })
+    return files
+      .filter((f) => f.endsWith('.md'))
+      .map((file) => {
+        const filePath = path.join(notesDir, file)
+        const stats = fs.statSync(filePath)
+        const content = fs.readFileSync(filePath, 'utf-8')
+        const lines = content.split('\n')
+        const preview = lines.slice(1).join(' ').trim().substring(0, 60) || 'No additional content'
+        return {
+          id: file,
+          filename: file,
+          title: file.replace(/\.md$/, ''),
+          preview,
+          updatedAt: stats.mtimeMs
+        }
+      })
   })
 
   ipcMain.handle('notes:save', async (_, { filename, content }) => {
@@ -1214,12 +1430,10 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('messages:listSent', async () => {
-    const { eq: eqD } = require('drizzle-orm')
-    return await db.select().from(messages).where(eqD(messages.direction, 'outbound'))
+    return await db.select().from(messages).where(eqDrizzle(messages.direction, 'outbound'))
   })
 
   ipcMain.handle('email-accounts:sync', async (_, { accountId }) => {
-    const { syncImapInbox } = require('./services/imap-sync')
     return await syncImapInbox(accountId)
   })
 
@@ -1228,7 +1442,6 @@ export function setupIpcHandlers(
       await db.select().from(emailAccounts).where(eqDrizzle(emailAccounts.id, accountId))
     )[0]
     if (!account) return { success: false, error: 'Account not found' }
-    const { EmailService } = require('./services/email')
     const success = await EmailService.sendEmail(account, to, subject, body)
 
     if (success) {
@@ -1267,17 +1480,16 @@ export function setupIpcHandlers(
     return { success }
   })
 
-  ipcMain.handle('sys:getStats', () => {
-    return {
-      freeMem: os.freemem(),
-      totalMem: os.totalmem(),
-      cpus: os.cpus(),
-      uptime: os.uptime(),
-      loadAvg: os.loadavg()
+  // --- Database utility IPC handlers ---
+  ipcMain.handle('db:vacuum', async () => {
+    try {
+      await db.run(sql`VACUUM`)
+      return { success: true }
+    } catch (e: any) {
+      return { success: false, error: e.message }
     }
   })
 
-  // --- Database utility IPC handlers ---
   ipcMain.handle('db:backup', async () => {
     const { app } = require('electron')
     try {
@@ -1310,7 +1522,6 @@ export function setupIpcHandlers(
 
   // --- Git IPC Handlers ---
   ipcMain.handle('git:status', async () => {
-    const { GitService } = require('./services/git')
     try {
       return await GitService.getStatus()
     } catch (e: any) {
@@ -1319,7 +1530,6 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('git:log', async () => {
-    const { GitService } = require('./services/git')
     try {
       return await GitService.getLog()
     } catch (e: any) {
@@ -1328,23 +1538,57 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('git:getCredentials', () => {
-    const { GitService } = require('./services/git')
     return GitService.getCredentials()
   })
 
   ipcMain.handle('git:saveCredentials', (_, { username, token }) => {
-    const { GitService } = require('./services/git')
     GitService.saveCredentials(username, token)
     return { success: true }
   })
 
   ipcMain.handle('git:commitAndPush', async (_, { message }) => {
-    const { GitService } = require('./services/git')
     try {
       return await GitService.commitAndPush(message)
     } catch (e: any) {
       return { success: false, error: e.message }
     }
   })
-}
 
+  // --- App Lock Handlers ---
+  ipcMain.handle('appLock:isEnabled', () => {
+    return AppLockService.isEnabled()
+  })
+
+  ipcMain.handle('appLock:setup', (_, { pin }) => {
+    return AppLockService.setup(pin)
+  })
+
+  ipcMain.handle('appLock:validate', (_, { pin }) => {
+    return AppLockService.validate(pin)
+  })
+
+  ipcMain.handle('appLock:disable', (_, { pin }) => {
+    return AppLockService.disable(pin)
+  })
+
+  // --- Health Check Handlers ---
+  ipcMain.handle('health:checkWebsite', async (_, { url }) => {
+    return await HealthService.checkWebsiteHealth(url)
+  })
+
+  ipcMain.handle('health:checkMultipleLeads', async (_, { leads }) => {
+    return await HealthService.checkMultipleLeadsHealth(leads)
+  })
+
+  // --- Screenshot Handlers ---
+  ipcMain.handle('leads:captureScreenshot', async (_, { leadId, website }) => {
+    const res = await ScreenshotService.captureLeadScreenshot(website, leadId)
+    if (res.success && res.filePath) {
+      await db
+        .update(leads)
+        .set({ screenshotPath: res.filePath, updatedAt: Date.now() })
+        .where(eqDrizzle(leads.id, leadId))
+    }
+    return res
+  })
+}

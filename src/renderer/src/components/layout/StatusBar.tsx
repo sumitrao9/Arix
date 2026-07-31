@@ -41,8 +41,10 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   useEffect(() => {
     const checkJobs = async () => {
       try {
-        const jobs = await (window as any).electron?.ipcRenderer.invoke('jobs:list') || []
-        setQueueSize(jobs.filter((j: any) => j.status === 'queued' || j.status === 'running').length)
+        const jobs = (await (window as any).electron?.ipcRenderer.invoke('jobs:list')) || []
+        setQueueSize(
+          jobs.filter((j: any) => j.status === 'queued' || j.status === 'running').length
+        )
       } catch (e) {}
     }
     checkJobs()
@@ -56,12 +58,12 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     const checkStats = async () => {
       try {
         // @ts-ignore
-        const leadsList = await window.electron?.ipcRenderer.invoke('leads:list') || []
+        const leadsList = (await window.electron?.ipcRenderer.invoke('leads:list')) || []
         // @ts-ignore
-        const jobsList = await window.electron?.ipcRenderer.invoke('jobs:list') || []
+        const jobsList = (await window.electron?.ipcRenderer.invoke('jobs:list')) || []
         // @ts-ignore
-        const threadsList = await window.electron?.ipcRenderer.invoke('threads:list') || []
-        
+        const threadsList = (await window.electron?.ipcRenderer.invoke('threads:list')) || []
+
         const todayStr = new Date().toISOString().slice(0, 10)
         const sentTodayCount = jobsList.filter((j: any) => {
           if (j.jobType !== 'send_email' || j.status !== 'completed') return false
@@ -154,7 +156,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     <div
       style={{
         height: 26,
-        background: '#09090b',
+        background: 'var(--arix-bg)',
         borderTop: '1px solid rgba(255,255,255,0.05)',
         display: 'flex',
         alignItems: 'center',

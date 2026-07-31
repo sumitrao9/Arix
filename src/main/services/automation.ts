@@ -1,5 +1,5 @@
 import { db } from '../db/client'
-import { leads, emailAccounts } from '../db/schema'
+import { leads, emailAccounts, jobQueue } from '../db/schema'
 import { eq } from 'drizzle-orm'
 import { CampaignService } from './campaign'
 import { scoreToPriority } from './scoring'
@@ -11,9 +11,9 @@ const store = new StoreClass()
 
 // ─── Drip Sequence Delays ───────────────────────────────────────────────────
 const DRIP_DELAYS_MS = [
-  0,                          // Touch 1: Immediate (Day 0)
-  3 * 24 * 60 * 60 * 1000,   // Touch 2: Day 3
-  7 * 24 * 60 * 60 * 1000    // Touch 3: Day 7
+  0, // Touch 1: Immediate (Day 0)
+  3 * 24 * 60 * 60 * 1000, // Touch 2: Day 3
+  7 * 24 * 60 * 60 * 1000 // Touch 3: Day 7
 ]
 
 // ─── Niche Fallback Template Library ─────────────────────────────────────────
@@ -42,7 +42,17 @@ const NICHE_TEMPLATES: NicheTemplates[] = [
     ]
   },
   {
-    keywords: ['web', 'design', 'store', 'restaurant', 'local', 'service', 'retail', 'shop', 'clinic'],
+    keywords: [
+      'web',
+      'design',
+      'store',
+      'restaurant',
+      'local',
+      'service',
+      'retail',
+      'shop',
+      'clinic'
+    ],
     touches: [
       {
         subject: `Quick website optimization ideas for {name}`,
@@ -77,7 +87,10 @@ const NICHE_TEMPLATES: NicheTemplates[] = [
   }
 ]
 
-function fillTemplate(template: DripTemplate, lead: { businessName: string; category?: string | null }): DripTemplate {
+function fillTemplate(
+  template: DripTemplate,
+  lead: { businessName: string; category?: string | null }
+): DripTemplate {
   const name = lead.businessName || 'your business'
   const category = lead.category || 'your industry'
   return {
@@ -102,7 +115,9 @@ const DAILY_LIMIT = 500
  * Rotates across all active accounts; defers if all accounts are maxed.
  * Returns null if all accounts have hit their daily limit.
  */
-async function getAvailableSenderAccount(preferAccountId?: string): Promise<typeof emailAccounts.$inferSelect | null> {
+async function getAvailableSenderAccount(
+  preferAccountId?: string
+): Promise<typeof emailAccounts.$inferSelect | null> {
   const today = new Date().toISOString().slice(0, 10)
   const active = await db.select().from(emailAccounts).where(eq(emailAccounts.status, 'active'))
   if (!active.length) return null
@@ -111,7 +126,7 @@ async function getAvailableSenderAccount(preferAccountId?: string): Promise<type
   if (preferAccountId) {
     const preferred = active.find((a) => a.id === preferAccountId)
     if (preferred) {
-      const count = preferred.dailySendDate === today ? (preferred.dailySendCount || 0) : 0
+      const count = preferred.dailySendDate === today ? preferred.dailySendCount || 0 : 0
       if (count < DAILY_LIMIT) return preferred
     }
   }
@@ -120,7 +135,7 @@ async function getAvailableSenderAccount(preferAccountId?: string): Promise<type
   const available = active
     .map((a) => ({
       account: a,
-      sent: a.dailySendDate === today ? (a.dailySendCount || 0) : 0
+      sent: a.dailySendDate === today ? a.dailySendCount || 0 : 0
     }))
     .filter(({ sent }) => sent < DAILY_LIMIT)
     .sort((a, b) => a.sent - b.sent)
@@ -156,10 +171,7 @@ export class AutomationService {
     )
 
     // Auto-update priority in DB based on current score
-    await db
-      .update(leads)
-      .set({ priority, updatedAt: Date.now() })
-      .where(eq(leads.id, leadId))
+    await db.update(leads).set({ priority, updatedAt: Date.now() }).where(eq(leads.id, leadId))
 
     // Check if visual workflow exists
     const workflow: any = store.get('automations')
@@ -191,11 +203,19 @@ export class AutomationService {
         const activeAccount = await getAvailableSenderAccount()
         if (activeAccount) {
           console.log(`[Automation Engine] Visual workflow matched! Queueing drip sequence.`)
-          await AutomationService.enqueueDripSequence(leadId, activeAccount.id, lead.email || null, queue, delayMs)
+          await AutomationService.enqueueDripSequence(
+            leadId,
+            activeAccount.id,
+            lead.email || null,
+            queue,
+            delayMs
+          )
           return
         }
       } else {
-        console.log(`[Automation Engine] Lead score ${score} failed condition threshold >= ${scoreThreshold}`)
+        console.log(
+          `[Automation Engine] Lead score ${score} failed condition threshold >= ${scoreThreshold}`
+        )
         return
       }
     }
@@ -204,14 +224,21 @@ export class AutomationService {
     if (score >= 40) {
       const activeAccount = await getAvailableSenderAccount()
       if (!activeAccount) {
-        console.warn(`[Automation] Qualified lead (${lead.businessName}) but no accounts available within daily limit.`)
+        console.warn(
+          `[Automation] Qualified lead (${lead.businessName}) but no accounts available within daily limit.`
+        )
         return
       }
-      const toEmail = lead.email || (lead.decisionMaker ? JSON.parse(lead.decisionMaker).email : null)
-      console.log(`[Automation] Lead qualified (Priority ${priority}). Starting 3-touch drip via ${activeAccount.email}`)
+      const toEmail =
+        lead.email || (lead.decisionMaker ? JSON.parse(lead.decisionMaker).email : null)
+      console.log(
+        `[Automation] Lead qualified (Priority ${priority}). Starting 3-touch drip via ${activeAccount.email}`
+      )
       await AutomationService.enqueueDripSequence(leadId, activeAccount.id, toEmail, queue)
     } else {
-      console.log(`[Automation] Lead did not meet threshold (Score: ${score} < 40 / Priority ${priority}). Skipping.`)
+      console.log(
+        `[Automation] Lead did not meet threshold (Score: ${score} < 40 / Priority ${priority}). Skipping.`
+      )
     }
   }
 
@@ -255,41 +282,50 @@ export class AutomationService {
 
     // Stop drip if lead has already replied or been marked Won/Lost
     if (['Replied', 'Won', 'Lost', 'Unsubscribed'].includes(lead.status || '')) {
-      console.log(`[Automation Drip] Skipping touch ${touchIndex + 1} for ${lead.businessName} — status: ${lead.status}`)
+      console.log(
+        `[Automation Drip] Skipping touch ${touchIndex + 1} for ${lead.businessName} — status: ${lead.status}`
+      )
       return
     }
 
-    const toEmail = payload.to || lead.email || (lead.decisionMaker ? JSON.parse(lead.decisionMaker).email : null)
+    const toEmail =
+      payload.to || lead.email || (lead.decisionMaker ? JSON.parse(lead.decisionMaker).email : null)
     if (!toEmail) {
-      console.warn(`[Automation Drip] No email address for lead ${lead.businessName}. Skipping touch ${touchIndex + 1}.`)
+      console.warn(
+        `[Automation Drip] No email address for lead ${lead.businessName}. Skipping touch ${touchIndex + 1}.`
+      )
       return
     }
 
     // Respect daily rate limit — rotate account if needed
     const sender = await getAvailableSenderAccount(payload.accountId)
     if (!sender) {
-      console.warn(`[Automation Drip] All email accounts have hit the ${DAILY_LIMIT}/day limit. Deferring touch ${touchIndex + 1}.`)
+      console.warn(
+        `[Automation Drip] All email accounts have hit the ${DAILY_LIMIT}/day limit. Deferring touch ${touchIndex + 1}.`
+      )
       // Re-queue for next day (midnight + 1hr buffer)
       const tomorrow = new Date()
       tomorrow.setDate(tomorrow.getDate() + 1)
       tomorrow.setHours(9, 0, 0, 0)
-      const { jobQueue } = require('../db/schema')
-      const { db: dbClient } = require('../db/client')
-      await dbClient.update(jobQueue)
+      await db.update(jobQueue)
       return
     }
 
     // Select niche template for this touch
     const nicheSet = selectNicheTemplate(lead.category)
     const rawTemplate = nicheSet.touches[touchIndex] || nicheSet.touches[2]
-    const fallback = fillTemplate(rawTemplate, { businessName: lead.businessName, category: lead.category })
+    const fallback = fillTemplate(rawTemplate, {
+      businessName: lead.businessName,
+      category: lead.category
+    })
 
     let emailSubject = fallback.subject
     let emailBody = fallback.body
 
     // AI Enhancement — only for Touch 1 to save API credits
     if (touchIndex === 0) {
-      const openRouterKey = (store.get('arix-openrouter-api-key') as string) || process.env.OPENROUTER_API_KEY
+      const openRouterKey =
+        (store.get('arix-openrouter-api-key') as string) || process.env.OPENROUTER_API_KEY
       const openAiKey = (store.get('arix-openai-api-key') as string) || process.env.OPENAI_API_KEY
 
       if (openRouterKey || openAiKey) {
@@ -330,10 +366,17 @@ Return a JSON object with exactly two keys: "subject" and "body". Return raw JSO
             requestBody.response_format = { type: 'json_object' }
           }
 
-          const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(requestBody) })
+          const response = await fetch(url, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(requestBody)
+          })
           const data: any = await response.json()
           const contentText = data.choices?.[0]?.message?.content || '{}'
-          const cleanJson = contentText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim()
+          const cleanJson = contentText
+            .replace(/^```json\s*/i, '')
+            .replace(/```\s*$/, '')
+            .trim()
           const content = JSON.parse(cleanJson)
 
           if (content.subject && content.body) {
@@ -341,14 +384,21 @@ Return a JSON object with exactly two keys: "subject" and "body". Return raw JSO
             emailBody = content.body
           }
         } catch (err: any) {
-          console.warn('[Automation Drip] AI generation failed, using template fallback:', err.message)
+          console.warn(
+            '[Automation Drip] AI generation failed, using template fallback:',
+            err.message
+          )
         }
       }
     } else {
-      console.log(`[Automation Drip] Touch ${touchIndex + 1} using niche template (no AI to save credits)`)
+      console.log(
+        `[Automation Drip] Touch ${touchIndex + 1} using niche template (no AI to save credits)`
+      )
     }
 
-    console.log(`[Automation Drip] Sending touch ${touchIndex + 1}/3 to ${toEmail} via ${sender.email}`)
+    console.log(
+      `[Automation Drip] Sending touch ${touchIndex + 1}/3 to ${toEmail} via ${sender.email}`
+    )
     const result = await CampaignService.sendOutreachEmail(sender.id, {
       to: toEmail,
       subject: emailSubject,
@@ -357,10 +407,15 @@ Return a JSON object with exactly two keys: "subject" and "body". Return raw JSO
     })
 
     if (result.ok) {
-      console.log(`[Automation Drip] Touch ${touchIndex + 1} sent successfully for: ${lead.businessName}`)
+      console.log(
+        `[Automation Drip] Touch ${touchIndex + 1} sent successfully for: ${lead.businessName}`
+      )
       // Update lead status to "Contacted" on first touch
       if (touchIndex === 0 && lead.status === 'New') {
-        await db.update(leads).set({ status: 'Contacted', updatedAt: Date.now() }).where(eq(leads.id, leadId))
+        await db
+          .update(leads)
+          .set({ status: 'Contacted', updatedAt: Date.now() })
+          .where(eq(leads.id, leadId))
       }
     } else {
       console.error(`[Automation Drip] Touch ${touchIndex + 1} failed: ${result.error}`)

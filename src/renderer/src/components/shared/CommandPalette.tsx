@@ -252,7 +252,15 @@ export const CommandPalette: React.FC = () => {
             </Command.Empty>
 
             {searchedLeads.length > 0 && (
-              <Command.Group heading="Leads in CRM" style={{ color: 'var(--arix-accent)', fontSize: 11, fontWeight: 700, padding: '4px 8px' }}>
+              <Command.Group
+                heading="Leads in CRM"
+                style={{
+                  color: 'var(--arix-accent)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '4px 8px'
+                }}
+              >
                 {searchedLeads.slice(0, 5).map((lead) => (
                   <Command.Item
                     key={lead.id}
@@ -273,10 +281,22 @@ export const CommandPalette: React.FC = () => {
                     }}
                   >
                     <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>{lead.businessName}</span>
-                      <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>{lead.email || lead.website || 'No Contact Details'}</span>
+                      <span style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>
+                        {lead.businessName}
+                      </span>
+                      <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                        {lead.email || lead.website || 'No Contact Details'}
+                      </span>
                     </div>
-                    <span style={{ fontSize: 9, color: 'var(--arix-accent)', border: '1px solid rgba(99,102,241,0.2)', padding: '2px 6px', borderRadius: 4 }}>
+                    <span
+                      style={{
+                        fontSize: 9,
+                        color: 'var(--arix-accent)',
+                        border: '1px solid rgba(99,102,241,0.2)',
+                        padding: '2px 6px',
+                        borderRadius: 4
+                      }}
+                    >
                       View Lead
                     </span>
                   </Command.Item>
@@ -285,7 +305,16 @@ export const CommandPalette: React.FC = () => {
             )}
 
             {cmds.length > 0 && (
-              <Command.Group heading="Commands" style={{ color: 'var(--arix-accent)', fontSize: 11, fontWeight: 700, padding: '4px 8px', marginTop: searchedLeads.length ? 12 : 0 }}>
+              <Command.Group
+                heading="Commands"
+                style={{
+                  color: 'var(--arix-accent)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '4px 8px',
+                  marginTop: searchedLeads.length ? 12 : 0
+                }}
+              >
                 {cmds.map((item) => (
                   <Command.Item
                     key={item.id}
@@ -303,7 +332,15 @@ export const CommandPalette: React.FC = () => {
                   >
                     <span>{item.label}</span>
                     {(clickCounts[item.id] || 0) > 0 && (
-                      <span style={{ fontSize: '9px', color: '#a09cbb', background: 'rgba(255,255,255,0.06)', padding: '2px 6px', borderRadius: '4px' }}>
+                      <span
+                        style={{
+                          fontSize: '9px',
+                          color: '#a09cbb',
+                          background: 'rgba(255,255,255,0.06)',
+                          padding: '2px 6px',
+                          borderRadius: '4px'
+                        }}
+                      >
                         {clickCounts[item.id]}x
                       </span>
                     )}

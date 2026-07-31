@@ -53,14 +53,21 @@ export const useBrowserStore = create<BrowserState>((set, get) => ({
   activeTabId: null,
 
   addTab: async (url = 'https://google.com', profileId = 'default') => {
-    const id = await ipc.createTab(url, profileId)
-    const newTab = { id, url, title: 'New Tab', profileId }
+    const isIncognito = profileId === 'incognito'
+    const actualProfile = isIncognito ? `incognito-${Date.now()}` : profileId
+    const id = await ipc.createTab(url, actualProfile, isIncognito)
+    const newTab = {
+      id,
+      url,
+      title: isIncognito ? 'Incognito Tab' : 'New Tab',
+      profileId: actualProfile
+    }
     set((state) => {
       const nextTabs = [...state.tabs, newTab]
       localStorage.setItem('browser-tabs', JSON.stringify(nextTabs))
       return { tabs: nextTabs, activeTabId: id }
     })
-    get().addHistory(url, 'New Tab')
+    if (!isIncognito) get().addHistory(url, 'New Tab')
   },
 
   setActiveTab: (id) => {
@@ -197,18 +204,26 @@ if (typeof window !== 'undefined') {
   })
 
   // @ts-ignore
-  window.electron?.ipcRenderer.on('tab:loadingUpdated', (_, data: { id: string; loading: boolean }) => {
-    useBrowserStore.setState((state) => {
-      const nextTabs = state.tabs.map((t) => (t.id === data.id ? { ...t, loading: data.loading } : t))
-      return { tabs: nextTabs }
-    })
-  })
+  window.electron?.ipcRenderer.on(
+    'tab:loadingUpdated',
+    (_, data: { id: string; loading: boolean }) => {
+      useBrowserStore.setState((state) => {
+        const nextTabs = state.tabs.map((t) =>
+          t.id === data.id ? { ...t, loading: data.loading } : t
+        )
+        return { tabs: nextTabs }
+      })
+    }
+  )
 
   // @ts-ignore
-  window.electron?.ipcRenderer.on('tab:loadFailed', (_, data: { id: string; error: string | null }) => {
-    useBrowserStore.setState((state) => {
-      const nextTabs = state.tabs.map((t) => (t.id === data.id ? { ...t, error: data.error } : t))
-      return { tabs: nextTabs }
-    })
-  })
+  window.electron?.ipcRenderer.on(
+    'tab:loadFailed',
+    (_, data: { id: string; error: string | null }) => {
+      useBrowserStore.setState((state) => {
+        const nextTabs = state.tabs.map((t) => (t.id === data.id ? { ...t, error: data.error } : t))
+        return { tabs: nextTabs }
+      })
+    }
+  )
 }

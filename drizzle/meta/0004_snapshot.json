@@ -46,10 +46,7 @@
       "indexes": {
         "idx_blacklist_match": {
           "name": "idx_blacklist_match",
-          "columns": [
-            "match_type",
-            "value"
-          ],
+          "columns": ["match_type", "value"],
           "isUnique": true
         }
       },
@@ -287,10 +284,7 @@
       "indexes": {
         "idx_job_status_run": {
           "name": "idx_job_status_run",
-          "columns": [
-            "status",
-            "run_at"
-          ],
+          "columns": ["status", "run_at"],
           "isUnique": false
         }
       },
@@ -498,23 +492,17 @@
       "indexes": {
         "idx_leads_dedupe": {
           "name": "idx_leads_dedupe",
-          "columns": [
-            "dedupe_key"
-          ],
+          "columns": ["dedupe_key"],
           "isUnique": true
         },
         "idx_leads_status": {
           "name": "idx_leads_status",
-          "columns": [
-            "status"
-          ],
+          "columns": ["status"],
           "isUnique": false
         },
         "idx_leads_created": {
           "name": "idx_leads_created",
-          "columns": [
-            "created_at"
-          ],
+          "columns": ["created_at"],
           "isUnique": false
         }
       },

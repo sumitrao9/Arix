@@ -31,11 +31,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         maxWidth: 480
       }}
     >
-      {icon && (
-        <div style={{ fontSize: 32, marginBottom: 16, opacity: 0.6 }}>
-          {icon}
-        </div>
-      )}
+      {icon && <div style={{ fontSize: 32, marginBottom: 16, opacity: 0.6 }}>{icon}</div>}
       <h3
         style={{
           margin: '0 0 8px 0',

@@ -2,7 +2,7 @@ import { BrowserWindow, WebContentsView } from 'electron'
 import { SessionManager } from './session-manager'
 
 export class TabManager {
-  private views = new Map<string, WebContentsView>()
+  public views = new Map<string, WebContentsView>()
   private activeId: string | null = null
   private contentBounds = { x: 56, y: 76, width: 1200, height: 700 }
   private wcToProfile = new Map<number, string>()
@@ -45,7 +45,7 @@ export class TabManager {
       'openx.net'
     ]
     ses.webRequest.onBeforeRequest({ urls: ['*://*/*'] }, (details, callback) => {
-      const blocked = AD_HOSTS.some(host => details.url.includes(host))
+      const blocked = AD_HOSTS.some((host) => details.url.includes(host))
       callback({ cancel: blocked })
     })
 
@@ -71,11 +71,14 @@ export class TabManager {
       this.win.webContents.send('tab:loadingUpdated', { id, loading: false })
     })
 
-    view.webContents.on('did-fail-load', (_event, _errorCode, errorDescription, _validatedURL, isMainFrame) => {
-      if (isMainFrame) {
-        this.win.webContents.send('tab:loadFailed', { id, error: errorDescription })
+    view.webContents.on(
+      'did-fail-load',
+      (_event, _errorCode, errorDescription, _validatedURL, isMainFrame) => {
+        if (isMainFrame) {
+          this.win.webContents.send('tab:loadFailed', { id, error: errorDescription })
+        }
       }
-    })
+    )
 
     // Intercept popups/links inside this tab's webContents to open internally
     view.webContents.setWindowOpenHandler((details) => {

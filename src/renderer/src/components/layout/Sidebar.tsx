@@ -21,13 +21,12 @@ import { ModuleName } from '../../../../shared/types'
 
 // Custom GitMergeIcon matching the style of Heroicons
 const GitMergeIcon: React.FC<React.ComponentProps<'svg'>> = (props) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="currentColor"
-    {...props}
-  >
-    <path fillRule="evenodd" d="M18 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm-6 4a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm0-8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9 7.5a.75.75 0 0 1 .75.75v7a.75.75 0 0 1-1.5 0v-7A.75.75 0 0 1 9 7.5Zm6 2.5a.75.75 0 0 1-.75.75H12v.75a.75.75 0 0 1-1.5 0V10a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 .75.75Z" clipRule="evenodd" />
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" {...props}>
+    <path
+      fillRule="evenodd"
+      d="M18 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm-6 4a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm0-8a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM9 7.5a.75.75 0 0 1 .75.75v7a.75.75 0 0 1-1.5 0v-7A.75.75 0 0 1 9 7.5Zm6 2.5a.75.75 0 0 1-.75.75H12v.75a.75.75 0 0 1-1.5 0V10a.75.75 0 0 1 .75-.75h2.5a.75.75 0 0 1 .75.75Z"
+      clipRule="evenodd"
+    />
   </svg>
 )
 
@@ -35,42 +34,44 @@ const GROUPS = [
   {
     label: 'OUTREACH',
     items: [
-      { id: 'home',           label: 'Dashboard',      icon: HomeIcon,      module: 'home' },
-      { id: 'email-accounts', label: 'Inbox',           icon: EnvelopeIcon,  module: 'email-accounts' },
-      { id: 'leads',          label: 'Leads & CRM',     icon: UsersIcon,     module: 'leads' },
-      { id: 'campaigns',      label: 'Campaigns',       icon: PaperAirplaneIcon, module: 'campaigns' },
+      { id: 'home', label: 'Dashboard', icon: HomeIcon, module: 'home' },
+      { id: 'email-accounts', label: 'Inbox', icon: EnvelopeIcon, module: 'email-accounts' },
+      { id: 'leads', label: 'Leads & CRM', icon: UsersIcon, module: 'leads' },
+      { id: 'campaigns', label: 'Campaigns', icon: PaperAirplaneIcon, module: 'campaigns' }
     ]
   },
   {
     label: 'PIPELINE',
     items: [
-      { id: 'enrichment', label: 'Enrichment',icon: SparklesIcon,  module: 'enrichment' },
-      { id: 'automations',label: 'Workflow',   icon: BoltIcon,       module: 'automations' },
-      { id: 'jobs',       label: 'Job Queue', icon: QueueListIcon,  module: 'jobs' },
+      { id: 'enrichment', label: 'Enrichment', icon: SparklesIcon, module: 'enrichment' },
+      { id: 'automations', label: 'Workflow', icon: BoltIcon, module: 'automations' },
+      { id: 'jobs', label: 'Job Queue', icon: QueueListIcon, module: 'jobs' }
     ]
   },
   {
     label: 'WORKSPACE',
     items: [
-      { id: 'browser',  label: 'Browser',   icon: GlobeAltIcon,     module: 'browser' },
-      { id: 'reports',  label: 'Analytics', icon: ChartBarIcon, module: 'reports' },
-      { id: 'git',      label: 'Git',       icon: GitMergeIcon,  module: 'git' },
-      { id: 'settings', label: 'Settings',  icon: Cog6ToothIcon,  module: 'settings' },
+      { id: 'browser', label: 'Browser', icon: GlobeAltIcon, module: 'browser' },
+      { id: 'reports', label: 'Analytics', icon: ChartBarIcon, module: 'reports' },
+      { id: 'git', label: 'Git', icon: GitMergeIcon, module: 'git' },
+      { id: 'settings', label: 'Settings', icon: Cog6ToothIcon, module: 'settings' }
     ]
   },
   {
     label: 'UTILITIES',
     items: [
-      { id: 'dedupe',   label: 'Deduplicate', icon: GitMergeIcon,  module: 'dedupe' },
-      { id: 'assets',   label: 'Assets',      icon: FolderOpenIcon, module: 'assets' },
-      { id: 'plugins',  label: 'Plugins',     icon: PuzzlePieceIcon,    module: 'plugins' },
+      { id: 'dedupe', label: 'Deduplicate', icon: GitMergeIcon, module: 'dedupe' },
+      { id: 'assets', label: 'Assets', icon: FolderOpenIcon, module: 'assets' },
+      { id: 'plugins', label: 'Plugins', icon: PuzzlePieceIcon, module: 'plugins' }
     ]
   }
 ]
 
 export const Sidebar: React.FC = () => {
   const { activeModule, setActiveModule } = useUIStore() as any
-  const [expanded, setExpanded] = useState(() => localStorage.getItem('sidebar-expanded') === 'true')
+  const [expanded, setExpanded] = useState(
+    () => localStorage.getItem('sidebar-expanded') === 'true'
+  )
 
   const toggleSidebar = () => {
     const next = !expanded
@@ -87,7 +88,7 @@ export const Sidebar: React.FC = () => {
         flexDirection: 'column',
         padding: '8px 6px',
         gap: 0,
-        background: 'rgba(13, 10, 27, 0.95)',
+        background: 'var(--arix-bg-surface)',
         borderRight: '1px solid var(--arix-border)',
         height: '100%',
         boxSizing: 'border-box',
@@ -102,14 +103,16 @@ export const Sidebar: React.FC = () => {
           <div key={group.label} style={{ marginBottom: 4 }}>
             {/* Section label — only show when expanded */}
             {expanded && (
-              <div style={{
-                fontSize: 9,
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                color: 'rgba(255,255,255,0.25)',
-                padding: '10px 8px 4px 8px',
-                textTransform: 'uppercase'
-              }}>
+              <div
+                style={{
+                  fontSize: 9,
+                  fontWeight: 700,
+                  letterSpacing: '0.08em',
+                  color: 'rgba(255,255,255,0.25)',
+                  padding: '10px 8px 4px 8px',
+                  textTransform: 'uppercase'
+                }}
+              >
                 {group.label}
               </div>
             )}
@@ -141,18 +144,39 @@ export const Sidebar: React.FC = () => {
                     padding: expanded ? '0 10px' : '0 10px',
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
-                    boxShadow: active ? '0 2px 10px rgba(99,102,241,0.3)' : 'none',
+                    boxShadow: active ? '0 2px 8px rgba(0, 0, 0, 0.4)' : 'none',
                     marginBottom: 2,
-                    flexShrink: 0,
+                    flexShrink: 0
                   }}
-                  onMouseEnter={e => { if (!active) e.currentTarget.style.background = 'var(--arix-bg-hover)' }}
-                  onMouseLeave={e => { if (!active) e.currentTarget.style.background = 'transparent' }}
+                  onMouseEnter={(e) => {
+                    if (!active) e.currentTarget.style.background = 'var(--arix-bg-hover)'
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!active) e.currentTarget.style.background = 'transparent'
+                  }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 20, height: 20, flexShrink: 0 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: 20,
+                      height: 20,
+                      flexShrink: 0
+                    }}
+                  >
                     <Icon style={{ width: 16, height: 16 }} />
                   </div>
                   {expanded && (
-                    <span style={{ fontSize: 12, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 500,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}
+                    >
                       {item.label}
                     </span>
                   )}
@@ -179,13 +203,16 @@ export const Sidebar: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            cursor: 'pointer',
+            cursor: 'pointer'
           }}
         >
-          {expanded ? <ChevronLeftIcon style={{ width: 16, height: 16 }} /> : <ChevronRightIcon style={{ width: 16, height: 16 }} />}
+          {expanded ? (
+            <ChevronLeftIcon style={{ width: 16, height: 16 }} />
+          ) : (
+            <ChevronRightIcon style={{ width: 16, height: 16 }} />
+          )}
         </button>
       </div>
     </div>
   )
 }
-

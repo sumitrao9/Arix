@@ -38,7 +38,10 @@ export class CampaignService {
 
     // 1. SMTP Account Rotation (Round-robin to choose another active sender if original has hit limits)
     try {
-      const activeSenders = await db.select().from(emailAccounts).where(eq(emailAccounts.status, 'active'))
+      const activeSenders = await db
+        .select()
+        .from(emailAccounts)
+        .where(eq(emailAccounts.status, 'active'))
       if (activeSenders.length > 1) {
         // Simple rotation based on lowest daily send count first to balance send volume
         activeSenders.sort((a, b) => (a.dailySendCount || 0) - (b.dailySendCount || 0))
@@ -47,7 +50,10 @@ export class CampaignService {
         }
       }
     } catch (e) {
-      console.warn('[Campaign Rotation] Failed to rotate accounts, defaulting to original account:', e)
+      console.warn(
+        '[Campaign Rotation] Failed to rotate accounts, defaulting to original account:',
+        e
+      )
     }
 
     const account = (
@@ -77,7 +83,8 @@ export class CampaignService {
     // 4. Opt-Out Unsubscribe Handling Link Suffix
     let finalBody = params.body
     if (!finalBody.includes('unsubscribe') && !finalBody.includes('opt-out')) {
-      finalBody += '\n\n---\nIf you would prefer not to receive future emails, you can unsubscribe by replying with "unsubscribe" or "opt-out".'
+      finalBody +=
+        '\n\n---\nIf you would prefer not to receive future emails, you can unsubscribe by replying with "unsubscribe" or "opt-out".'
     }
 
     // 5. Connect & Send via SMTP
@@ -139,7 +146,10 @@ export class CampaignService {
         const lead = (await db.select().from(leads).where(eq(leads.id, params.leadId)))[0]
         if (lead) {
           const currentHistory = lead.history ? JSON.parse(lead.history) : []
-          currentHistory.push({ at: now, event: `Email sent: "${params.subject}" via ${account.email}` })
+          currentHistory.push({
+            at: now,
+            event: `Email sent: "${params.subject}" via ${account.email}`
+          })
 
           await db
             .update(leads)

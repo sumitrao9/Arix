@@ -129,7 +129,14 @@ export const FilesPanel: React.FC = () => {
               </div>
             ))
           ) : (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--arix-text-secondary)', fontSize: 13 }}>
+            <div
+              style={{
+                padding: 24,
+                textAlign: 'center',
+                color: 'var(--arix-text-secondary)',
+                fontSize: 13
+              }}
+            >
               This directory is empty
             </div>
           )}

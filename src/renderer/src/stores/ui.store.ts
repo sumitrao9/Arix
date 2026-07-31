@@ -19,15 +19,18 @@ interface UIState {
 }
 
 export const useUIStore = create<UIState>((set) => ({
-  activeModule: 'home',
-  themeMode: 'dark',
+  activeModule: (localStorage.getItem('arix-active-module') as ModuleName) || 'home',
+  themeMode: (localStorage.getItem('arix-theme-id') as ThemeMode) || 'opera-gx',
   commandPaletteOpen: false,
-  accentColor: '#3b82f6', // default blue
-  fontSize: 14,
-  setActiveModule: (module) => set({ activeModule: module }),
+  accentColor: localStorage.getItem('arix-accent') || '#ff003c', // default Opera GX neon red
+  fontSize: Number(localStorage.getItem('arix-fontsize')) || 14,
+  setActiveModule: (module) => {
+    localStorage.setItem('arix-active-module', module)
+    set({ activeModule: module })
+  },
   setThemeMode: (mode) => {
     document.documentElement.setAttribute('data-theme', mode)
-    localStorage.setItem('arix-theme', mode)
+    localStorage.setItem('arix-theme-id', mode)
     set({ themeMode: mode })
   },
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),

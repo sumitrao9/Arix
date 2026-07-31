@@ -14,7 +14,9 @@ function checkThrottle(): boolean {
 
     // Trigger resource throttle if normalized load > 0.85
     if (normalizedLoad > 0.85) {
-      console.log(`[Throttle Guard] Throttling background tasks: CPU load is high (${Math.round(normalizedLoad * 100)}%)`)
+      console.log(
+        `[Throttle Guard] Throttling background tasks: CPU load is high (${Math.round(normalizedLoad * 100)}%)`
+      )
       return true
     }
 
@@ -40,7 +42,9 @@ export async function syncImapInbox(
   if (!account) return { ok: false, count: 0, error: 'Account not found' }
 
   if (checkThrottle()) {
-    console.log(`[Throttle Guard] Suspending sync loop for account ${account.email} due to system resource throttle.`)
+    console.log(
+      `[Throttle Guard] Suspending sync loop for account ${account.email} due to system resource throttle.`
+    )
     return { ok: true, count: 0, error: 'Suspended by resource throttle' }
   }
 
@@ -88,13 +92,19 @@ export async function syncImapInbox(
     let highestUid = account.lastSyncUid || 0
 
     try {
-      const searchCriteria = highestUid > 0 ? { uid: `${highestUid + 1}:*` } : { unseen: true }
+      // Search for new/unseen messages using correct imapflow API
+      let uids: number[] = []
+      if (highestUid > 0) {
+        uids = await client.search({ uid: `${highestUid + 1}:*` }, { uid: true })
+      } else {
+        uids = await client.search({ unseen: true }, { uid: true })
+      }
 
-      // Fetch message details
-      const list = client.listMessages('INBOX', searchCriteria, {
-        envelope: true,
-        uid: true
-      })
+      // Fetch message envelopes for matched UIDs
+      const list =
+        uids.length > 0
+          ? client.fetch(uids.join(','), { envelope: true, uid: true }, { uid: true })
+          : (async function* () {})() // empty async generator if no messages
 
       // Load leads index for matching
       const allLeads = await db.select().from(leads)
@@ -151,10 +161,15 @@ export async function syncImapInbox(
 
         // Check if reply indicates opt-out unsubscribe request
         const lowerSubject = (msg.envelope.subject || '').toLowerCase()
-        const isOptOut = lowerSubject.includes('unsubscribe') || lowerSubject.includes('opt-out') || lowerSubject.includes('stop')
+        const isOptOut =
+          lowerSubject.includes('unsubscribe') ||
+          lowerSubject.includes('opt-out') ||
+          lowerSubject.includes('stop')
 
         if (isOptOut) {
-          console.log(`[Unsubscribe Trigger] Opt-out keyword detected from ${fromAddress}. Adding to blacklist.`)
+          console.log(
+            `[Unsubscribe Trigger] Opt-out keyword detected from ${fromAddress}. Adding to blacklist.`
+          )
           try {
             await db.insert(blacklist).values({
               id: `bl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -171,7 +186,7 @@ export async function syncImapInbox(
         // 3. Update lead status if matching lead exists and is in outreach
         if (lead) {
           const currentHistory = lead.history ? JSON.parse(lead.history) : []
-          
+
           if (isOptOut) {
             currentHistory.push({ at: now, event: `Opt-out request received. Lead unsubscribed.` })
             await db
@@ -183,7 +198,10 @@ export async function syncImapInbox(
               })
               .where(eq(leads.id, lead.id))
           } else if (lead.status !== 'Replied') {
-            currentHistory.push({ at: now, event: `Reply received from: ${fromAddress}. Campaign paused for this lead.` })
+            currentHistory.push({
+              at: now,
+              event: `Reply received from: ${fromAddress}. Campaign paused for this lead.`
+            })
             await db
               .update(leads)
               .set({

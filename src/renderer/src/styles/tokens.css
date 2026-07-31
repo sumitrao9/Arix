@@ -8,7 +8,9 @@
   --arix-text-secondary: #86868b; /* macOS Apple Grey text */
   --arix-border: rgba(255, 255, 255, 0.07);
   --arix-border-hover: rgba(255, 255, 255, 0.12);
-  --arix-font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Icons', 'Helvetica Neue', 'Segoe UI', sans-serif;
+  --arix-font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Icons', 'Helvetica Neue',
+    'Segoe UI', sans-serif;
   --arix-radius: 12px;
   --arix-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
   --arix-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15);
@@ -62,6 +64,19 @@
   color-scheme: dark;
 }
 
+[data-theme='opera-gx'] {
+  --arix-bg: #050507;
+  --arix-bg-surface: rgba(14, 14, 18, 0.7);
+  --arix-bg-elevated: rgba(22, 22, 28, 0.95);
+  --arix-bg-hover: rgba(255, 0, 60, 0.08);
+  --arix-accent: #ff003c;
+  --arix-text-primary: #ffffff;
+  --arix-text-secondary: rgba(255, 255, 255, 0.6);
+  --arix-border: rgba(255, 255, 255, 0.04);
+  --arix-border-hover: rgba(255, 0, 60, 0.35);
+  color-scheme: dark;
+}
+
 /* =========================================
    Responsive Layout Utilities
    ========================================= */
@@ -105,16 +120,20 @@ body {
   overflow-x: hidden;
 }
 
-/* Scrollbar styles */
-.arix-sidebar::-webkit-scrollbar,
-.scroll-container::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Global scrollbar styles */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
-.arix-sidebar::-webkit-scrollbar-thumb,
-.scroll-container::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 3px;
+::-webkit-scrollbar-track {
+  background: var(--arix-bg);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--arix-border);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--arix-accent);
 }
 
 /* =========================================
@@ -154,10 +173,18 @@ body {
 }
 
 /* Shadow Utility Classes */
-.shadow-sm { box-shadow: var(--arix-shadow-sm); }
-.shadow-md { box-shadow: var(--arix-shadow-md); }
-.shadow-lg { box-shadow: var(--arix-shadow-lg); }
-.shadow-xl { box-shadow: var(--arix-shadow-xl); }
+.shadow-sm {
+  box-shadow: var(--arix-shadow-sm);
+}
+.shadow-md {
+  box-shadow: var(--arix-shadow-md);
+}
+.shadow-lg {
+  box-shadow: var(--arix-shadow-lg);
+}
+.shadow-xl {
+  box-shadow: var(--arix-shadow-xl);
+}
 
 /* Hover Transition Utilities */
 .hover-scale {
@@ -167,7 +194,9 @@ body {
   transform: scale(1.02);
 }
 .hover-glow {
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 .hover-glow:hover {
   border-color: var(--arix-accent);
@@ -217,6 +246,32 @@ body {
 }
 
 /* =========================================
+   Opera GX theme extras
+   ========================================= */
+[data-theme='opera-gx'] body {
+  background: #050507;
+}
+
+[data-theme='opera-gx'] .arix-card {
+  border-radius: 4px;
+  box-shadow: 0 0 10px rgba(255, 0, 60, 0.1);
+  border-color: rgba(255, 0, 60, 0.2);
+}
+
+[data-theme='opera-gx'] .arix-card:hover {
+  box-shadow: 0 0 20px rgba(255, 0, 60, 0.3);
+  border-color: rgba(255, 0, 60, 0.55);
+}
+
+[data-theme='opera-gx'] .arix-sidebar {
+  border-right: 1px solid rgba(255, 0, 60, 0.25);
+}
+
+[data-theme='opera-gx'] .arix-dashboard-bg {
+  background: linear-gradient(-45deg, #050507, #120307, #070814, #18030a) !important;
+}
+
+/* =========================================
    Nordic theme extras
    ========================================= */
 [data-theme='nordic'] body {
@@ -262,12 +317,16 @@ body {
 }
 
 @keyframes gradientShift {
-  0% { background-position: 0% 50% }
-  50% { background-position: 100% 50% }
-  100% { background-position: 0% 50% }
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
 }
 .arix-dashboard-bg {
-  background: linear-gradient(-45deg, #0d0a1b, #1a1240, #0f1635, #160d2b) !important;
-  background-size: 400% 400% !important;
-  animation: gradientShift 15s ease infinite !important;
+  background: linear-gradient(135deg, var(--arix-bg), var(--arix-bg-surface)) !important;
 }

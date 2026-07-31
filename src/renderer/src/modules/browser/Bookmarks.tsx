@@ -242,7 +242,9 @@ export const Bookmarks: React.FC<BookmarksProps> = ({ onSelectUrl }) => {
                     justifyContent: 'center',
                     borderRadius: 4
                   }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)')}
+                  onMouseEnter={(e) =>
+                    (e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)')
+                  }
                   onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
                 >
                   <Trash size={11} />

@@ -14,7 +14,8 @@ export const SkeletonRow: React.FC<SkeletonProps> = ({ width = '100%', height = 
         height,
         borderRadius: 4,
         marginBottom: 8,
-        background: 'linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%)',
+        background:
+          'linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%)',
         backgroundSize: '200% 100%',
         animation: 'arix-shimmer 1.5s infinite',
         ...style
@@ -46,7 +47,10 @@ export const SkeletonCard: React.FC<SkeletonProps> = ({ width = '100%', height =
   )
 }
 
-export const SkeletonRows: React.FC<{ count?: number; height?: number }> = ({ count = 5, height = 16 }) => {
+export const SkeletonRows: React.FC<{ count?: number; height?: number }> = ({
+  count = 5,
+  height = 16
+}) => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
       {Array.from({ length: count }).map((_, i) => (

@@ -3,7 +3,19 @@ import toast from 'react-hot-toast'
 import { useUIStore } from '../../stores/ui.store'
 import { ipc } from '../../lib/ipc'
 import { HexColorPicker } from 'react-colorful'
-import { Palette, Database, ShieldAlert, Puzzle, Key, Eye, EyeOff, Upload } from 'lucide-react'
+import {
+  Palette,
+  Database,
+  ShieldAlert,
+  Puzzle,
+  Key,
+  Eye,
+  EyeOff,
+  Upload,
+  Lock,
+  Shield,
+  Mail
+} from 'lucide-react'
 
 const RULES = [
   { id: 'website-missing', desc: 'No website detected', tag: 'No Website', priority: 'C' },
@@ -46,7 +58,7 @@ const THEMES: Theme[] = [
       '--arix-accent': '#6366f1',
       '--arix-bg-surface': 'rgba(26,22,56,0.4)',
       '--arix-text-primary': '#ffffff',
-      '--arix-border': 'rgba(255,255,255,0.08)'
+      '--arix-border': 'rgba(255,255,255,0.04)'
     }
   },
   {
@@ -58,7 +70,7 @@ const THEMES: Theme[] = [
       accent: '#7c3aed',
       surface: 'rgba(255,255,255,0.08)',
       text: '#ffffff',
-      border: 'rgba(255,255,255,0.15)'
+      border: 'rgba(255,255,255,0.06)'
     },
     cssVars: {
       '--arix-bg': 'rgba(8,6,18,0.92)',
@@ -66,7 +78,7 @@ const THEMES: Theme[] = [
       '--arix-bg-surface': 'rgba(255,255,255,0.06)',
       '--arix-bg-elevated': 'rgba(255,255,255,0.1)',
       '--arix-text-primary': '#ffffff',
-      '--arix-border': 'rgba(255,255,255,0.15)'
+      '--arix-border': 'rgba(255,255,255,0.04)'
     }
   },
   {
@@ -78,7 +90,7 @@ const THEMES: Theme[] = [
       accent: '#00ffcc',
       surface: '#0a0a0a',
       text: '#00ffcc',
-      border: 'rgba(0,255,204,0.2)'
+      border: 'rgba(0,255,204,0.08)'
     },
     cssVars: {
       '--arix-bg': '#000000',
@@ -87,7 +99,30 @@ const THEMES: Theme[] = [
       '--arix-bg-elevated': '#111111',
       '--arix-text-primary': '#e0ffe8',
       '--arix-text-secondary': '#00ffcc88',
-      '--arix-border': 'rgba(0,255,204,0.2)'
+      '--arix-border': 'rgba(0,255,204,0.05)'
+    }
+  },
+  {
+    id: 'opera-gx',
+    name: 'Opera GX Redux',
+    description: 'Pitch black, glowing neon red accents, and high-tech gaming console deck styling',
+    preview: {
+      bg: '#050507',
+      accent: '#ff003c',
+      surface: '#0e0e12',
+      text: '#ffffff',
+      border: 'rgba(255, 0, 60, 0.12)'
+    },
+    cssVars: {
+      '--arix-bg': '#050507',
+      '--arix-accent': '#ff003c',
+      '--arix-bg-surface': 'rgba(14,14,18,0.7)',
+      '--arix-bg-elevated': 'rgba(22,22,28,0.95)',
+      '--arix-bg-hover': 'rgba(255,0,60,0.08)',
+      '--arix-text-primary': '#ffffff',
+      '--arix-text-secondary': 'rgba(255,255,255,0.6)',
+      '--arix-border': 'rgba(255, 255, 255, 0.04)',
+      '--arix-border-hover': 'rgba(255, 0, 60, 0.35)'
     }
   },
   {
@@ -99,7 +134,7 @@ const THEMES: Theme[] = [
       accent: '#88c0d0',
       surface: '#3b4252',
       text: '#eceff4',
-      border: 'rgba(136,192,208,0.2)'
+      border: 'rgba(136,192,208,0.08)'
     },
     cssVars: {
       '--arix-bg': '#2e3440',
@@ -108,7 +143,7 @@ const THEMES: Theme[] = [
       '--arix-bg-elevated': '#434c5e',
       '--arix-text-primary': '#eceff4',
       '--arix-text-secondary': '#d8dee9',
-      '--arix-border': 'rgba(136,192,208,0.2)'
+      '--arix-border': 'rgba(255, 255, 255, 0.04)'
     }
   },
   {
@@ -120,7 +155,7 @@ const THEMES: Theme[] = [
       accent: '#3b82f6',
       surface: '#f5f5f7',
       text: '#1a1a1a',
-      border: 'rgba(0,0,0,0.08)'
+      border: 'rgba(0,0,0,0.04)'
     },
     cssVars: {
       '--arix-bg': '#ffffff',
@@ -129,18 +164,21 @@ const THEMES: Theme[] = [
       '--arix-bg-elevated': '#ffffff',
       '--arix-text-primary': '#1a1a1a',
       '--arix-text-secondary': '#666666',
-      '--arix-border': 'rgba(0,0,0,0.08)'
+      '--arix-border': 'rgba(0,0,0,0.03)'
     }
   }
 ]
 
 export const SettingsPanel: React.FC = () => {
-  const { setThemeMode, accentColor, setAccentColor, fontSize, setFontSize } = useUIStore()
+  const { setThemeMode, accentColor, setAccentColor, fontSize, setFontSize, setActiveModule } =
+    useUIStore() as any
   const [showColorPicker, setShowColorPicker] = useState(false)
-  const [activeTab, setActiveTab] = useState<'appearance' | 'rules' | 'database' | 'extensions' | 'integrations'>(
-    'appearance'
-  )
-  const [activeThemeId, setActiveThemeId] = useState('dark')
+  const [activeTab, setActiveTab] = useState<
+    'appearance' | 'rules' | 'database' | 'extensions' | 'integrations' | 'security'
+  >('appearance')
+  const [activeThemeId, setActiveThemeId] = useState(() => {
+    return localStorage.getItem('arix-theme-id') || 'dark'
+  })
   const [animationsEnabled, setAnimationsEnabled] = useState(true)
   const [reducedMotion, setReducedMotion] = useState(false)
 
@@ -155,7 +193,7 @@ export const SettingsPanel: React.FC = () => {
   const loadScoringRules = async () => {
     try {
       // @ts-ignore
-      const list = await window.electron?.ipcRenderer.invoke('scoring:getRules') || []
+      const list = (await window.electron?.ipcRenderer.invoke('scoring:getRules')) || []
       setScoringRules(list)
     } catch (e) {
       console.error('Failed to load scoring rules:', e)
@@ -214,6 +252,67 @@ export const SettingsPanel: React.FC = () => {
   const [showApiKey, setShowApiKey] = useState(false)
   const [openRouterKey, setOpenRouterKey] = useState('')
   const [showOpenRouterKey, setShowOpenRouterKey] = useState(false)
+  const [openRouterModel, setOpenRouterModel] = useState('meta-llama/llama-3-8b-instruct:free')
+  const [temperature, setTemperature] = useState(0.7)
+  const [maxTokens, setMaxTokens] = useState(1000)
+  const [systemPrompt, setSystemPrompt] = useState(
+    'You are an advanced cold outreach sales engineer. Write clear, personalized emails.'
+  )
+
+  // App Lock states
+  const [appLockEnabled, setAppLockEnabled] = useState(false)
+  const [setupPin, setSetupPin] = useState('')
+  const [confirmPin, setConfirmPin] = useState('')
+  const [disablePin, setDisablePin] = useState('')
+
+  const checkAppLockStatus = async () => {
+    try {
+      // @ts-ignore
+      const enabled = await window.electron?.ipcRenderer.invoke('appLock:isEnabled')
+      setAppLockEnabled(!!enabled)
+    } catch {}
+  }
+
+  const handleSetupAppLock = async () => {
+    if (setupPin.length < 4 || setupPin.length > 6) {
+      toast.error('PIN must be 4-6 digits')
+      return
+    }
+    if (setupPin !== confirmPin) {
+      toast.error('PINs do not match')
+      return
+    }
+    try {
+      // @ts-ignore
+      const res = await window.electron?.ipcRenderer.invoke('appLock:setup', { pin: setupPin })
+      if (res?.success) {
+        toast.success('App Lock configured successfully!')
+        setSetupPin('')
+        setConfirmPin('')
+        checkAppLockStatus()
+      } else {
+        toast.error(res?.error || 'Failed to setup App Lock')
+      }
+    } catch (e: any) {
+      toast.error(e.message)
+    }
+  }
+
+  const handleDisableAppLock = async () => {
+    try {
+      // @ts-ignore
+      const res = await window.electron?.ipcRenderer.invoke('appLock:disable', { pin: disablePin })
+      if (res?.success) {
+        toast.success('App Lock disabled successfully!')
+        setDisablePin('')
+        checkAppLockStatus()
+      } else {
+        toast.error(res?.error || 'Incorrect PIN')
+      }
+    } catch (e: any) {
+      toast.error(e.message)
+    }
+  }
 
   const loadApiKeys = async () => {
     try {
@@ -222,6 +321,10 @@ export const SettingsPanel: React.FC = () => {
       if (keys) {
         setApiKey(keys.openAiKey || '')
         setOpenRouterKey(keys.openRouterKey || '')
+        setOpenRouterModel(keys.openRouterModel || 'meta-llama/llama-3-8b-instruct:free')
+        setTemperature(keys.temperature ?? 0.7)
+        setMaxTokens(keys.maxTokens ?? 1000)
+        setSystemPrompt(keys.systemPrompt || '')
       }
     } catch {}
   }
@@ -231,25 +334,64 @@ export const SettingsPanel: React.FC = () => {
       loadScoringRules()
     } else if (activeTab === 'integrations') {
       loadApiKeys()
+    } else if (activeTab === 'security') {
+      checkAppLockStatus()
     }
   }, [activeTab])
 
-  const handleSaveApiKey = async (val: string) => {
-    setApiKey(val)
-    localStorage.setItem('arix-openai-api-key', val)
+  const handleSaveAllSettings = async () => {
     try {
       // @ts-ignore
-      await window.electron?.ipcRenderer.invoke('settings:saveKeys', { openAiKey: val })
-    } catch {}
+      await window.electron?.ipcRenderer.invoke('settings:saveKeys', {
+        openAiKey: apiKey,
+        openRouterKey: openRouterKey,
+        openRouterModel: openRouterModel,
+        temperature: temperature,
+        maxTokens: maxTokens,
+        systemPrompt: systemPrompt
+      })
+      toast.success('API keys and model settings saved successfully!')
+    } catch (e: any) {
+      toast.error('Failed to save settings: ' + e.message)
+    }
   }
 
-  const handleSaveOpenRouterKey = async (val: string) => {
-    setOpenRouterKey(val)
-    localStorage.setItem('arix-openrouter-api-key', val)
+  const handleTestConnection = async (provider: 'openai' | 'openrouter') => {
+    const keyToTest = provider === 'openai' ? apiKey : openRouterKey
+    if (!keyToTest) {
+      toast.error('Please enter an API key first')
+      return
+    }
+    const loadId = toast.loading('Testing API connection...')
     try {
       // @ts-ignore
-      await window.electron?.ipcRenderer.invoke('settings:saveKeys', { openRouterKey: val })
-    } catch {}
+      const res = await window.electron?.ipcRenderer.invoke('settings:testConnection', {
+        provider,
+        key: keyToTest
+      })
+      if (res.success) {
+        toast.success(`${provider === 'openai' ? 'OpenAI' : 'OpenRouter'} connection verified!`, {
+          id: loadId
+        })
+      } else {
+        toast.error(`Verification failed: ${res.error}`, { id: loadId })
+      }
+    } catch (err: any) {
+      toast.error(`Connection failed: ${err.message}`, { id: loadId })
+    }
+  }
+
+  const handleResetSettings = async () => {
+    if (!confirm('Are you sure you want to reset all API keys, model selections, and prompts?'))
+      return
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('settings:reset')
+      toast.success('Settings reset successfully!')
+      loadApiKeys()
+    } catch (e: any) {
+      toast.error('Reset failed: ' + e.message)
+    }
   }
 
   const handleLoadExtension = async () => {
@@ -272,7 +414,9 @@ export const SettingsPanel: React.FC = () => {
         // @ts-ignore
         const res = await window.electron?.ipcRenderer.invoke('blacklist:importFile', { content })
         if (res.success) {
-          toast.success(`Successfully imported ${res.imported} domains to blacklist!`, { id: loadId })
+          toast.success(`Successfully imported ${res.imported} domains to blacklist!`, {
+            id: loadId
+          })
         } else {
           toast.error('Import failed: ' + res.error, { id: loadId })
         }
@@ -369,19 +513,59 @@ export const SettingsPanel: React.FC = () => {
             overflow: 'hidden',
             background: 'rgba(30,26,47,0.6)',
             padding: 2,
-            gap: 2
+            gap: 2,
+            flexWrap: 'wrap'
           }}
         >
-          {(
-            [
-              { tab: 'appearance', icon: Palette, label: 'Theme' },
-              { tab: 'rules', icon: ShieldAlert, label: 'Rules' },
-              { tab: 'database', icon: Database, label: 'Database' },
-              { tab: 'extensions', icon: Puzzle, label: 'Extensions' },
-              { tab: 'integrations', icon: Key, label: 'API Keys' }
-            ] as const
-          ).map(({ tab, icon: Icon, label }) => (
-            <button key={tab} onClick={() => setActiveTab(tab)} style={tabStyle(tab)}>
+          {[
+            {
+              tab: 'appearance',
+              icon: Palette,
+              label: 'Theme',
+              action: () => setActiveTab('appearance')
+            },
+            {
+              tab: 'rules',
+              icon: ShieldAlert,
+              label: 'Rules',
+              action: () => setActiveTab('rules')
+            },
+            {
+              tab: 'database',
+              icon: Database,
+              label: 'Database',
+              action: () => setActiveTab('database')
+            },
+            {
+              tab: 'extensions',
+              icon: Puzzle,
+              label: 'Extensions',
+              action: () => setActiveTab('extensions')
+            },
+            {
+              tab: 'integrations',
+              icon: Key,
+              label: 'API Keys',
+              action: () => setActiveTab('integrations')
+            },
+            {
+              tab: 'security',
+              icon: Lock,
+              label: 'Security',
+              action: () => setActiveTab('security')
+            },
+            {
+              tab: 'email',
+              icon: Mail,
+              label: 'Email Accounts',
+              action: () => setActiveModule('email-accounts')
+            }
+          ].map(({ tab, icon: Icon, label, action }) => (
+            <button
+              key={tab}
+              onClick={action}
+              style={tabStyle(tab === 'email' ? 'email-dummy' : tab)}
+            >
               <Icon size={13} /> {label}
             </button>
           ))}
@@ -709,7 +893,14 @@ export const SettingsPanel: React.FC = () => {
               padding: 16
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 12
+              }}
+            >
               <div>
                 <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
                   Lead Scoring Rules
@@ -771,7 +962,10 @@ export const SettingsPanel: React.FC = () => {
                       {rule.tag}
                     </span>
                     <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
-                      Type: <code style={{ color: '#fff', fontSize: 10 }}>{rule.conditionType}</code> {rule.value ? `(${rule.value})` : ''} — Weight: <strong style={{ color: '#fff' }}>+{rule.points} pts</strong>
+                      Type:{' '}
+                      <code style={{ color: '#fff', fontSize: 10 }}>{rule.conditionType}</code>{' '}
+                      {rule.value ? `(${rule.value})` : ''} — Weight:{' '}
+                      <strong style={{ color: '#fff' }}>+{rule.points} pts</strong>
                     </span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -829,10 +1023,14 @@ export const SettingsPanel: React.FC = () => {
               gap: 12
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>Add Custom Scoring Rule</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>
+              Add Custom Scoring Rule
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Rule Condition Trigger</label>
+                <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                  Rule Condition Trigger
+                </label>
                 <select
                   value={newRuleType}
                   onChange={(e) => setNewRuleType(e.target.value)}
@@ -855,7 +1053,9 @@ export const SettingsPanel: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Trigger Threshold Value (Optional)</label>
+                <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                  Trigger Threshold Value (Optional)
+                </label>
                 <input
                   type="text"
                   placeholder="e.g. 20"
@@ -873,7 +1073,9 @@ export const SettingsPanel: React.FC = () => {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Target Tag Applied</label>
+                <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                  Target Tag Applied
+                </label>
                 <input
                   type="text"
                   placeholder="e.g. Unsecured Website"
@@ -893,7 +1095,9 @@ export const SettingsPanel: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Priority</label>
+                    <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                      Priority
+                    </label>
                     <select
                       value={newRulePriority}
                       onChange={(e) => setNewRulePriority(e.target.value)}
@@ -912,7 +1116,9 @@ export const SettingsPanel: React.FC = () => {
                     </select>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Score Weight</label>
+                    <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                      Score Weight
+                    </label>
                     <input
                       type="number"
                       placeholder="Points"
@@ -990,15 +1196,33 @@ export const SettingsPanel: React.FC = () => {
                 label: 'Vacuum Database',
                 desc: 'Reclaim unused space and optimize query performance',
                 action: async () => {
-                  alert('Vacuum complete. Reclaimed 2.4 MB.')
+                  try {
+                    const res = await (window as any).electron?.ipcRenderer.invoke('db:vacuum')
+                    if (res?.success) {
+                      toast.success('Database vacuum complete!')
+                    } else {
+                      toast.error('Vacuum failed: ' + (res?.error || 'Unknown error'))
+                    }
+                  } catch (e: any) {
+                    toast.error(e.message)
+                  }
                 },
                 color: '#10b981'
               },
               {
-                label: 'Export Database',
-                desc: 'Export all leads, threads, and jobs to a JSON backup',
+                label: 'Backup & Export Database',
+                desc: 'Export database structure and content to an encrypted backup file',
                 action: async () => {
-                  alert('Export started — check your Downloads folder.')
+                  try {
+                    const res = await (window as any).electron?.ipcRenderer.invoke('db:backup')
+                    if (res?.success) {
+                      toast.success(`Backup database created at:\n${res.path}`)
+                    } else {
+                      toast.error('Backup failed: ' + (res?.error || 'Unknown error'))
+                    }
+                  } catch (e: any) {
+                    toast.error(e.message)
+                  }
                 },
                 color: '#a78bfa'
               },
@@ -1158,10 +1382,19 @@ export const SettingsPanel: React.FC = () => {
               API Keys & Credentials
             </div>
             <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', lineHeight: 1.6 }}>
-              Configure and mask third-party integration keys used for automatic lead scoring, enrichment, and LLM automation.
+              Configure and mask third-party integration keys used for automatic lead scoring,
+              enrichment, and LLM automation.
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%', maxWidth: 480 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                width: '100%',
+                maxWidth: 480
+              }}
+            >
               <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}>
                 OPENAI API KEY (MASKED)
               </label>
@@ -1170,7 +1403,7 @@ export const SettingsPanel: React.FC = () => {
                   type={showApiKey ? 'text' : 'password'}
                   placeholder="sk-proj-..."
                   value={apiKey}
-                  onChange={(e) => handleSaveApiKey(e.target.value)}
+                  onChange={(e) => setApiKey(e.target.value)}
                   style={{
                     width: '100%',
                     padding: '8px 40px 8px 12px',
@@ -1203,7 +1436,15 @@ export const SettingsPanel: React.FC = () => {
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%', maxWidth: 480 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+                width: '100%',
+                maxWidth: 480
+              }}
+            >
               <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}>
                 OPENROUTER API KEY (MASKED)
               </label>
@@ -1212,7 +1453,7 @@ export const SettingsPanel: React.FC = () => {
                   type={showOpenRouterKey ? 'text' : 'password'}
                   placeholder="sk-or-v1-..."
                   value={openRouterKey}
-                  onChange={(e) => handleSaveOpenRouterKey(e.target.value)}
+                  onChange={(e) => setOpenRouterKey(e.target.value)}
                   style={{
                     width: '100%',
                     padding: '8px 40px 8px 12px',
@@ -1244,10 +1485,494 @@ export const SettingsPanel: React.FC = () => {
                 </button>
               </div>
               <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
-                💡 Tip: Connecting OpenRouter allows using free models like <code>meta-llama/llama-3-8b-instruct:free</code>.
+                💡 Tip: Connecting OpenRouter allows using free models like{' '}
+                <code>meta-llama/llama-3-8b-instruct:free</code>.
               </span>
             </div>
 
+            {/* Connection Test Actions */}
+            <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+              <button
+                onClick={() => handleTestConnection('openai')}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  background: 'rgba(59, 130, 246, 0.15)',
+                  border: '1px solid rgba(59, 130, 246, 0.3)',
+                  color: '#3b82f6',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                Test OpenAI Connection
+              </button>
+              <button
+                onClick={() => handleTestConnection('openrouter')}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 6,
+                  background: 'rgba(16, 185, 129, 0.15)',
+                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  color: '#10b981',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                Test OpenRouter Connection
+              </button>
+            </div>
+
+            {/* Advanced LLM Configuration */}
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12,
+                borderTop: '1px solid var(--arix-border)',
+                paddingTop: 16,
+                marginTop: 8
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
+                Advanced Model Parameters
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  width: '100%',
+                  maxWidth: 480
+                }}
+              >
+                <label
+                  style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}
+                >
+                  OPENROUTER MODEL SELECTION
+                </label>
+                <select
+                  value={openRouterModel}
+                  onChange={(e) => setOpenRouterModel(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: 8,
+                    background: 'rgba(0,0,0,0.3)',
+                    border: '1px solid var(--arix-border)',
+                    color: '#fff',
+                    borderRadius: 8,
+                    fontSize: 12,
+                    outline: 'none'
+                  }}
+                >
+                  <option value="meta-llama/llama-3-8b-instruct:free">
+                    Llama 3 8B Instruct (Free)
+                  </option>
+                  <option value="google/gemma-2-9b-it:free">Gemma 2 9B IT (Free)</option>
+                  <option value="mistralai/mistral-7b-instruct:free">
+                    Mistral 7B Instruct (Free)
+                  </option>
+                  <option value="openai/gpt-4o-mini">GPT-4o Mini (Paid)</option>
+                </select>
+              </div>
+
+              <div style={{ display: 'flex', gap: 15, width: '100%', maxWidth: 480 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, flex: 1 }}>
+                  <label
+                    style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}
+                  >
+                    TEMPERATURE: {temperature}
+                  </label>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.1}
+                    value={temperature}
+                    onChange={(e) => setTemperature(parseFloat(e.target.value))}
+                    style={{ width: '100%', accentColor: 'var(--arix-accent)' }}
+                  />
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, width: 140 }}>
+                  <label
+                    style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}
+                  >
+                    MAX TOKENS
+                  </label>
+                  <input
+                    type="number"
+                    value={maxTokens}
+                    onChange={(e) => setMaxTokens(parseInt(e.target.value) || 1000)}
+                    style={{
+                      padding: 6,
+                      background: 'rgba(0,0,0,0.3)',
+                      border: '1px solid var(--arix-border)',
+                      color: '#fff',
+                      borderRadius: 8,
+                      fontSize: 12,
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  width: '100%',
+                  maxWidth: 480
+                }}
+              >
+                <label
+                  style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}
+                >
+                  SYSTEM PROMPT
+                </label>
+                <textarea
+                  value={systemPrompt}
+                  onChange={(e) => setSystemPrompt(e.target.value)}
+                  rows={3}
+                  style={{
+                    padding: 8,
+                    background: 'rgba(0,0,0,0.3)',
+                    border: '1px solid var(--arix-border)',
+                    color: '#fff',
+                    borderRadius: 8,
+                    fontSize: 12,
+                    outline: 'none',
+                    resize: 'vertical',
+                    fontFamily: 'inherit'
+                  }}
+                />
+              </div>
+
+              <button
+                onClick={handleSaveAllSettings}
+                style={{
+                  marginTop: 8,
+                  padding: '8px 18px',
+                  background: 'var(--arix-accent)',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  width: 'fit-content'
+                }}
+              >
+                Save & Apply Settings
+              </button>
+            </div>
+
+            {/* Reset & Backup Import/Export Panel */}
+            <div
+              style={{
+                display: 'flex',
+                gap: 10,
+                borderTop: '1px solid var(--arix-border)',
+                paddingTop: 16,
+                marginTop: 8
+              }}
+            >
+              <button
+                onClick={handleResetSettings}
+                style={{
+                  padding: '7px 14px',
+                  background: 'rgba(239, 68, 68, 0.15)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  color: '#ef4444',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 600
+                }}
+              >
+                Reset API Settings
+              </button>
+
+              <button
+                onClick={async () => {
+                  try {
+                    const data = {
+                      openRouterModel,
+                      temperature,
+                      maxTokens,
+                      systemPrompt,
+                      openRouterKey,
+                      openAiKey: apiKey
+                    }
+                    const blob = new Blob([JSON.stringify(data, null, 2)], {
+                      type: 'application/json'
+                    })
+                    const url = URL.createObjectURL(blob)
+                    const a = document.createElement('a')
+                    a.href = url
+                    a.download = 'arix-api-settings-backup.json'
+                    document.body.appendChild(a)
+                    a.click()
+                    document.body.removeChild(a)
+                    URL.revokeObjectURL(url)
+                    toast.success('Settings configuration exported successfully!')
+                  } catch (e: any) {
+                    toast.error('Export failed: ' + e.message)
+                  }
+                }}
+                style={{
+                  padding: '7px 14px',
+                  background: 'rgba(167, 139, 250, 0.15)',
+                  border: '1px solid rgba(167, 139, 250, 0.3)',
+                  color: '#c084fc',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 600
+                }}
+              >
+                Export Settings
+              </button>
+
+              <label
+                style={{
+                  padding: '7px 14px',
+                  background: 'rgba(245, 158, 11, 0.15)',
+                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                  color: '#fbbf24',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center'
+                }}
+              >
+                Import Settings
+                <input
+                  type="file"
+                  accept=".json"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    const reader = new FileReader()
+                    reader.onload = async (evt) => {
+                      try {
+                        const content = evt.target?.result as string
+                        // @ts-ignore
+                        const res = await window.electron?.ipcRenderer.invoke('settings:import', {
+                          config: content
+                        })
+                        if (res.success) {
+                          toast.success('Settings imported successfully!')
+                          loadApiKeys()
+                        } else {
+                          toast.error('Import failed: ' + res.error)
+                        }
+                      } catch (err: any) {
+                        toast.error('Import failed: ' + err.message)
+                      }
+                    }
+                    reader.readAsText(file)
+                    e.target.value = ''
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SECURITY TAB */}
+      {activeTab === 'security' && (
+        <div
+          style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12 }}
+        >
+          <div
+            style={{
+              background: 'var(--arix-bg-elevated)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 12,
+              padding: 20,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14
+            }}
+          >
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: '#fff',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8
+              }}
+            >
+              <Shield size={16} color="var(--arix-accent)" /> App Lock PIN Protection
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', lineHeight: 1.6 }}>
+              Secure Arix using an OS-level encrypted 4-to-6 digit PIN. When enabled, Arix will
+              require this PIN before allowing access to any dashboards or lead data.
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 12px',
+                background: appLockEnabled ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                border: appLockEnabled
+                  ? '1px solid rgba(16, 185, 129, 0.3)'
+                  : '1px solid rgba(239, 68, 68, 0.3)',
+                borderRadius: 8,
+                width: 'fit-content'
+              }}
+            >
+              <div
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: appLockEnabled ? '#10b981' : '#ef4444'
+                }}
+              />
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  color: appLockEnabled ? '#10b981' : '#ef4444'
+                }}
+              >
+                {appLockEnabled ? 'App Lock Enabled (Active)' : 'App Lock Disabled (Unprotected)'}
+              </span>
+            </div>
+
+            {!appLockEnabled ? (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                  width: '100%',
+                  maxWidth: 360,
+                  marginTop: 8
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                    SET PIN (4-6 digits)
+                  </label>
+                  <input
+                    type="password"
+                    maxLength={6}
+                    placeholder="Enter PIN digits"
+                    value={setupPin}
+                    onChange={(e) => setSetupPin(e.target.value.replace(/\D/g, ''))}
+                    style={{
+                      padding: '8px 12px',
+                      background: 'rgba(0,0,0,0.3)',
+                      border: '1px solid var(--arix-border)',
+                      color: '#fff',
+                      borderRadius: 8,
+                      fontSize: 12,
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                    CONFIRM PIN
+                  </label>
+                  <input
+                    type="password"
+                    maxLength={6}
+                    placeholder="Re-enter PIN digits"
+                    value={confirmPin}
+                    onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ''))}
+                    style={{
+                      padding: '8px 12px',
+                      background: 'rgba(0,0,0,0.3)',
+                      border: '1px solid var(--arix-border)',
+                      color: '#fff',
+                      borderRadius: 8,
+                      fontSize: 12,
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+                <button
+                  onClick={handleSetupAppLock}
+                  style={{
+                    padding: '8px 16px',
+                    background: 'var(--arix-accent)',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    width: 'fit-content'
+                  }}
+                >
+                  Enable App Lock
+                </button>
+              </div>
+            ) : (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 12,
+                  width: '100%',
+                  maxWidth: 360,
+                  marginTop: 8
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <label style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                    ENTER CURRENT PIN TO DISABLE
+                  </label>
+                  <input
+                    type="password"
+                    maxLength={6}
+                    placeholder="Enter PIN to disable"
+                    value={disablePin}
+                    onChange={(e) => setDisablePin(e.target.value.replace(/\D/g, ''))}
+                    style={{
+                      padding: '8px 12px',
+                      background: 'rgba(0,0,0,0.3)',
+                      border: '1px solid var(--arix-border)',
+                      color: '#fff',
+                      borderRadius: 8,
+                      fontSize: 12,
+                      outline: 'none'
+                    }}
+                  />
+                </div>
+                <button
+                  onClick={handleDisableAppLock}
+                  style={{
+                    padding: '8px 16px',
+                    background: 'rgba(239, 68, 68, 0.2)',
+                    border: '1px solid rgba(239, 68, 68, 0.4)',
+                    color: '#ef4444',
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 600,
+                    width: 'fit-content'
+                  }}
+                >
+                  Disable App Lock
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -138,7 +138,14 @@ export const GitPanel: React.FC = () => {
           >
             Version Control & Git
           </h1>
-          <span style={{ fontSize: 12, color: 'var(--arix-text-secondary)', marginTop: 4, display: 'block' }}>
+          <span
+            style={{
+              fontSize: 12,
+              color: 'var(--arix-text-secondary)',
+              marginTop: 4,
+              display: 'block'
+            }}
+          >
             Stage, commit, and push updates directly to GitHub
           </span>
         </div>
@@ -197,7 +204,8 @@ export const GitPanel: React.FC = () => {
         >
           <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>Link GitHub Account</h3>
           <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-secondary)' }}>
-            Enter your GitHub credentials to push directly. Your Personal Access Token (PAT) is stored securely in your OS credential store.
+            Enter your GitHub credentials to push directly. Your Personal Access Token (PAT) is
+            stored securely in your OS credential store.
           </p>
           <div style={{ display: 'flex', gap: 10 }}>
             <input
@@ -216,42 +224,42 @@ export const GitPanel: React.FC = () => {
                 outline: 'none'
               }}
             />
-             <div style={{ flex: 2, position: 'relative', display: 'flex', alignItems: 'center' }}>
-               <input
-                 type={showToken ? 'text' : 'password'}
-                 placeholder="Personal Access Token (PAT)"
-                 value={token}
-                 onChange={(e) => setToken(e.target.value)}
-                 style={{
-                   width: '100%',
-                   padding: '8px 40px 8px 12px',
-                   background: 'rgba(0,0,0,0.3)',
-                   border: '1px solid var(--arix-border)',
-                   color: '#fff',
-                   borderRadius: 6,
-                   fontSize: 12,
-                   outline: 'none',
-                   boxSizing: 'border-box'
-                 }}
-               />
-               <button
-                 type="button"
-                 onClick={() => setShowToken(!showToken)}
-                 style={{
-                   position: 'absolute',
-                   right: 10,
-                   background: 'none',
-                   border: 'none',
-                   color: 'var(--arix-text-secondary)',
-                   cursor: 'pointer',
-                   display: 'flex',
-                   alignItems: 'center',
-                   padding: 0
-                 }}
-               >
-                 {showToken ? <EyeOff size={15} /> : <Eye size={15} />}
-               </button>
-             </div>
+            <div style={{ flex: 2, position: 'relative', display: 'flex', alignItems: 'center' }}>
+              <input
+                type={showToken ? 'text' : 'password'}
+                placeholder="Personal Access Token (PAT)"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '8px 40px 8px 12px',
+                  background: 'rgba(0,0,0,0.3)',
+                  border: '1px solid var(--arix-border)',
+                  color: '#fff',
+                  borderRadius: 6,
+                  fontSize: 12,
+                  outline: 'none',
+                  boxSizing: 'border-box'
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowToken(!showToken)}
+                style={{
+                  position: 'absolute',
+                  right: 10,
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--arix-text-secondary)',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: 0
+                }}
+              >
+                {showToken ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            </div>
           </div>
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <button
@@ -302,7 +310,9 @@ export const GitPanel: React.FC = () => {
             padding: 16
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700 }}>
+          <div
+            style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700 }}
+          >
             <GitBranch size={16} color="var(--arix-accent)" />
             <span>Branch: {status?.current || 'unknown'}</span>
           </div>
@@ -326,7 +336,14 @@ export const GitPanel: React.FC = () => {
                       border: '1px solid rgba(255,255,255,0.04)'
                     }}
                   >
-                    <span style={{ fontSize: 12, fontFamily: 'Consolas, monospace', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontFamily: 'Consolas, monospace',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}
+                    >
                       {file.path}
                     </span>
                     <span
@@ -334,7 +351,10 @@ export const GitPanel: React.FC = () => {
                         fontSize: 10,
                         padding: '2px 6px',
                         borderRadius: 4,
-                        background: file.working_dir === 'D' ? 'rgba(239,68,68,0.15)' : 'rgba(16,185,129,0.15)',
+                        background:
+                          file.working_dir === 'D'
+                            ? 'rgba(239,68,68,0.15)'
+                            : 'rgba(16,185,129,0.15)',
                         color: file.working_dir === 'D' ? '#ef4444' : '#10b981',
                         border: `1px solid ${file.working_dir === 'D' ? 'rgba(239,68,68,0.3)' : 'rgba(16,185,129,0.3)'}`
                       }}
@@ -425,10 +445,25 @@ export const GitPanel: React.FC = () => {
             padding: 16
           }}
         >
-          <h4 style={{ margin: '0 0 14px 0', fontSize: 12, color: 'var(--arix-text-secondary)', fontWeight: 700 }}>
+          <h4
+            style={{
+              margin: '0 0 14px 0',
+              fontSize: 12,
+              color: 'var(--arix-text-secondary)',
+              fontWeight: 700
+            }}
+          >
             Recent Commits
           </h4>
-          <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div
+            style={{
+              flex: 1,
+              overflowY: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 10
+            }}
+          >
             {commits.map((c) => (
               <div
                 key={c.hash}

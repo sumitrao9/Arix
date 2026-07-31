@@ -1,5 +1,18 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react'
-import { Zap, Play, Pause, Plus, Trash2, GitBranch, Mail, Clock, CheckSquare, RefreshCw, AlertTriangle, Layers } from 'lucide-react'
+import {
+  Zap,
+  Play,
+  Pause,
+  Plus,
+  Trash2,
+  GitBranch,
+  Mail,
+  Clock,
+  CheckSquare,
+  RefreshCw,
+  AlertTriangle,
+  Layers
+} from 'lucide-react'
 import toast from 'react-hot-toast'
 
 interface NodePosition {
@@ -114,7 +127,7 @@ export const AutomationsPanel: React.FC = () => {
   useEffect(() => {
     const fetchDbLogs = async () => {
       try {
-        const jobs = await (window as any).electron?.ipcRenderer.invoke('jobs:list') || []
+        const jobs = (await (window as any).electron?.ipcRenderer.invoke('jobs:list')) || []
         const formattedLogs = jobs.map((job: any) => {
           const timeStr = new Date(job.runAt).toLocaleTimeString()
           return `[${timeStr}] Job '${job.type}' ${job.status.toUpperCase()} (Attempts: ${job.attempts})`
@@ -612,10 +625,27 @@ export const AutomationsPanel: React.FC = () => {
                 gap: 6
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, fontWeight: 700, color: '#f87171' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: '#f87171'
+                }}
+              >
                 <AlertTriangle size={12} /> FAILED AUTOMATIONS ({failedJobs.length})
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 110, overflowY: 'auto' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  maxHeight: 110,
+                  overflowY: 'auto'
+                }}
+              >
                 {failedJobs.map((job) => (
                   <div
                     key={job.id}
@@ -629,9 +659,18 @@ export const AutomationsPanel: React.FC = () => {
                       fontSize: 10
                     }}
                   >
-                    <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 160 }}>
+                    <div
+                      style={{
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        maxWidth: 160
+                      }}
+                    >
                       <div style={{ fontWeight: 600, color: '#fff' }}>{job.leadName}</div>
-                      <div style={{ color: 'var(--arix-text-secondary)', fontSize: 9 }}>{job.error}</div>
+                      <div style={{ color: 'var(--arix-text-secondary)', fontSize: 9 }}>
+                        {job.error}
+                      </div>
                     </div>
                     <button
                       onClick={() => handleRetryJob(job.id, job.leadName)}
@@ -761,7 +800,13 @@ export const AutomationsPanel: React.FC = () => {
               </div>
               <button
                 onClick={() => setShowMergeModal(false)}
-                style={{ background: 'none', border: 'none', color: 'var(--arix-text-secondary)', cursor: 'pointer', fontSize: 16 }}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--arix-text-secondary)',
+                  cursor: 'pointer',
+                  fontSize: 16
+                }}
               >
                 ✕
               </button>
@@ -769,14 +814,26 @@ export const AutomationsPanel: React.FC = () => {
 
             <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-secondary)' }}>
-                The SQLite fuzzy deduplication engine detected matching lead profiles. Review the proposed merge below:
+                The SQLite fuzzy deduplication engine detected matching lead profiles. Review the
+                proposed merge below:
               </p>
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 {/* Lead A */}
-                <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--arix-border)', borderRadius: 8, padding: 12 }}>
-                  <span style={{ fontSize: 9, color: 'var(--arix-accent)', fontWeight: 700 }}>RECORD A (KEEP)</span>
-                  <h4 style={{ margin: '4px 0 8px', fontSize: 13, color: '#fff' }}>Acme Corp Ltd</h4>
+                <div
+                  style={{
+                    background: 'rgba(255,255,255,0.02)',
+                    border: '1px solid var(--arix-border)',
+                    borderRadius: 8,
+                    padding: 12
+                  }}
+                >
+                  <span style={{ fontSize: 9, color: 'var(--arix-accent)', fontWeight: 700 }}>
+                    RECORD A (KEEP)
+                  </span>
+                  <h4 style={{ margin: '4px 0 8px', fontSize: 13, color: '#fff' }}>
+                    Acme Corp Ltd
+                  </h4>
                   <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <div>🌐 website: acme.com</div>
                     <div>📞 phone: +1 555-0199</div>
@@ -785,8 +842,17 @@ export const AutomationsPanel: React.FC = () => {
                 </div>
 
                 {/* Lead B */}
-                <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid var(--arix-border)', borderRadius: 8, padding: 12 }}>
-                  <span style={{ fontSize: 9, color: '#ef4444', fontWeight: 700 }}>RECORD B (MERGE)</span>
+                <div
+                  style={{
+                    background: 'rgba(255,255,255,0.02)',
+                    border: '1px solid var(--arix-border)',
+                    borderRadius: 8,
+                    padding: 12
+                  }}
+                >
+                  <span style={{ fontSize: 9, color: '#ef4444', fontWeight: 700 }}>
+                    RECORD B (MERGE)
+                  </span>
                   <h4 style={{ margin: '4px 0 8px', fontSize: 13, color: '#fff' }}>Acme Corp</h4>
                   <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <div>🌐 website: www.acme.com</div>
@@ -796,9 +862,27 @@ export const AutomationsPanel: React.FC = () => {
                 </div>
               </div>
 
-              <div style={{ background: 'rgba(16,185,129,0.05)', border: '1px solid rgba(16,185,129,0.15)', borderRadius: 8, padding: 12 }}>
-                <span style={{ fontSize: 10, fontWeight: 700, color: '#10b981' }}>✓ MERGED TARGET PREVIEW</span>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 11, marginTop: 6, color: '#e2e0ed' }}>
+              <div
+                style={{
+                  background: 'rgba(16,185,129,0.05)',
+                  border: '1px solid rgba(16,185,129,0.15)',
+                  borderRadius: 8,
+                  padding: 12
+                }}
+              >
+                <span style={{ fontSize: 10, fontWeight: 700, color: '#10b981' }}>
+                  ✓ MERGED TARGET PREVIEW
+                </span>
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: 8,
+                    fontSize: 11,
+                    marginTop: 6,
+                    color: '#e2e0ed'
+                  }}
+                >
                   <div>Name: Acme Corp Ltd</div>
                   <div>Phone: +1 555-0199</div>
                   <div>Website: acme.com</div>

@@ -1,4 +1,5 @@
 import { session } from 'electron'
+import { AdblockService } from './services/adblock'
 
 export interface ProxyCreds {
   host: string
@@ -12,11 +13,19 @@ export class SessionManager {
   private proxyCredentials: Map<string, ProxyCreds> = new Map()
 
   getSession(profileId: string = 'default'): Electron.Session {
-    if (profileId === 'default') return session.defaultSession
+    if (profileId === 'default') {
+      const ses = session.defaultSession
+      if (!this.sessions.has('default')) {
+        this.sessions.set('default', ses)
+        AdblockService.enableBlocking(ses)
+      }
+      return ses
+    }
     if (this.sessions.has(profileId)) return this.sessions.get(profileId)!
 
     const newSession = session.fromPartition(`persist:${profileId}`)
     this.sessions.set(profileId, newSession)
+    AdblockService.enableBlocking(newSession)
     return newSession
   }
 
@@ -42,7 +51,7 @@ export class SessionManager {
 
     if (config.proxy && config.proxy.enabled && config.proxy.host && config.proxy.port) {
       const { protocol = 'http', host, port, username, password } = config.proxy
-      
+
       // Store credentials for login handler
       if (username || password) {
         this.proxyCredentials.set(profileId, { host, port, username, password })
@@ -63,4 +72,3 @@ export class SessionManager {
     return this.proxyCredentials.get(profileId)
   }
 }
-

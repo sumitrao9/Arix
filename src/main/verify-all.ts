@@ -69,7 +69,6 @@ async function runVerification() {
     console.log(`  • Saved Workspaces: ${allWorkspaces.length}`)
     console.log(`  • Registered Email Inbox Accounts: ${allAccounts.length}`)
     console.log(`  • Total Queue Jobs: ${allJobs.length}`)
-
   } catch (e: any) {
     console.log(`  ❌ Database verification failed: ${e.message}`)
     errors++
@@ -102,7 +101,7 @@ async function runVerification() {
     console.log(`  VERIFICATION FAILED with ${errors} Error(s) and ${warnings} Warning(s)`)
   }
   console.log('==================================================')
-  
+
   process.exit(errors === 0 ? 0 : 1)
 }
 

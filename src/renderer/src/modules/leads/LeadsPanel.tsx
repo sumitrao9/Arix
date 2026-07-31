@@ -31,8 +31,86 @@ export const LeadsPanel: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedLead, setSelectedLead] = useState<any | null>(null)
+  const [isCheckingHealth, setIsCheckingHealth] = useState(false)
+  const [isCapturingScreenshot, setIsCapturingScreenshot] = useState(false)
 
   const [leadTimelineEmails, setLeadTimelineEmails] = useState<any[]>([])
+
+  const handleCaptureScreenshot = async () => {
+    if (!selectedLead || !selectedLead.website) return
+    setIsCapturingScreenshot(true)
+    try {
+      // @ts-ignore
+      const res = await window.electron?.ipcRenderer.invoke('leads:captureScreenshot', {
+        leadId: selectedLead.id,
+        website: selectedLead.website
+      })
+      if (res.success) {
+        toast.success('Screenshot captured successfully!')
+        loadLeads()
+      } else {
+        toast.error(res.error || 'Failed to capture screenshot')
+      }
+    } catch (e: any) {
+      toast.error('Screenshot error: ' + e.message)
+    } finally {
+      setIsCapturingScreenshot(false)
+    }
+  }
+
+  const checkLeadWebsiteHealth = async () => {
+    if (!selectedLead || !selectedLead.website) return
+    setIsCheckingHealth(true)
+    try {
+      // @ts-ignore
+      const res = await window.electron?.ipcRenderer.invoke('health:checkWebsite', {
+        url: selectedLead.website
+      })
+
+      let customFields = {}
+      try {
+        customFields = selectedLead.customFields ? JSON.parse(selectedLead.customFields) : {}
+      } catch {}
+
+      const nextCustomFields = {
+        ...customFields,
+        websiteHealth: {
+          ok: res.ok,
+          status: res.status,
+          responseTime: res.responseTime,
+          lastChecked: res.lastChecked,
+          error: res.error || null
+        }
+      }
+
+      let histArr: any[] = []
+      try {
+        histArr = JSON.parse(selectedLead.history || '[]')
+      } catch {
+        histArr = []
+      }
+      histArr.push({
+        event: `Website Uptime Checked: ${res.ok ? 'Online' : 'Offline'} (Response: ${res.responseTime}ms)`,
+        timestamp: Date.now()
+      })
+
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('leads:update', {
+        leadId: selectedLead.id,
+        updateData: {
+          customFields: JSON.stringify(nextCustomFields),
+          history: JSON.stringify(histArr)
+        }
+      })
+
+      toast.success(res.ok ? 'Website is Online!' : 'Website is Offline/Error')
+      loadLeads()
+    } catch (e: any) {
+      toast.error('Health check failed: ' + e.message)
+    } finally {
+      setIsCheckingHealth(false)
+    }
+  }
 
   let auditLogsFromSelection: any[] = []
   if (selectedLead && selectedLead.history) {
@@ -341,7 +419,9 @@ export const LeadsPanel: React.FC = () => {
         // @ts-ignore
         const res = await window.electron?.ipcRenderer.invoke('leads:importCSV', { content })
         if (res.success) {
-          toast.success(`Successfully imported ${res.imported} leads! (Skipped ${res.skipped} duplicates)`)
+          toast.success(
+            `Successfully imported ${res.imported} leads! (Skipped ${res.skipped} duplicates)`
+          )
           loadLeads()
         } else {
           toast.error(res.error || 'Failed to import CSV')
@@ -360,7 +440,18 @@ export const LeadsPanel: React.FC = () => {
       return
     }
 
-    const headers = ['Business Name', 'Category', 'Website', 'Phone', 'Email', 'Address', 'Rating', 'Reviews', 'Priority', 'Status']
+    const headers = [
+      'Business Name',
+      'Category',
+      'Website',
+      'Phone',
+      'Email',
+      'Address',
+      'Rating',
+      'Reviews',
+      'Priority',
+      'Status'
+    ]
     const csvContent = [
       headers.join(','),
       ...leads.map((l) =>
@@ -398,10 +489,11 @@ export const LeadsPanel: React.FC = () => {
     if (lead.email) {
       try {
         // @ts-ignore
-        const allMsgs = await window.electron?.ipcRenderer.invoke('threads:list') || []
-        const matched = allMsgs.filter((m: any) => 
-          (m.fromAddr && m.fromAddr.toLowerCase().includes(lead.email.toLowerCase())) ||
-          (m.toAddr && m.toAddr.toLowerCase().includes(lead.email.toLowerCase()))
+        const allMsgs = (await window.electron?.ipcRenderer.invoke('threads:list')) || []
+        const matched = allMsgs.filter(
+          (m: any) =>
+            (m.fromAddr && m.fromAddr.toLowerCase().includes(lead.email.toLowerCase())) ||
+            (m.toAddr && m.toAddr.toLowerCase().includes(lead.email.toLowerCase()))
         )
         setLeadTimelineEmails(matched)
       } catch (e) {}
@@ -735,9 +827,14 @@ export const LeadsPanel: React.FC = () => {
               const loadId = toast.loading('Running bulk MX DNS lookup validations...')
               try {
                 // @ts-ignore
-                const res = await window.electron?.ipcRenderer.invoke('leads:validateEmails', { leadIds: selectedLeadIds })
+                const res = await window.electron?.ipcRenderer.invoke('leads:validateEmails', {
+                  leadIds: selectedLeadIds
+                })
                 if (res.success) {
-                  toast.success(`Validated emails! Tagged ${res.updated} invalid emails with 'Bad Email'`, { id: loadId })
+                  toast.success(
+                    `Validated emails! Tagged ${res.updated} invalid emails with 'Bad Email'`,
+                    { id: loadId }
+                  )
                   loadLeads()
                   setSelectedLeadIds([])
                 } else {
@@ -1398,11 +1495,215 @@ export const LeadsPanel: React.FC = () => {
               </button>
             </div>
 
+            {/* Website Health Check Status Card */}
+            {(() => {
+              let customFields: any = {}
+              try {
+                customFields = selectedLead.customFields
+                  ? JSON.parse(selectedLead.customFields)
+                  : {}
+              } catch {}
+              const websiteHealth = customFields.websiteHealth
+
+              return (
+                <div
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.02)',
+                    border: '1px solid rgba(255, 255, 255, 0.06)',
+                    borderRadius: 8,
+                    padding: 12,
+                    fontSize: 11,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                    marginTop: 8
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontWeight: 700,
+                        color: 'var(--arix-accent)',
+                        fontSize: 10,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.5px'
+                      }}
+                    >
+                      🌐 Website Health
+                    </span>
+                    {selectedLead.website ? (
+                      <button
+                        onClick={checkLeadWebsiteHealth}
+                        disabled={isCheckingHealth}
+                        style={{
+                          background: 'rgba(99, 102, 241, 0.15)',
+                          border: '1px solid rgba(99, 102, 241, 0.3)',
+                          color: '#a5b4fc',
+                          padding: '3px 8px',
+                          borderRadius: 4,
+                          fontSize: 9,
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {isCheckingHealth ? 'Checking...' : 'Check Now'}
+                      </button>
+                    ) : (
+                      <span style={{ color: 'var(--arix-text-secondary)', fontSize: 9 }}>
+                        No Website URL
+                      </span>
+                    )}
+                  </div>
+                  {websiteHealth ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            background: websiteHealth.ok ? '#22c55e' : '#ef4444'
+                          }}
+                        />
+                        <span
+                          style={{
+                            fontWeight: 600,
+                            color: websiteHealth.ok ? '#22c55e' : '#ef4444'
+                          }}
+                        >
+                          {websiteHealth.ok ? 'Online' : 'Offline / Error'}
+                        </span>
+                        {websiteHealth.status > 0 && (
+                          <span style={{ color: 'var(--arix-text-secondary)', marginLeft: 4 }}>
+                            (HTTP {websiteHealth.status})
+                          </span>
+                        )}
+                      </div>
+                      {websiteHealth.responseTime > 0 && (
+                        <div style={{ color: 'var(--arix-text-secondary)' }}>
+                          Response Time:{' '}
+                          <strong style={{ color: '#fff' }}>{websiteHealth.responseTime} ms</strong>
+                        </div>
+                      )}
+                      {websiteHealth.error && (
+                        <div
+                          style={{ color: '#fca5a5', fontStyle: 'italic', wordBreak: 'break-all' }}
+                        >
+                          Err: {websiteHealth.error}
+                        </div>
+                      )}
+                      <div style={{ fontSize: 9, color: 'var(--arix-text-secondary)' }}>
+                        Last checked: {new Date(websiteHealth.lastChecked).toLocaleString()}
+                      </div>
+                    </div>
+                  ) : (
+                    <span style={{ color: 'var(--arix-text-secondary)', fontStyle: 'italic' }}>
+                      Website connectivity status has not been tested.
+                    </span>
+                  )}
+                </div>
+              )
+            })()}
+
+            {/* Website Screenshot Preview Card */}
+            {(() => {
+              const screenshotPath = selectedLead.screenshotPath
+
+              return (
+                <div
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.02)',
+                    border: '1px solid rgba(255, 255, 255, 0.06)',
+                    borderRadius: 8,
+                    padding: 12,
+                    fontSize: 11,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                    marginTop: 8
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontWeight: 700,
+                        color: 'var(--arix-accent)',
+                        fontSize: 10,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.5px'
+                      }}
+                    >
+                      📸 Website Preview
+                    </span>
+                    {selectedLead.website ? (
+                      <button
+                        onClick={handleCaptureScreenshot}
+                        disabled={isCapturingScreenshot}
+                        style={{
+                          background: 'rgba(99, 102, 241, 0.15)',
+                          border: '1px solid rgba(99, 102, 241, 0.3)',
+                          color: '#a5b4fc',
+                          padding: '3px 8px',
+                          borderRadius: 4,
+                          fontSize: 9,
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        {isCapturingScreenshot
+                          ? 'Capturing...'
+                          : screenshotPath
+                            ? 'Regenerate'
+                            : 'Capture'}
+                      </button>
+                    ) : (
+                      <span style={{ color: 'var(--arix-text-secondary)', fontSize: 9 }}>
+                        No Website URL
+                      </span>
+                    )}
+                  </div>
+                  {screenshotPath ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <img
+                        src={screenshotPath}
+                        alt="Website Preview"
+                        style={{
+                          width: '100%',
+                          height: 'auto',
+                          borderRadius: 6,
+                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                          background: '#000'
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <span style={{ color: 'var(--arix-text-secondary)', fontStyle: 'italic' }}>
+                      No website preview captured yet.
+                    </span>
+                  )}
+                </div>
+              )
+            })()}
+
             {/* AI Enrichment & Tech Audit Observations Card */}
             {(() => {
               let customFields: any = {}
               try {
-                customFields = selectedLead.customFields ? JSON.parse(selectedLead.customFields) : {}
+                customFields = selectedLead.customFields
+                  ? JSON.parse(selectedLead.customFields)
+                  : {}
               } catch {}
               const websiteQuality = customFields.websiteQuality || {}
               const aiEnrichment = customFields.aiEnrichment || {}
@@ -1423,8 +1724,22 @@ export const LeadsPanel: React.FC = () => {
                     marginTop: 8
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontWeight: 700, color: 'var(--arix-accent)', fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontWeight: 700,
+                        color: 'var(--arix-accent)',
+                        fontSize: 10,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.5px'
+                      }}
+                    >
                       ✨ AI Tech Audit
                     </span>
                     {aiEnrichment.techStack && (
@@ -1444,24 +1759,67 @@ export const LeadsPanel: React.FC = () => {
                   </div>
 
                   {aiEnrichment.personalizedObservation && (
-                    <div style={{ background: 'rgba(0,0,0,0.2)', padding: 8, borderRadius: 6, borderLeft: '2px solid var(--arix-accent)' }}>
-                      <div style={{ color: 'var(--arix-text-secondary)', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>PERSONALIZED OUTREACH HOOK:</div>
-                      <span style={{ color: '#fff', fontStyle: 'italic', lineHeight: 1.4 }}>"{aiEnrichment.personalizedObservation}"</span>
+                    <div
+                      style={{
+                        background: 'rgba(0,0,0,0.2)',
+                        padding: 8,
+                        borderRadius: 6,
+                        borderLeft: '2px solid var(--arix-accent)'
+                      }}
+                    >
+                      <div
+                        style={{
+                          color: 'var(--arix-text-secondary)',
+                          fontSize: 9,
+                          fontWeight: 600,
+                          marginBottom: 2
+                        }}
+                      >
+                        PERSONALIZED OUTREACH HOOK:
+                      </div>
+                      <span style={{ color: '#fff', fontStyle: 'italic', lineHeight: 1.4 }}>
+                        "{aiEnrichment.personalizedObservation}"
+                      </span>
                     </div>
                   )}
 
                   {websiteQuality.checked && (
                     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 2 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: websiteQuality.hasSSL ? '#22c55e' : '#f59e0b' }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          color: websiteQuality.hasSSL ? '#22c55e' : '#f59e0b'
+                        }}
+                      >
                         <span style={{ fontSize: 12 }}>{websiteQuality.hasSSL ? '🛡️' : '⚠️'}</span>
                         <span>{websiteQuality.hasSSL ? 'SSL Secure' : 'No SSL'}</span>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: websiteQuality.isMobileFriendly ? '#22c55e' : '#f59e0b' }}>
-                        <span style={{ fontSize: 12 }}>{websiteQuality.isMobileFriendly ? '📱' : '⚠️'}</span>
-                        <span>{websiteQuality.isMobileFriendly ? 'Mobile Ready' : 'Mobile Issue'}</span>
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          color: websiteQuality.isMobileFriendly ? '#22c55e' : '#f59e0b'
+                        }}
+                      >
+                        <span style={{ fontSize: 12 }}>
+                          {websiteQuality.isMobileFriendly ? '📱' : '⚠️'}
+                        </span>
+                        <span>
+                          {websiteQuality.isMobileFriendly ? 'Mobile Ready' : 'Mobile Issue'}
+                        </span>
                       </div>
                       {websiteQuality.speed && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: websiteQuality.speed === 'PASS' ? '#22c55e' : '#ef4444' }}>
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            color: websiteQuality.speed === 'PASS' ? '#22c55e' : '#ef4444'
+                          }}
+                        >
                           <span style={{ fontSize: 12 }}>⏱️</span>
                           <span>Speed: {websiteQuality.speed}</span>
                         </div>
@@ -1471,10 +1829,26 @@ export const LeadsPanel: React.FC = () => {
 
                   {aiEnrichment.painPoints && aiEnrichment.painPoints.length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      <div style={{ color: 'var(--arix-text-secondary)', fontSize: 9, fontWeight: 600 }}>DETECTED OPPORTUNITIES:</div>
+                      <div
+                        style={{
+                          color: 'var(--arix-text-secondary)',
+                          fontSize: 9,
+                          fontWeight: 600
+                        }}
+                      >
+                        DETECTED OPPORTUNITIES:
+                      </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                         {aiEnrichment.painPoints.map((pt: string, idx: number) => (
-                          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#fca5a5' }}>
+                          <div
+                            key={idx}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              color: '#fca5a5'
+                            }}
+                          >
                             <span>•</span>
                             <span>{pt}</span>
                           </div>
@@ -1515,7 +1889,7 @@ export const LeadsPanel: React.FC = () => {
               >
                 {(() => {
                   const items: any[] = []
-                  
+
                   // Add audit logs
                   auditLogs.forEach((log: any) => {
                     items.push({
@@ -1577,19 +1951,34 @@ export const LeadsPanel: React.FC = () => {
                           width: 10,
                           height: 10,
                           borderRadius: '50%',
-                          background: item.type === 'email' ? 'var(--arix-accent)' : item.type === 'log' ? '#eab308' : '#3b82f6',
+                          background:
+                            item.type === 'email'
+                              ? 'var(--arix-accent)'
+                              : item.type === 'log'
+                                ? '#eab308'
+                                : '#3b82f6',
                           marginTop: 3,
                           flexShrink: 0
                         }}
                       />
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>{item.title}</span>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>
+                          {item.title}
+                        </span>
                         {item.desc && (
-                          <span style={{ fontSize: 9, color: 'var(--arix-text-secondary)', marginTop: 1 }}>
+                          <span
+                            style={{
+                              fontSize: 9,
+                              color: 'var(--arix-text-secondary)',
+                              marginTop: 1
+                            }}
+                          >
                             {item.desc}
                           </span>
                         )}
-                        <span style={{ fontSize: 8, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
+                        <span
+                          style={{ fontSize: 8, color: 'var(--arix-text-secondary)', marginTop: 2 }}
+                        >
                           {new Date(item.timestamp).toLocaleString()}
                         </span>
                       </div>
@@ -1631,7 +2020,16 @@ export const LeadsPanel: React.FC = () => {
               </div>
               {selectedLead.screenshotPath && (
                 <div style={{ marginTop: 8 }}>
-                  <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginBottom: 4, fontWeight: 500 }}>WEBSITE PREVIEW</div>
+                  <div
+                    style={{
+                      fontSize: 10,
+                      color: 'var(--arix-text-secondary)',
+                      marginBottom: 4,
+                      fontWeight: 500
+                    }}
+                  >
+                    WEBSITE PREVIEW
+                  </div>
                   <img
                     src={selectedLead.screenshotPath}
                     alt="Website Screenshot Preview"

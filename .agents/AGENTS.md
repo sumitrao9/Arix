@@ -11,6 +11,11 @@ This document provides context on the Arix architecture, technology stack, codin
 3. **Styling**: Vanilla CSS for components and tokens (`src/renderer/src/styles/`), structured layouts, responsive resizing, and Glassmorphism aesthetics.
 4. **Docking System**: `dockview-react` manages multi-panel dock layout inside `DockLayout.tsx`.
 
+> [!IMPORTANT]
+> **Arix is a standalone desktop application (Electron)**. It is NOT a browser extension, web page, or Chrome-only web app. 
+> - Always remember that it has full native desktop capabilities (file system, child processes, OS-level encryption).
+> - Since it uses a local SQLite database (`better-sqlite3`), running multiple instances will lock the database file and cause startup crash loops. Always kill stray `electron` processes before launching a dev environment.
+
 ---
 
 ## 📁 Key Directories & Modules

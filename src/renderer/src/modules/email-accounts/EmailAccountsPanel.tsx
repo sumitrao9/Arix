@@ -128,7 +128,8 @@ export const EmailAccountsPanel: React.FC = () => {
 
       // Load sent messages
       try {
-        const sentList = (await (window as any).electron?.ipcRenderer.invoke('messages:listSent')) || []
+        const sentList =
+          (await (window as any).electron?.ipcRenderer.invoke('messages:listSent')) || []
         setSentMessages(sentList)
       } catch {}
 
@@ -316,7 +317,16 @@ export const EmailAccountsPanel: React.FC = () => {
         <button style={tabStyle('sent')} onClick={() => setActiveTab('sent')}>
           <Send size={14} /> Sent
           {sentMessages.length > 0 && (
-            <span style={{ background: 'rgba(99,102,241,0.5)', color: '#fff', borderRadius: 10, padding: '0 5px', fontSize: 9, fontWeight: 700 }}>
+            <span
+              style={{
+                background: 'rgba(99,102,241,0.5)',
+                color: '#fff',
+                borderRadius: 10,
+                padding: '0 5px',
+                fontSize: 9,
+                fontWeight: 700
+              }}
+            >
               {sentMessages.length}
             </span>
           )}
@@ -682,7 +692,14 @@ export const EmailAccountsPanel: React.FC = () => {
             </div>
             <div style={{ flex: 1, overflowY: 'auto' }}>
               {sentMessages.length === 0 ? (
-                <div style={{ padding: 20, textAlign: 'center', fontSize: 12, color: 'var(--arix-text-secondary)' }}>
+                <div
+                  style={{
+                    padding: 20,
+                    textAlign: 'center',
+                    fontSize: 12,
+                    color: 'var(--arix-text-secondary)'
+                  }}
+                >
                   No sent messages found.
                 </div>
               ) : (
@@ -705,18 +722,47 @@ export const EmailAccountsPanel: React.FC = () => {
                       transition: 'all 0.15s'
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 160 }}>
+                    <div
+                      style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: '#fff',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          maxWidth: 160
+                        }}
+                      >
                         To: {msg.toAddr}
                       </span>
                       <span style={{ fontSize: 9, color: 'var(--arix-text-secondary)' }}>
                         {new Date(msg.at).toLocaleDateString()}
                       </span>
                     </div>
-                    <div style={{ fontSize: 11, color: '#e2e0ed', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: '#e2e0ed',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
                       {msg.subject || '(No Subject)'}
                     </div>
-                    <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: 'var(--arix-text-secondary)',
+                        marginTop: 3,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
                       {msg.snippet || msg.bodyText}
                     </div>
                   </div>
@@ -738,9 +784,20 @@ export const EmailAccountsPanel: React.FC = () => {
             }}
           >
             {selectedThread && (selectedThread as any).toAddr ? (
-              <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16, height: '100%', overflowY: 'auto' }}>
+              <div
+                style={{
+                  padding: 20,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 16,
+                  height: '100%',
+                  overflowY: 'auto'
+                }}
+              >
                 <div>
-                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{selectedThread.subject || '(No Subject)'}</h3>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                    {selectedThread.subject || '(No Subject)'}
+                  </h3>
                   <div style={{ fontSize: 12, color: 'var(--arix-text-secondary)', marginTop: 8 }}>
                     <strong>To:</strong> {selectedThread.from}
                   </div>
@@ -749,12 +806,29 @@ export const EmailAccountsPanel: React.FC = () => {
                   </div>
                 </div>
                 <div style={{ width: '100%', height: 1, background: 'var(--arix-border)' }} />
-                <div style={{ whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.6, color: '#e2e0ed' }}>
+                <div
+                  style={{
+                    whiteSpace: 'pre-wrap',
+                    fontSize: 13,
+                    lineHeight: 1.6,
+                    color: '#e2e0ed'
+                  }}
+                >
                   {(selectedThread as any).bodyText || selectedThread.snippet}
                 </div>
               </div>
             ) : (
-              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyItems: 'center', justifyContent: 'center', color: 'var(--arix-text-secondary)', fontSize: 13 }}>
+              <div
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--arix-text-secondary)',
+                  fontSize: 13
+                }}
+              >
                 Select a sent message to view details
               </div>
             )}

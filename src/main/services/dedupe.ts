@@ -13,19 +13,19 @@ export function computeSimilarity(s1: string, s2: string): number {
 
   const len1 = str1.length
   const len2 = str2.length
-  
+
   // Maximum distance between matching characters
   const matchWindow = Math.max(0, Math.floor(Math.max(len1, len2) / 2) - 1)
-  
+
   const matches1 = new Array(len1).fill(false)
   const matches2 = new Array(len2).fill(false)
-  
+
   let m = 0 // matches
-  
+
   for (let i = 0; i < len1; i++) {
     const start = Math.max(0, i - matchWindow)
     const end = Math.min(len2, i + matchWindow + 1)
-    
+
     for (let j = start; j < end; j++) {
       if (!matches2[j] && str1[i] === str2[j]) {
         matches1[i] = true
@@ -35,9 +35,9 @@ export function computeSimilarity(s1: string, s2: string): number {
       }
     }
   }
-  
+
   if (m === 0) return 0.0
-  
+
   // Count transpositions
   let t = 0
   let k = 0
@@ -49,9 +49,9 @@ export function computeSimilarity(s1: string, s2: string): number {
     }
   }
   t = t / 2
-  
+
   const jaro = (m / len1 + m / len2 + (m - t) / m) / 3.0
-  
+
   // Winkler modification (scaling factor 0.1, max 4 prefix characters)
   let prefix = 0
   for (let i = 0; i < Math.min(4, len1, len2); i++) {
@@ -61,7 +61,7 @@ export function computeSimilarity(s1: string, s2: string): number {
       break
     }
   }
-  
+
   return jaro + prefix * 0.1 * (1.0 - jaro)
 }
 

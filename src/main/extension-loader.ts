@@ -7,7 +7,8 @@ export async function loadUnpackedExtension() {
   })
   if (canceled || !filePaths[0]) return { success: false }
   try {
-    const ext = await session.defaultSession.extensions.loadExtension(filePaths[0], {
+    // Electron loadExtension is available directly on the session instance
+    const ext = await session.defaultSession.loadExtension(filePaths[0], {
       allowFileAccess: true
     })
     return { success: true, name: ext.name, id: ext.id }

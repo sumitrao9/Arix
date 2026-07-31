@@ -1,5 +1,4 @@
 import robotsParser from 'robots-parser'
-import Sitemapper from 'sitemapper'
 import { safeFetchHtml } from './enricher'
 
 export interface CrawlPlan {
@@ -25,12 +24,11 @@ export async function getRobotsRules(domain: string): Promise<any | null> {
   }
 }
 
-/**
- * Extract URLs from the sitemap using sitemapper
- */
 export async function getSitemapUrls(domain: string): Promise<string[]> {
   try {
-    const sitemapper = new Sitemapper({
+    // Dynamically import sitemapper because it is packaged as an ESM module
+    const SitemapperClass = (await import('sitemapper')).default
+    const sitemapper = new SitemapperClass({
       url: `https://${domain}/sitemap.xml`,
       timeout: 5000
     })
