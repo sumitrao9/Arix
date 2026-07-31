@@ -193,12 +193,13 @@ export async function enrichLeadData(leadId: string): Promise<void> {
   const openRouterKey = (store.get('arix-openrouter-api-key') as string) || process.env.OPENROUTER_API_KEY
   const openAiKey = (store.get('arix-openai-api-key') as string) || process.env.OPENAI_API_KEY
 
-  if (html && (openRouterKey || openAiKey)) {
-    try {
-      console.log(`[Enricher] Extracting dynamic pain points & tech observations via AI for: ${lead.businessName}`)
-      const textSample = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '').slice(0, 3500)
-      
-      const prompt = `Analyze this raw website homepage text snippet for a business named "${lead.businessName}":
+  if (html) {
+    if (openRouterKey || openAiKey) {
+      try {
+        console.log(`[Enricher] Extracting dynamic pain points & tech observations via AI for: ${lead.businessName}`)
+        const textSample = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '').slice(0, 3500)
+        
+        const prompt = `Analyze this raw website homepage text snippet for a business named "${lead.businessName}":
 ---
 ${textSample}
 ---
@@ -210,47 +211,80 @@ Identify:
 
 Return a JSON object containing exactly three keys: "techStack", "painPoints" (an array of strings), and "personalizedObservation" (a string). Return raw JSON string only without markdown formatting.`
 
-      let url = 'https://api.openai.com/v1/chat/completions'
-      let headers: Record<string, string> = {
-        'Content-Type': 'application/json'
-      }
-      let requestBody: any = {
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.5
-      }
-
-      if (openRouterKey) {
-        url = 'https://openrouter.ai/api/v1/chat/completions'
-        headers['Authorization'] = `Bearer ${openRouterKey}`
-        headers['HTTP-Referer'] = 'https://arix.local'
-        headers['X-Title'] = 'Arix Personal OS'
-        requestBody.model = 'meta-llama/llama-3-8b-instruct:free'
-      } else {
-        headers['Authorization'] = `Bearer ${openAiKey}`
-        requestBody.model = 'gpt-4o-mini'
-        requestBody.response_format = { type: 'json_object' }
-      }
-
-      const response = await fetch(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(requestBody)
-      })
-
-      const data: any = await response.json()
-      const contentText = data.choices?.[0]?.message?.content || '{}'
-      const cleanJsonStr = contentText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim()
-      const content = JSON.parse(cleanJsonStr)
-
-      if (content.techStack || content.painPoints || content.personalizedObservation) {
-        customFields.aiEnrichment = {
-          techStack: content.techStack || 'Unknown',
-          painPoints: content.painPoints || [],
-          personalizedObservation: content.personalizedObservation || ''
+        let url = 'https://api.openai.com/v1/chat/completions'
+        let headers: Record<string, string> = {
+          'Content-Type': 'application/json'
         }
+        let requestBody: any = {
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.5
+        }
+
+        if (openRouterKey) {
+          url = 'https://openrouter.ai/api/v1/chat/completions'
+          headers['Authorization'] = `Bearer ${openRouterKey}`
+          headers['HTTP-Referer'] = 'https://arix.local'
+          headers['X-Title'] = 'Arix Personal OS'
+          requestBody.model = 'meta-llama/llama-3-8b-instruct:free'
+        } else {
+          headers['Authorization'] = `Bearer ${openAiKey}`
+          requestBody.model = 'gpt-4o-mini'
+          requestBody.response_format = { type: 'json_object' }
+        }
+
+        const response = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(requestBody)
+        })
+
+        const data: any = await response.json()
+        const contentText = data.choices?.[0]?.message?.content || '{}'
+        const cleanJsonStr = contentText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim()
+        const content = JSON.parse(cleanJsonStr)
+
+        if (content.techStack || content.painPoints || content.personalizedObservation) {
+          customFields.aiEnrichment = {
+            techStack: content.techStack || 'Unknown',
+            painPoints: content.painPoints || [],
+            personalizedObservation: content.personalizedObservation || ''
+          }
+        }
+      } catch (e: any) {
+        console.warn('[Enricher AI] AI website analysis failed:', e.message)
       }
-    } catch (e: any) {
-      console.warn('[Enricher AI] AI website analysis failed:', e.message)
+    }
+
+    // Heuristics fallback parser if AI is unavailable or failed to produce results
+    if (!customFields.aiEnrichment) {
+      console.log(`[Enricher] AI keys missing or failed. Generating local heuristics observations for: ${lead.businessName}`)
+      
+      let detectedStack = 'Custom Application'
+      const htmlLower = html.toLowerCase()
+      if (htmlLower.includes('wp-content') || htmlLower.includes('wordpress')) detectedStack = 'WordPress'
+      else if (htmlLower.includes('shopify.com') || htmlLower.includes('cdn.shopify')) detectedStack = 'Shopify'
+      else if (htmlLower.includes('wix.com')) detectedStack = 'Wix'
+      else if (htmlLower.includes('squarespace')) detectedStack = 'Squarespace'
+      
+      const offlinePainPoints: string[] = []
+      let sentence = ''
+      
+      if (!customFields.websiteQuality.hasSSL) {
+        offlinePainPoints.push('Missing SSL security certificate')
+        sentence = `I noticed your site does not route to HTTPS secure, which could trigger security warnings for potential customers.`
+      } else if (!customFields.websiteQuality.isMobileFriendly) {
+        offlinePainPoints.push('Viewport configuration missing (potential mobile layout issues)')
+        sentence = `I saw your website does not contain mobile viewport tags, which means visitors on smartphones could experience slow or misaligned screens.`
+      } else {
+        offlinePainPoints.push('Lack of prominent call-to-actions (lead capture tools)')
+        sentence = `I noticed your site is built using ${detectedStack}, and we specialize in configuring custom automated lead captures for businesses in the ${lead.category || 'services'} niche.`
+      }
+
+      customFields.aiEnrichment = {
+        techStack: detectedStack,
+        painPoints: offlinePainPoints,
+        personalizedObservation: sentence
+      }
     }
   }
 
