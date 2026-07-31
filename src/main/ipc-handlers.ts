@@ -6,7 +6,16 @@ import { SessionManager } from './session-manager'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
-import { SCRAPE_PAGE_JS } from './pageScraper'
+import {
+  SCRAPE_PAGE_JS,
+  AUTO_SCROLL_JS,
+  HOVER_JS,
+  DETECT_CAPTCHA_JS,
+  UNIVERSAL_SCRAPE_JS,
+  UNIVERSAL_AUTO_SCROLL_JS,
+  UNIVERSAL_NEXT_PAGE_JS,
+  UNIVERSAL_DISMISS_JS
+} from './pageScraper'
 import { db } from './db/client'
 import {
   workspaces,
@@ -62,7 +71,8 @@ export function setupIpcHandlers(
     'history:list', 'history:add', 'history:clear',
     'extension:load',
     'fs:listDirectory', 'fs:readFile', 'fs:writeFile',
-    'browser:scrape', 'browser:readerMode', 'browser:screenshot',
+    'browser:scrape', 'browser:readerMode', 'browser:screenshot', 'browser:autoScrape', 'browser:stopAutoScrape',
+    'messages:listSent',
     'scoring:getRules', 'scoring:saveRules',
     'blacklist:list', 'blacklist:add', 'blacklist:importFile', 'blacklist:delete',
     'jobs:list', 'jobs:retry',
@@ -76,6 +86,7 @@ export function setupIpcHandlers(
     'terminal:create', 'terminal:input', 'terminal:resize', 'terminal:kill',
     'plugin:install', 'plugin:list', 'plugin:uninstall',
     'reports:emailStats',
+    'settings:saveKeys', 'settings:getKeys',
   ]
   for (const ch of ALL_CHANNELS) {
     try { ipcMain.removeHandler(ch) } catch { /* already removed */ }
@@ -381,6 +392,126 @@ export function setupIpcHandlers(
     return tabManager.executeScriptInActiveTab(SCRAPE_PAGE_JS)
   })
 
+  // ─── Google Maps / Universal Auto-Scraper ───────────────────────────
+  // Runs an N-round loop: dismiss-cookies → hover → scroll → extract → save leads.
+  // After each round it emits 'browser:scrapeProgress' with live counts so the
+  // renderer can update a live counter without polling.
+  let autoScrapeActive = false
+
+  ipcMain.handle('browser:stopAutoScrape', async () => {
+    autoScrapeActive = false
+    return { stopped: true }
+  })
+
+  ipcMain.handle('browser:autoScrape', async (event, { maxRounds = 20, delayMs = 2500, useUniversal = false } = {}) => {
+    autoScrapeActive = true
+    const win = tabManager['win'] // access private win ref for renderer messaging
+    const seenNames = new Set<string>()
+    let totalSaved = 0
+    let round = 0
+
+    const emit = (data: object) => {
+      try { win?.webContents?.send('browser:scrapeProgress', data) } catch {}
+    }
+
+    emit({ status: 'started', totalSaved: 0, round: 0 })
+
+    try {
+      // Dismiss cookie banners first
+      await tabManager.executeScriptInActiveTab(UNIVERSAL_DISMISS_JS).catch(() => {})
+      await new Promise(r => setTimeout(r, 800))
+    } catch {}
+
+    while (autoScrapeActive && round < maxRounds) {
+      round++
+      emit({ status: 'running', round, totalSaved })
+
+      // Check for CAPTCHA
+      try {
+        const hasCaptcha = await tabManager.executeScriptInActiveTab(DETECT_CAPTCHA_JS).catch(() => false)
+        if (hasCaptcha) {
+          emit({ status: 'captcha', round, totalSaved, message: 'CAPTCHA detected — please solve it manually and the scraper will resume.' })
+          await new Promise(r => setTimeout(r, 8000))
+          continue
+        }
+      } catch {}
+
+      // Hover over cards to trigger lazy-load
+      try { await tabManager.executeScriptInActiveTab(HOVER_JS) } catch {}
+
+      // Scroll the results panel
+      try {
+        if (useUniversal) {
+          await tabManager.executeScriptInActiveTab(UNIVERSAL_AUTO_SCROLL_JS)
+        } else {
+          await tabManager.executeScriptInActiveTab(AUTO_SCROLL_JS)
+        }
+      } catch {}
+
+      // Extract data from current page state
+      let rows: any[] = []
+      try {
+        const raw = await tabManager.executeScriptInActiveTab(useUniversal ? UNIVERSAL_SCRAPE_JS : SCRAPE_PAGE_JS)
+        rows = Array.isArray(raw) ? raw : (raw?.rows || [])
+      } catch (e: any) {
+        emit({ status: 'error', round, totalSaved, message: e.message })
+      }
+
+      // Save only new leads (dedup by businessName)
+      let roundSaved = 0
+      for (const item of rows) {
+        if (!item.businessName || seenNames.has(item.businessName)) continue
+        seenNames.add(item.businessName)
+        try {
+          const leadId = randomUUID()
+          const dedupeKey = item.email || item.website || `${item.businessName}-${Date.now()}`
+          await db.insert(leads).values({
+            id: leadId,
+            businessName: item.businessName || 'Scraped Business',
+            website: item.website || null,
+            email: item.email || null,
+            phone: item.phone || null,
+            address: item.address || null,
+            category: item.category || null,
+            leadSource: 'auto-scrape',
+            status: 'new',
+            dedupeKey,
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+          })
+          const q = (global as any).jobQueue || new JobQueue()
+          await AutomationService.handleNewLead(leadId, q)
+          
+          roundSaved++
+          totalSaved++
+        } catch {}
+      }
+
+      emit({ status: 'running', round, totalSaved, roundSaved, rowsFound: rows.length })
+
+      // For universal mode, try to navigate to next page if scroll is exhausted
+      if (useUniversal && round > 2) {
+        try {
+          const nextUrl = await tabManager.executeScriptInActiveTab(UNIVERSAL_NEXT_PAGE_JS)
+          if (nextUrl) {
+            emit({ status: 'nextPage', round, totalSaved, url: nextUrl })
+            await tabManager.navigate(tabManager['activeId']!, nextUrl)
+            await new Promise(r => setTimeout(r, delayMs + 1500))
+            await tabManager.executeScriptInActiveTab(UNIVERSAL_DISMISS_JS).catch(() => {})
+          }
+        } catch {}
+      }
+
+      // Randomised delay between rounds
+      const jitter = Math.random() * 800
+      await new Promise(r => setTimeout(r, delayMs + jitter))
+    }
+
+    autoScrapeActive = false
+    emit({ status: 'completed', round, totalSaved })
+    return { success: true, totalSaved, rounds: round }
+  })
+
   ipcMain.handle('browser:readerMode', async () => {
     const READER_JS = `
       (() => {
@@ -504,7 +635,7 @@ export function setupIpcHandlers(
       updatedAt: now
     })
 
-    const queue = new JobQueue()
+    const queue = (global as any).jobQueue || new JobQueue()
     await AutomationService.handleNewLead(id, queue)
 
     return { success: true, id }
@@ -838,10 +969,26 @@ export function setupIpcHandlers(
     return { success: true }
   })
 
+  ipcMain.handle('settings:saveKeys', async (_, { openRouterKey, openAiKey }) => {
+    const store = new Store()
+    if (openRouterKey !== undefined) store.set('arix-openrouter-api-key', openRouterKey)
+    if (openAiKey !== undefined) store.set('arix-openai-api-key', openAiKey)
+    return { success: true }
+  })
+
+  ipcMain.handle('settings:getKeys', async () => {
+    const store = new Store()
+    return {
+      openRouterKey: store.get('arix-openrouter-api-key') || '',
+      openAiKey: store.get('arix-openai-api-key') || ''
+    }
+  })
+
   ipcMain.handle('openai:generateTemplate', async (_, { niche, targetAudience }) => {
     // 1. Prioritize OpenRouter API Key for free model generation
-    const openRouterKey = localStorage.getItem('arix-openrouter-api-key') || process.env.OPENROUTER_API_KEY
-    const openAiKey = localStorage.getItem('arix-openai-api-key') || process.env.OPENAI_API_KEY
+    const store = new Store()
+    const openRouterKey = (store.get('arix-openrouter-api-key') as string) || process.env.OPENROUTER_API_KEY
+    const openAiKey = (store.get('arix-openai-api-key') as string) || process.env.OPENAI_API_KEY
 
     if (!openRouterKey && !openAiKey) {
       // Premium copy fallback if no API keys are specified
@@ -1064,6 +1211,11 @@ export function setupIpcHandlers(
 
   ipcMain.handle('messages:list', async (_, { threadId }) => {
     return await db.select().from(messages).where(eqDrizzle(messages.threadId, threadId))
+  })
+
+  ipcMain.handle('messages:listSent', async () => {
+    const { eq: eqD } = require('drizzle-orm')
+    return await db.select().from(messages).where(eqD(messages.direction, 'outbound'))
   })
 
   ipcMain.handle('email-accounts:sync', async (_, { accountId }) => {

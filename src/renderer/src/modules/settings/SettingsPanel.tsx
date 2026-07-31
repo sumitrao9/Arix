@@ -210,19 +210,46 @@ export const SettingsPanel: React.FC = () => {
   }
 
   // API Key config states
-  const [apiKey, setApiKey] = useState(() => localStorage.getItem('arix-openai-api-key') || '')
+  const [apiKey, setApiKey] = useState('')
   const [showApiKey, setShowApiKey] = useState(false)
-  const [openRouterKey, setOpenRouterKey] = useState(() => localStorage.getItem('arix-openrouter-api-key') || '')
+  const [openRouterKey, setOpenRouterKey] = useState('')
   const [showOpenRouterKey, setShowOpenRouterKey] = useState(false)
 
-  const handleSaveApiKey = (val: string) => {
-    setApiKey(val)
-    localStorage.setItem('arix-openai-api-key', val)
+  const loadApiKeys = async () => {
+    try {
+      // @ts-ignore
+      const keys = await window.electron?.ipcRenderer.invoke('settings:getKeys')
+      if (keys) {
+        setApiKey(keys.openAiKey || '')
+        setOpenRouterKey(keys.openRouterKey || '')
+      }
+    } catch {}
   }
 
-  const handleSaveOpenRouterKey = (val: string) => {
+  useEffect(() => {
+    if (activeTab === 'rules') {
+      loadScoringRules()
+    } else if (activeTab === 'integrations') {
+      loadApiKeys()
+    }
+  }, [activeTab])
+
+  const handleSaveApiKey = async (val: string) => {
+    setApiKey(val)
+    localStorage.setItem('arix-openai-api-key', val)
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('settings:saveKeys', { openAiKey: val })
+    } catch {}
+  }
+
+  const handleSaveOpenRouterKey = async (val: string) => {
     setOpenRouterKey(val)
     localStorage.setItem('arix-openrouter-api-key', val)
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('settings:saveKeys', { openRouterKey: val })
+    } catch {}
   }
 
   const handleLoadExtension = async () => {

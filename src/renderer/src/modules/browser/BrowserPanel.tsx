@@ -111,7 +111,7 @@ export const BrowserPanel: React.FC = () => {
 
   // Scraper UI States
   const [showScraper, setShowScraper] = useState(false)
-  const [scraperMode, setScraperMode] = useState<'current' | 'batch'>('current')
+  const [scraperMode, setScraperMode] = useState<'maps' | 'batch'>('maps')
   const [isScrapingActive, setIsScrapingActive] = useState(false)
   const [scrapedResults, setScrapedResults] = useState<any[]>([])
   const [selectedResultIndices, setSelectedResultIndices] = useState<number[]>([])
@@ -121,6 +121,12 @@ export const BrowserPanel: React.FC = () => {
   )
   const [batchLogs, setBatchLogs] = useState<string[]>([])
   const [rateLimitMs, setRateLimitMs] = useState(2000)
+  const [autoScrapeTotal, setAutoScrapeTotal] = useState(0)
+  const [autoScrapeRound, setAutoScrapeRound] = useState(0)
+  const [autoScrapeStatus, setAutoScrapeStatus] = useState<'idle' | 'running' | 'captcha' | 'completed'>('idle')
+  const [autoScrapeLog, setAutoScrapeLog] = useState<string[]>([])
+  const [scraperUseUniversal, setScraperUseUniversal] = useState(false)
+  const [scraperMaxRounds, setScraperMaxRounds] = useState(20)
 
   useEffect(() => {
     loadPersistentState()
@@ -161,16 +167,50 @@ export const BrowserPanel: React.FC = () => {
       }
     }
 
+    // Auto-scraper live progress events from main process
+    // @ts-ignore
+    const onScrapeProgress = (_, data: any) => {
+      if (data.status === 'started') {
+        setAutoScrapeTotal(0)
+        setAutoScrapeRound(0)
+        setAutoScrapeStatus('running')
+        setAutoScrapeLog(['🚀 Auto-scraper started...'])
+      } else if (data.status === 'running') {
+        setAutoScrapeTotal(data.totalSaved)
+        setAutoScrapeRound(data.round)
+        setAutoScrapeStatus('running')
+        if (data.roundSaved > 0) {
+          setAutoScrapeLog(prev => [...prev.slice(-50), `Round ${data.round}: +${data.roundSaved} new leads (${data.rowsFound} found, ${data.totalSaved} total)`])
+        }
+      } else if (data.status === 'captcha') {
+        setAutoScrapeStatus('captcha')
+        setAutoScrapeLog(prev => [...prev.slice(-50), '⚠️ CAPTCHA detected! Please solve it in the browser.'])
+      } else if (data.status === 'completed') {
+        setAutoScrapeStatus('completed')
+        setIsScrapingActive(false)
+        setAutoScrapeLog(prev => [...prev.slice(-50), `✅ Done! ${data.totalSaved} leads saved in ${data.round} rounds.`])
+        toast.success(`Auto-scrape complete! ${data.totalSaved} leads saved to CRM.`)
+      } else if (data.status === 'nextPage') {
+        setAutoScrapeLog(prev => [...prev.slice(-50), `📄 Navigating to next page...`])
+      } else if (data.status === 'error') {
+        setAutoScrapeLog(prev => [...prev.slice(-50), `❌ Error: ${data.message}`])
+      }
+    }
+
     // @ts-ignore
     window.electron?.ipcRenderer.on('download:progress', onProgress)
     // @ts-ignore
     window.electron?.ipcRenderer.on('download:done', onDone)
+    // @ts-ignore
+    window.electron?.ipcRenderer.on('browser:scrapeProgress', onScrapeProgress)
 
     return () => {
       // @ts-ignore
       window.electron?.ipcRenderer.off('download:progress', onProgress)
       // @ts-ignore
       window.electron?.ipcRenderer.off('download:done', onDone)
+      // @ts-ignore
+      window.electron?.ipcRenderer.off('browser:scrapeProgress', onScrapeProgress)
     }
   }, [])
 
@@ -201,6 +241,33 @@ export const BrowserPanel: React.FC = () => {
   }, [showSidebar, showScraper, tabs, activeTabId])
 
   const handleOpenLink = (url: string) => navigateTab(url)
+
+  const handleStartAutoScrape = async () => {
+    if (!activeTabId) { toast.error('Open a browser tab first'); return }
+    setIsScrapingActive(true)
+    setAutoScrapeTotal(0)
+    setAutoScrapeRound(0)
+    setAutoScrapeStatus('running')
+    setAutoScrapeLog(['🚀 Starting auto-scraper...'])
+    try {
+      await (window as any).electron?.ipcRenderer.invoke('browser:autoScrape', {
+        maxRounds: scraperMaxRounds,
+        delayMs: rateLimitMs,
+        useUniversal: scraperUseUniversal
+      })
+    } catch (err: any) {
+      toast.error('Auto-scrape failed: ' + err.message)
+      setIsScrapingActive(false)
+      setAutoScrapeStatus('idle')
+    }
+  }
+
+  const handleStopAutoScrape = async () => {
+    await (window as any).electron?.ipcRenderer.invoke('browser:stopAutoScrape')
+    setIsScrapingActive(false)
+    setAutoScrapeStatus('idle')
+    setAutoScrapeLog(prev => [...prev, '⏹️ Stopped by user.'])
+  }
 
   const handleScrapeCurrentTab = async () => {
     setIsScrapingActive(true)
@@ -979,7 +1046,7 @@ export const BrowserPanel: React.FC = () => {
                 <Sparkles size={13} color="var(--arix-accent)" />
                 <span style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>Scraper</span>
                 <div style={{ display: 'flex', gap: 4, marginLeft: 12 }}>
-                  {(['current', 'batch'] as const).map((m) => (
+                  {(['maps', 'batch'] as const).map((m) => (
                     <button
                       key={m}
                       onClick={() => setScraperMode(m)}
@@ -998,7 +1065,7 @@ export const BrowserPanel: React.FC = () => {
                         textTransform: 'capitalize'
                       }}
                     >
-                      {m}
+                      {m === 'maps' ? '🗺️ Auto-Scrape' : '📋 Batch'}
                     </button>
                   ))}
                 </div>
@@ -1016,81 +1083,85 @@ export const BrowserPanel: React.FC = () => {
                 </button>
               </div>
               <div style={{ flex: 1, overflow: 'hidden', padding: 12, display: 'flex', gap: 12 }}>
-                {scraperMode === 'current' ? (
+                {scraperMode === 'maps' ? (
                   <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <button
-                      onClick={handleScrapeCurrentTab}
-                      disabled={isScrapingActive}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        padding: '7px 14px',
-                        background: 'var(--arix-accent)',
-                        border: 'none',
-                        color: '#fff',
-                        borderRadius: 6,
-                        cursor: 'pointer',
-                        fontSize: 11,
-                        fontWeight: 600,
-                        width: 'fit-content'
-                      }}
-                    >
-                      {isScrapingActive ? (
-                        'Scraping…'
-                      ) : (
-                        <>
-                          <Sparkles size={12} /> Extract Data
-                        </>
-                      )}
-                    </button>
-                    <div style={{ flex: 1, overflowY: 'auto' }}>
-                      {scrapedResults.map((r, i) => (
-                        <div
-                          key={i}
-                          style={{
-                            display: 'flex',
-                            gap: 8,
-                            alignItems: 'center',
-                            padding: '6px 4px',
-                            borderBottom: '1px solid rgba(255,255,255,0.04)'
-                          }}
+                    {/* Controls row */}
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10, color: 'var(--arix-text-secondary)', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={scraperUseUniversal}
+                          onChange={e => setScraperUseUniversal(e.target.checked)}
+                          style={{ accentColor: 'var(--arix-accent)' }}
+                        />
+                        Universal mode (any site)
+                      </label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                        <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Rounds:</span>
+                        <input
+                          type="number"
+                          min={1} max={100}
+                          value={scraperMaxRounds}
+                          onChange={e => setScraperMaxRounds(Number(e.target.value))}
+                          style={{ width: 55, padding: '3px 6px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 4, fontSize: 10, outline: 'none' }}
+                        />
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                        <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>Delay(ms):</span>
+                        <input
+                          type="number"
+                          min={500} max={10000}
+                          value={rateLimitMs}
+                          onChange={e => setRateLimitMs(Number(e.target.value))}
+                          style={{ width: 65, padding: '3px 6px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--arix-border)', color: '#fff', borderRadius: 4, fontSize: 10, outline: 'none' }}
+                        />
+                      </div>
+                      {!isScrapingActive ? (
+                        <button
+                          onClick={handleStartAutoScrape}
+                          style={{ padding: '5px 14px', background: 'linear-gradient(135deg, #22c55e, #16a34a)', border: 'none', color: '#fff', borderRadius: 6, cursor: 'pointer', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}
                         >
-                          <input
-                            type="checkbox"
-                            checked={selectedResultIndices.includes(i)}
-                            onChange={(e) =>
-                              setSelectedResultIndices((prev) =>
-                                e.target.checked ? [...prev, i] : prev.filter((x) => x !== i)
-                              )
-                            }
-                          />
-                          <span style={{ fontSize: 11, color: '#e2e0ed' }}>{r.businessName}</span>
-                          <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
-                            {r.website}
-                          </span>
+                          <Play size={11} /> Run Scraper
+                        </button>
+                      ) : (
+                        <button
+                          onClick={handleStopAutoScrape}
+                          style={{ padding: '5px 14px', background: 'rgba(239,68,68,0.2)', border: '1px solid rgba(239,68,68,0.4)', color: '#ef4444', borderRadius: 6, cursor: 'pointer', fontSize: 11, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}
+                        >
+                          <Pause size={11} /> Stop
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Live stats bar */}
+                    {autoScrapeStatus !== 'idle' && (
+                      <div style={{ display: 'flex', gap: 14, alignItems: 'center', padding: '6px 10px', background: autoScrapeStatus === 'captcha' ? 'rgba(245,158,11,0.1)' : 'rgba(34,197,94,0.08)', border: `1px solid ${autoScrapeStatus === 'captcha' ? 'rgba(245,158,11,0.3)' : 'rgba(34,197,94,0.2)'}`, borderRadius: 6 }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                          <span style={{ fontSize: 18, fontWeight: 800, color: '#22c55e', lineHeight: 1 }}>{autoScrapeTotal}</span>
+                          <span style={{ fontSize: 8, color: 'var(--arix-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Leads Saved</span>
                         </div>
+                        <div style={{ width: 1, height: 28, background: 'rgba(255,255,255,0.08)' }} />
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                          <span style={{ fontSize: 18, fontWeight: 800, color: '#a78bfa', lineHeight: 1 }}>{autoScrapeRound}</span>
+                          <span style={{ fontSize: 8, color: 'var(--arix-text-secondary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Round</span>
+                        </div>
+                        <div style={{ width: 1, height: 28, background: 'rgba(255,255,255,0.08)' }} />
+                        <span style={{ fontSize: 10, color: autoScrapeStatus === 'captcha' ? '#f59e0b' : autoScrapeStatus === 'completed' ? '#22c55e' : '#a09cbb' }}>
+                          {autoScrapeStatus === 'captcha' ? '⚠️ CAPTCHA — solve in browser' : autoScrapeStatus === 'completed' ? '✅ Complete' : '⏳ Scraping...'}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Log console */}
+                    <div style={{ flex: 1, overflowY: 'auto', background: 'rgba(0,0,0,0.4)', borderRadius: 6, padding: 8, fontFamily: 'monospace', fontSize: 9, color: '#4ade80', display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      {autoScrapeLog.length === 0 ? (
+                        <div style={{ color: 'rgba(255,255,255,0.2)', textAlign: 'center', paddingTop: 12 }}>
+                          Navigate to Google Maps (or any site) and click Run Scraper
+                        </div>
+                      ) : autoScrapeLog.map((line, i) => (
+                        <div key={i} style={{ color: line.startsWith('⚠️') ? '#f59e0b' : line.startsWith('❌') ? '#ef4444' : line.startsWith('✅') ? '#22c55e' : '#4ade80' }}>{line}</div>
                       ))}
                     </div>
-                    {scrapedResults.length > 0 && (
-                      <button
-                        onClick={handleSaveSelectedResults}
-                        style={{
-                          padding: '7px 14px',
-                          background: '#10b981',
-                          border: 'none',
-                          color: '#fff',
-                          borderRadius: 6,
-                          cursor: 'pointer',
-                          fontSize: 11,
-                          fontWeight: 600,
-                          width: 'fit-content'
-                        }}
-                      >
-                        <Save size={12} style={{ marginRight: 5 }} />
-                        Save {selectedResultIndices.length} to CRM
-                      </button>
-                    )}
                   </div>
                 ) : (
                   <div style={{ flex: 1, display: 'flex', gap: 10 }}>

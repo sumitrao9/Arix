@@ -80,13 +80,14 @@ const AI_DRAFT_TEMPLATES = [
 ]
 
 export const EmailAccountsPanel: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'inbox' | 'compose' | 'accounts'>('inbox')
+  const [activeTab, setActiveTab] = useState<'inbox' | 'sent' | 'compose' | 'accounts'>('inbox')
   const [accounts, setAccounts] = useState<EmailAccount[]>([])
   const [threads, setThreads] = useState<Thread[]>([])
   const [selectedThread, setSelectedThread] = useState<Thread | null>(null)
   const [draftBody, setDraftBody] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
   const [isSyncing, setIsSyncing] = useState(false)
+  const [sentMessages, setSentMessages] = useState<any[]>([])
 
   // Compose state
   const [leads, setLeads] = useState<any[]>([])
@@ -124,6 +125,12 @@ export const EmailAccountsPanel: React.FC = () => {
       }))
 
       setThreads(mappedThreads)
+
+      // Load sent messages
+      try {
+        const sentList = (await (window as any).electron?.ipcRenderer.invoke('messages:listSent')) || []
+        setSentMessages(sentList)
+      } catch {}
 
       if (accountsList.length > 0 && !selectedAccountId) setSelectedAccountId(accountsList[0].id)
       if (leadsList.length > 0 && !selectedLeadId) setSelectedLeadId(leadsList[0].id)
@@ -306,8 +313,16 @@ export const EmailAccountsPanel: React.FC = () => {
             </span>
           )}
         </button>
+        <button style={tabStyle('sent')} onClick={() => setActiveTab('sent')}>
+          <Send size={14} /> Sent
+          {sentMessages.length > 0 && (
+            <span style={{ background: 'rgba(99,102,241,0.5)', color: '#fff', borderRadius: 10, padding: '0 5px', fontSize: 9, fontWeight: 700 }}>
+              {sentMessages.length}
+            </span>
+          )}
+        </button>
         <button style={tabStyle('compose')} onClick={() => setActiveTab('compose')}>
-          <Send size={14} /> Compose
+          <Reply size={14} /> Compose
         </button>
         <button style={tabStyle('accounts')} onClick={() => setActiveTab('accounts')}>
           <Users size={14} /> Accounts
@@ -630,6 +645,118 @@ export const EmailAccountsPanel: React.FC = () => {
                   </div>
                 </div>
               </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SENT TAB */}
+      {activeTab === 'sent' && (
+        <div style={{ flex: 1, display: 'flex', gap: 12, minHeight: 0 }}>
+          {/* Sent List */}
+          <div
+            style={{
+              width: 300,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 0,
+              background: 'rgba(255,255,255,0.02)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 10,
+              overflow: 'hidden',
+              flexShrink: 0
+            }}
+          >
+            <div
+              style={{
+                padding: '10px 14px',
+                borderBottom: '1px solid var(--arix-border)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}
+            >
+              <span style={{ fontSize: 11, fontWeight: 700, color: 'var(--arix-text-secondary)' }}>
+                SENT OUTBOX
+              </span>
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto' }}>
+              {sentMessages.length === 0 ? (
+                <div style={{ padding: 20, textAlign: 'center', fontSize: 12, color: 'var(--arix-text-secondary)' }}>
+                  No sent messages found.
+                </div>
+              ) : (
+                sentMessages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    onClick={() => {
+                      setSelectedThread(msg) // Reuse selectedThread for simplicity or set detail view
+                    }}
+                    style={{
+                      padding: '12px 14px',
+                      borderBottom: '1px solid rgba(255,255,255,0.04)',
+                      cursor: 'pointer',
+                      background:
+                        selectedThread?.id === msg.id ? 'rgba(99,102,241,0.1)' : 'transparent',
+                      borderLeft:
+                        selectedThread?.id === msg.id
+                          ? '2px solid var(--arix-accent)'
+                          : '2px solid transparent',
+                      transition: 'all 0.15s'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 160 }}>
+                        To: {msg.toAddr}
+                      </span>
+                      <span style={{ fontSize: 9, color: 'var(--arix-text-secondary)' }}>
+                        {new Date(msg.at).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 11, color: '#e2e0ed', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {msg.subject || '(No Subject)'}
+                    </div>
+                    <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {msg.snippet || msg.bodyText}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {/* Sent Detail */}
+          <div
+            style={{
+              flex: 1,
+              background: 'rgba(255,255,255,0.01)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 10,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden'
+            }}
+          >
+            {selectedThread && (selectedThread as any).toAddr ? (
+              <div style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 16, height: '100%', overflowY: 'auto' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{selectedThread.subject || '(No Subject)'}</h3>
+                  <div style={{ fontSize: 12, color: 'var(--arix-text-secondary)', marginTop: 8 }}>
+                    <strong>To:</strong> {selectedThread.from}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 4 }}>
+                    <strong>Sent At:</strong> {selectedThread.date}
+                  </div>
+                </div>
+                <div style={{ width: '100%', height: 1, background: 'var(--arix-border)' }} />
+                <div style={{ whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.6, color: '#e2e0ed' }}>
+                  {(selectedThread as any).bodyText || selectedThread.snippet}
+                </div>
+              </div>
+            ) : (
+              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyItems: 'center', justifyContent: 'center', color: 'var(--arix-text-secondary)', fontSize: 13 }}>
+                Select a sent message to view details
+              </div>
             )}
           </div>
         </div>

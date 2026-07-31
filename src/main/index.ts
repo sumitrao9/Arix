@@ -220,6 +220,8 @@ app.whenReady().then(() => {
     // Start background JobQueue worker
     import('./job-queue').then(({ JobQueue }) => {
       const queue = new JobQueue()
+      // @ts-ignore
+      global.jobQueue = queue
       Promise.all([import('./services/enricher'), import('./services/automation')]).then(
         ([{ enrichLeadData }, { AutomationService }]) => {
           // Register lead:enrich task
