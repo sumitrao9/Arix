@@ -175,8 +175,17 @@ export class AutomationService {
       try {
         console.log(`[Automation] Generating customized AI outreach pitch via LLM for: ${lead.businessName}`)
         
+        let customObservationText = ''
+        try {
+          const cf = lead.customFields ? JSON.parse(lead.customFields) : {}
+          if (cf.aiEnrichment && cf.aiEnrichment.personalizedObservation) {
+            customObservationText = `Specific website observation for this business: "${cf.aiEnrichment.personalizedObservation}". Current Tech Stack: "${cf.aiEnrichment.techStack || 'Unknown'}".`
+          }
+        } catch {}
+
         const prompt = `Write a high-converting, personalized cold outreach B2B email to a business named "${lead.businessName}". 
 Their category/niche is "${lead.category || 'local business'}". 
+${customObservationText ? `${customObservationText}\nUse this specific observation naturally in the email opening/pitch to show we actually researched their website.` : ''}
 I am offering software engineering and tech automation services (specializing in custom automation tools, modern web dev, ad dev, OS dev, and AI infrastructure to help businesses scale operations and grow revenue).
 Keep the email concise, professional, and value-driven. Under 150 words.
 Return a JSON object containing exactly two keys: "subject" and "body". Return raw JSON string only without markdown codeblocks.`

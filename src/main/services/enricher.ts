@@ -187,6 +187,73 @@ export async function enrichLeadData(leadId: string): Promise<void> {
     speed: html ? (html.length > 100000 ? 'WARNING' : 'PASS') : 'FAIL'
   }
 
+  // 1. Fetch API keys from electron-store to determine LLM access
+  const Store = require('electron-store')
+  const store = new Store()
+  const openRouterKey = (store.get('arix-openrouter-api-key') as string) || process.env.OPENROUTER_API_KEY
+  const openAiKey = (store.get('arix-openai-api-key') as string) || process.env.OPENAI_API_KEY
+
+  if (html && (openRouterKey || openAiKey)) {
+    try {
+      console.log(`[Enricher] Extracting dynamic pain points & tech observations via AI for: ${lead.businessName}`)
+      const textSample = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '').slice(0, 3500)
+      
+      const prompt = `Analyze this raw website homepage text snippet for a business named "${lead.businessName}":
+---
+${textSample}
+---
+Provide a high-quality B2B sales observation.
+Identify:
+1. Tech Stack (e.g. WordPress, Shopify, Custom App, Wix).
+2. Major pain points or digital improvement suggestions (e.g., outdated layouts, slow loading, missing contact forms, lack of mobile optimizations).
+3. A single highly personalized outreach observation sentence (e.g., "I noticed your booking flow requires 4 separate pages" or "I saw you are running WordPress without a lead collection widget").
+
+Return a JSON object containing exactly three keys: "techStack", "painPoints" (an array of strings), and "personalizedObservation" (a string). Return raw JSON string only without markdown formatting.`
+
+      let url = 'https://api.openai.com/v1/chat/completions'
+      let headers: Record<string, string> = {
+        'Content-Type': 'application/json'
+      }
+      let requestBody: any = {
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.5
+      }
+
+      if (openRouterKey) {
+        url = 'https://openrouter.ai/api/v1/chat/completions'
+        headers['Authorization'] = `Bearer ${openRouterKey}`
+        headers['HTTP-Referer'] = 'https://arix.local'
+        headers['X-Title'] = 'Arix Personal OS'
+        requestBody.model = 'meta-llama/llama-3-8b-instruct:free'
+      } else {
+        headers['Authorization'] = `Bearer ${openAiKey}`
+        requestBody.model = 'gpt-4o-mini'
+        requestBody.response_format = { type: 'json_object' }
+      }
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(requestBody)
+      })
+
+      const data: any = await response.json()
+      const contentText = data.choices?.[0]?.message?.content || '{}'
+      const cleanJsonStr = contentText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim()
+      const content = JSON.parse(cleanJsonStr)
+
+      if (content.techStack || content.painPoints || content.personalizedObservation) {
+        customFields.aiEnrichment = {
+          techStack: content.techStack || 'Unknown',
+          painPoints: content.painPoints || [],
+          personalizedObservation: content.personalizedObservation || ''
+        }
+      }
+    } catch (e: any) {
+      console.warn('[Enricher AI] AI website analysis failed:', e.message)
+    }
+  }
+
   // Re-evaluate tags and calculate opportunity score
   const stringifiedCustomFields = JSON.stringify(customFields)
   const nextTags = evaluateTags({
