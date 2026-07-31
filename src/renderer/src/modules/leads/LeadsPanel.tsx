@@ -1398,6 +1398,94 @@ export const LeadsPanel: React.FC = () => {
               </button>
             </div>
 
+            {/* AI Enrichment & Tech Audit Observations Card */}
+            {(() => {
+              let customFields: any = {}
+              try {
+                customFields = selectedLead.customFields ? JSON.parse(selectedLead.customFields) : {}
+              } catch {}
+              const websiteQuality = customFields.websiteQuality || {}
+              const aiEnrichment = customFields.aiEnrichment || {}
+
+              if (!websiteQuality.checked && !aiEnrichment.techStack) return null
+
+              return (
+                <div
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.02)',
+                    border: '1px solid rgba(255, 255, 255, 0.06)',
+                    borderRadius: 8,
+                    padding: 12,
+                    fontSize: 11,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                    marginTop: 8
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--arix-accent)', fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      ✨ AI Tech Audit
+                    </span>
+                    {aiEnrichment.techStack && (
+                      <span
+                        style={{
+                          background: 'rgba(99,102,241,0.15)',
+                          color: '#a5b4fc',
+                          padding: '2px 6px',
+                          borderRadius: 4,
+                          fontSize: 9,
+                          fontWeight: 700
+                        }}
+                      >
+                        ⚡ {aiEnrichment.techStack}
+                      </span>
+                    )}
+                  </div>
+
+                  {aiEnrichment.personalizedObservation && (
+                    <div style={{ background: 'rgba(0,0,0,0.2)', padding: 8, borderRadius: 6, borderLeft: '2px solid var(--arix-accent)' }}>
+                      <div style={{ color: 'var(--arix-text-secondary)', fontSize: 9, fontWeight: 600, marginBottom: 2 }}>PERSONALIZED OUTREACH HOOK:</div>
+                      <span style={{ color: '#fff', fontStyle: 'italic', lineHeight: 1.4 }}>"{aiEnrichment.personalizedObservation}"</span>
+                    </div>
+                  )}
+
+                  {websiteQuality.checked && (
+                    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 2 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: websiteQuality.hasSSL ? '#22c55e' : '#f59e0b' }}>
+                        <span style={{ fontSize: 12 }}>{websiteQuality.hasSSL ? '🛡️' : '⚠️'}</span>
+                        <span>{websiteQuality.hasSSL ? 'SSL Secure' : 'No SSL'}</span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: websiteQuality.isMobileFriendly ? '#22c55e' : '#f59e0b' }}>
+                        <span style={{ fontSize: 12 }}>{websiteQuality.isMobileFriendly ? '📱' : '⚠️'}</span>
+                        <span>{websiteQuality.isMobileFriendly ? 'Mobile Ready' : 'Mobile Issue'}</span>
+                      </div>
+                      {websiteQuality.speed && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: websiteQuality.speed === 'PASS' ? '#22c55e' : '#ef4444' }}>
+                          <span style={{ fontSize: 12 }}>⏱️</span>
+                          <span>Speed: {websiteQuality.speed}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {aiEnrichment.painPoints && aiEnrichment.painPoints.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div style={{ color: 'var(--arix-text-secondary)', fontSize: 9, fontWeight: 600 }}>DETECTED OPPORTUNITIES:</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                        {aiEnrichment.painPoints.map((pt: string, idx: number) => (
+                          <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#fca5a5' }}>
+                            <span>•</span>
+                            <span>{pt}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
+
             <hr
               style={{
                 border: 'none',
