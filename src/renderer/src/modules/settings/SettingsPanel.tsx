@@ -212,10 +212,17 @@ export const SettingsPanel: React.FC = () => {
   // API Key config states
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('arix-openai-api-key') || '')
   const [showApiKey, setShowApiKey] = useState(false)
+  const [openRouterKey, setOpenRouterKey] = useState(() => localStorage.getItem('arix-openrouter-api-key') || '')
+  const [showOpenRouterKey, setShowOpenRouterKey] = useState(false)
 
   const handleSaveApiKey = (val: string) => {
     setApiKey(val)
     localStorage.setItem('arix-openai-api-key', val)
+  }
+
+  const handleSaveOpenRouterKey = (val: string) => {
+    setOpenRouterKey(val)
+    localStorage.setItem('arix-openrouter-api-key', val)
   }
 
   const handleLoadExtension = async () => {
@@ -1168,6 +1175,52 @@ export const SettingsPanel: React.FC = () => {
                 </button>
               </div>
             </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%', maxWidth: 480 }}>
+              <label style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-secondary)' }}>
+                OPENROUTER API KEY (MASKED)
+              </label>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input
+                  type={showOpenRouterKey ? 'text' : 'password'}
+                  placeholder="sk-or-v1-..."
+                  value={openRouterKey}
+                  onChange={(e) => handleSaveOpenRouterKey(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 40px 8px 12px',
+                    background: 'rgba(0,0,0,0.3)',
+                    border: '1px solid var(--arix-border)',
+                    color: '#fff',
+                    borderRadius: 8,
+                    fontSize: 12,
+                    outline: 'none',
+                    boxSizing: 'border-box'
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowOpenRouterKey(!showOpenRouterKey)}
+                  style={{
+                    position: 'absolute',
+                    right: 10,
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--arix-text-secondary)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: 0
+                  }}
+                >
+                  {showOpenRouterKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+              <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                💡 Tip: Connecting OpenRouter allows using free models like <code>meta-llama/llama-3-8b-instruct:free</code>.
+              </span>
+            </div>
+
           </div>
         </div>
       )}

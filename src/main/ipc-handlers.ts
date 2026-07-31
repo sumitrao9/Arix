@@ -839,9 +839,12 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('openai:generateTemplate', async (_, { niche, targetAudience }) => {
-    const apiKey = localStorage.getItem('arix-openai-api-key') || process.env.OPENAI_API_KEY
-    if (!apiKey) {
-      // Premium copy fallback if no API key is specified
+    // 1. Prioritize OpenRouter API Key for free model generation
+    const openRouterKey = localStorage.getItem('arix-openrouter-api-key') || process.env.OPENROUTER_API_KEY
+    const openAiKey = localStorage.getItem('arix-openai-api-key') || process.env.OPENAI_API_KEY
+
+    if (!openRouterKey && !openAiKey) {
+      // Premium copy fallback if no API keys are specified
       return {
         subject: `Quick question regarding website optimization for {{businessName}}`,
         body: `Hi there,\n\nI was looking at some local businesses in the ${niche || 'services'} space and noticed that {{businessName}} could double its conversions by improving mobile loading speed and adding an SSL certificate.\n\nWe specialize in setting this up in under 48 hours for ${targetAudience || 'local service providers'}.\n\nWould you be open to a quick 5-minute call this Thursday to review this?\n\nBest regards,\n[Your Name]`
@@ -851,28 +854,48 @@ export function setupIpcHandlers(
     try {
       const prompt = `Write a high-converting cold email template for a B2B sales sequence targeting: "${targetAudience || 'prospects'}". The service niche is: "${niche || 'web development'}". Make sure to use the personalization tag "{{businessName}}" exactly as written. Return a JSON object containing exactly two keys: "subject" and "body". Do not wrap it in markdown formatting, return raw JSON string only.`
       
-      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      let url = 'https://api.openai.com/v1/chat/completions'
+      let headers: Record<string, string> = {
+        'Content-Type': 'application/json'
+      }
+      let requestBody: any = {
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.7
+      }
+
+      if (openRouterKey) {
+        // Use OpenRouter endpoint with free Llama-3 model
+        url = 'https://openrouter.ai/api/v1/chat/completions'
+        headers['Authorization'] = `Bearer ${openRouterKey}`
+        headers['HTTP-Referer'] = 'https://arix.local'
+        headers['X-Title'] = 'Arix Personal OS'
+        requestBody.model = 'meta-llama/llama-3-8b-instruct:free'
+      } else {
+        // Use standard OpenAI endpoint
+        headers['Authorization'] = `Bearer ${openAiKey}`
+        requestBody.model = 'gpt-4o-mini'
+        requestBody.response_format = { type: 'json_object' }
+      }
+
+      const response = await fetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          messages: [{ role: 'user', content: prompt }],
-          temperature: 0.7,
-          response_format: { type: 'json_object' }
-        })
+        headers,
+        body: JSON.stringify(requestBody)
       })
 
       const data: any = await response.json()
-      const content = JSON.parse(data.choices?.[0]?.message?.content || '{}')
+      const contentText = data.choices?.[0]?.message?.content || '{}'
+      
+      // Clean up markdown codeblocks if AI output was wrapped in ```json
+      const cleanJsonStr = contentText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim()
+      const content = JSON.parse(cleanJsonStr)
+
       return {
         subject: content.subject || `Collaboration query for {{businessName}}`,
         body: content.body || `Hi,\n\nI noticed some digital optimization opportunities for {{businessName}}.\n\nBest regards.`
       }
     } catch (e: any) {
-      console.error('OpenAI template generation failed, falling back:', e)
+      console.error('LLM template generation failed, falling back:', e)
       return {
         subject: `Quick question regarding website optimization for {{businessName}}`,
         body: `Hi there,\n\nI was looking at some local businesses in the ${niche || 'services'} space and noticed that {{businessName}} could double its conversions.\n\nBest regards.`
