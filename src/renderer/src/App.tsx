@@ -96,6 +96,29 @@ export default function App() {
     document.documentElement.style.setProperty('--arix-font-size', `${fontSize}px`)
   }, [themeMode, accentColor, fontSize])
 
+  useEffect(() => {
+    // Listen to real-time prospect reply notifications
+    const handleLeadReplied = (_event: any, data: any) => {
+      const toastClass = require('react-hot-toast').default
+      if (data.isOptOut) {
+        toastClass.error(`Unsubscribe request from ${data.businessName} (${data.email}) - Lead blacklisted.`, {
+          duration: 6000
+        })
+      } else {
+        toastClass.success(`🎉 Reply received from ${data.businessName} (${data.email})! Campaign paused.`, {
+          duration: 7000
+        })
+      }
+    }
+
+    // @ts-ignore
+    window.electron?.ipcRenderer.on('lead:replied', handleLeadReplied)
+    return () => {
+      // @ts-ignore
+      window.electron?.ipcRenderer.off('lead:replied', handleLeadReplied)
+    }
+  }, [])
+
   // Only show inspector if we have a valid active module that needs context
   const shouldShowInspector = [
     'leads',

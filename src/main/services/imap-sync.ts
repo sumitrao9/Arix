@@ -193,6 +193,20 @@ export async function syncImapInbox(
               })
               .where(eq(leads.id, lead.id))
           }
+
+          // Emit real-time lead:replied notification to Electron window
+          try {
+            const { BrowserWindow } = require('electron')
+            const win = BrowserWindow.getAllWindows()[0]
+            if (win) {
+              win.webContents.send('lead:replied', {
+                leadId: lead.id,
+                businessName: lead.businessName,
+                email: fromAddress,
+                isOptOut: !!isOptOut
+              })
+            }
+          } catch {}
         }
 
         newMsgCount++

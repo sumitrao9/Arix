@@ -232,12 +232,21 @@ app.whenReady().then(() => {
             await AutomationService.handleLeadEnriched(payload.leadId, queue)
           })
 
-          // Register lead:outreach task
+          // Register lead:outreach task (legacy single-shot, backwards-compatible)
           queue.registerHandler(
             'lead:outreach',
             async (payload: { leadId: string; accountId: string; to: string }) => {
               console.log(`[Queue Worker] Processing lead outreach for: ${payload.leadId}`)
               await AutomationService.executeOutreachTask(payload)
+            }
+          )
+
+          // Register lead:outreach:drip task (3-touch drip sequence handler)
+          queue.registerHandler(
+            'lead:outreach:drip',
+            async (payload: { leadId: string; accountId: string; to: string | null; touchIndex: number }) => {
+              console.log(`[Queue Worker] Processing drip touch ${payload.touchIndex + 1}/3 for lead: ${payload.leadId}`)
+              await AutomationService.executeDripTouch(payload)
             }
           )
 
