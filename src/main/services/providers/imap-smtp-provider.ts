@@ -160,35 +160,40 @@ export class ImapSmtpProvider extends ProviderBase {
           fetchByUid = false
         }
 
-        for await (const message of client.fetch(
+        for await (const msg of client.fetch(
           range,
           { envelope: true, uid: true, source: false },
           { uid: fetchByUid }
         )) {
-          if (sinceUid && message.uid <= sinceUid) continue
-          const fromAddr = extractAddress(message.envelope && message.envelope.from)
+          if (sinceUid && msg.uid <= sinceUid) continue
+          const fromAddr = extractAddress(msg.envelope && msg.envelope.from)
           let bodyText = ''
+          let bodyHtml = ''
           try {
-            const { content } = await client.download(message.uid, undefined, { uid: true })
-            bodyText = await streamToString(content, 20000)
+            const { content } = await client.download(msg.uid, undefined, { uid: true })
+            const raw = await streamToString(content, 20000)
+            bodyText = stripHtml(raw)
+            bodyHtml = raw
           } catch {}
 
-          const toEnvelope = message.envelope && message.envelope.to && message.envelope.to[0]
+          const toEnvelope = msg.envelope && msg.envelope.to && msg.envelope.to[0]
           messages.push({
             fromAddr,
             toAddr: (toEnvelope && toEnvelope.address) || this.creds.email || '',
-            subject: (message.envelope && message.envelope.subject) || '',
-            bodyText: stripHtml(bodyText),
+            subject: (msg.envelope && msg.envelope.subject) || '',
+            bodyText,
+            bodyHtml,
             snippet: snippetFrom(stripHtml(bodyText)),
-            messageId: (message.envelope && message.envelope.messageId) || '',
-            inReplyTo: (message.envelope && message.envelope.inReplyTo) || '',
-            uid: message.uid,
-            at: (message.envelope && message.envelope.date
-              ? new Date(message.envelope.date)
+            messageId: (msg.envelope && msg.envelope.messageId) || '',
+            inReplyTo: (msg.envelope && msg.envelope.inReplyTo) || '',
+            references: (msg.envelope && (msg.envelope as any).references) || '',
+            uid: msg.uid,
+            at: (msg.envelope && msg.envelope.date
+              ? new Date(msg.envelope.date)
               : new Date()
             ).toISOString()
           })
-          if (message.uid > highestUid) highestUid = message.uid
+          if (msg.uid > highestUid) highestUid = msg.uid
         }
       } finally {
         lock.release()

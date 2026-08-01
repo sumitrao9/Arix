@@ -109,9 +109,11 @@ export const messages = sqliteTable('messages', {
   toAddr: text('to_addr').notNull(),
   subject: text('subject'),
   bodyText: text('body_text'),
+  bodyHtml: text('body_html'),
   snippet: text('snippet'),
   messageId: text('message_id'),
   inReplyTo: text('in_reply_to'),
+  references: text('references'),
   uid: integer('uid'),
   status: text('status').default('sent'), // 'sent' | 'received'
   at: integer('at').notNull()
@@ -147,4 +149,113 @@ export const scoringRules = sqliteTable('scoring_rules', {
   tag: text('tag').notNull(),
   priority: text('priority').notNull(), // 'A' | 'B' | 'C'
   points: integer('points').notNull()
+})
+
+export const browserProfiles = sqliteTable('browser_profiles', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  userAgent: text('user_agent').notNull(),
+  proxyEnabled: integer('proxy_enabled', { mode: 'boolean' }).default(false),
+  proxyHost: text('proxy_host'),
+  proxyPort: integer('proxy_port'),
+  proxyProtocol: text('proxy_protocol').default('http'),
+  proxyUser: text('proxy_user'),
+  proxyPass: text('proxy_pass'),
+  cookiesJson: text('cookies_json'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const browserExtensions = sqliteTable('browser_extensions', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  version: text('version').notNull(),
+  folderPath: text('folder_path').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).default(true),
+  createdAt: integer('created_at').notNull()
+})
+
+export const proxyPool = sqliteTable(
+  'proxy_pool',
+  {
+    id: text('id').primaryKey(),
+    host: text('host').notNull(),
+    port: integer('port').notNull(),
+    username: text('username'),
+    password: text('password'),
+    status: text('status').default('active'),
+    failureCount: integer('failure_count').default(0),
+    cooldownUntil: integer('cooldown_until'),
+    lastCheckedAt: integer('last_checked_at')
+  },
+  (table) => {
+    return {
+      hostPortIdx: uniqueIndex('idx_proxy_host_port').on(table.host, table.port)
+    }
+  }
+)
+
+export const dashboardWidgets = sqliteTable('dashboard_widgets', {
+  id: text('id').primaryKey(),
+  title: text('title').notNull(),
+  chartType: text('chart_type').notNull(),
+  targetTable: text('target_table').notNull(),
+  groupColumn: text('group_column'),
+  aggregateFunction: text('aggregate_function').default('count'),
+  layoutX: integer('layout_x').notNull(),
+  layoutY: integer('layout_y').notNull(),
+  layoutW: integer('layout_w').notNull(),
+  layoutH: integer('layout_h').notNull(),
+  createdAt: integer('created_at').notNull()
+})
+
+export const credentialsVault = sqliteTable('credentials_vault', {
+  id: text('id').primaryKey(),
+  label: text('label').notNull(),
+  secretType: text('secret_type').notNull(),
+  encryptedPayload: text('encrypted_payload').notNull(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const directoryWatcher = sqliteTable('directory_watcher', {
+  id: text('id').primaryKey(),
+  localFolderPath: text('local_folder_path').notNull(),
+  autoImportEnabled: integer('auto_import_enabled', { mode: 'boolean' }).default(true),
+  targetSchema: text('target_schema').default('leads'),
+  createdAt: integer('created_at').notNull()
+})
+
+export const executionLogs = sqliteTable('execution_logs', {
+  id: text('id').primaryKey(),
+  jobId: text('job_id'),
+  taskType: text('task_type').notNull(),
+  status: text('status').notNull(),
+  logMessage: text('log_message').notNull(),
+  screenshotPath: text('screenshot_path'),
+  createdAt: integer('created_at').notNull()
+})
+
+export const cronSchedules = sqliteTable('cron_schedules', {
+  id: text('id').primaryKey(),
+  scheduleName: text('schedule_name').notNull(),
+  cronExpression: text('cron_expression').notNull(),
+  taskType: text('task_type').notNull(),
+  payloadJson: text('payload_json'),
+  enabled: integer('enabled', { mode: 'boolean' }).default(true),
+  lastRunAt: integer('last_run_at'),
+  nextRunAt: integer('next_run_at')
+})
+
+export const attachments = sqliteTable('attachments', {
+  id: text('id').primaryKey(),
+  messageId: text('message_id').notNull(),
+  threadId: text('thread_id').notNull(),
+  accountId: text('account_id').notNull(),
+  filename: text('filename').notNull(),
+  contentType: text('content_type').notNull(),
+  size: integer('size'),
+  diskPath: text('disk_path').notNull(),
+  hash: text('hash').notNull(),
+  createdAt: integer('created_at').notNull()
 })

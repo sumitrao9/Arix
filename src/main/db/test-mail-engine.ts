@@ -44,9 +44,11 @@ class MockProvider extends ProviderBase {
         toAddr: 'outreach@test.local',
         subject: 'Re: Partnership Proposal',
         bodyText: 'Thanks for reaching out!',
+        bodyHtml: '<p>Thanks for reaching out!</p>',
         snippet: 'Thanks for reaching out!',
         messageId: 'customer-msg-456',
         inReplyTo: 'proposal-msg-id-123',
+        references: '',
         uid: 42,
         at: new Date().toISOString()
       }

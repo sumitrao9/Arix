@@ -95,11 +95,29 @@ export class HealthService {
     leads: Array<{ id: string; website: string | null }>
   ): Promise<Record<string, HealthResult>> {
     const results: Record<string, HealthResult> = {}
-    for (const lead of leads) {
-      if (lead.website) {
-        results[lead.id] = await this.checkWebsiteHealth(lead.website)
+    const batches: Array<Array<{ id: string; website: string | null }>> = []
+    const BATCH_SIZE = 10
+
+    for (let i = 0; i < leads.length; i += BATCH_SIZE) {
+      batches.push(leads.slice(i, i + BATCH_SIZE))
+    }
+
+    for (const batch of batches) {
+      const batchResults = await Promise.all(
+        batch.map(async (lead) => {
+          if (lead.website) {
+            return { id: lead.id, result: await this.checkWebsiteHealth(lead.website) }
+          }
+          return { id: lead.id, result: null as any }
+        })
+      )
+      for (const item of batchResults) {
+        if (item.result) {
+          results[item.id] = item.result
+        }
       }
     }
+
     return results
   }
 }

@@ -3,9 +3,11 @@ export interface Message {
   toAddr: string
   subject: string
   bodyText: string
+  bodyHtml: string
   snippet: string
   messageId: string
   inReplyTo: string
+  references: string
   uid: number
   at: string
 }

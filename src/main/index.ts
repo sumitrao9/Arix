@@ -25,6 +25,7 @@ import { WorkspaceManager } from './workspace-manager'
 import { SessionManager } from './session-manager'
 import { PluginRegistry } from './plugin-registry'
 import { TerminalManager } from './terminal-manager'
+import { DirectoryWatcherService } from './services/directory-watcher'
 import { autoUpdater } from 'electron-updater'
 
 let mainWindowRef: BrowserWindow | null = null
@@ -45,6 +46,7 @@ let tabManager: TabManager | null = null
 let workspaceManager: WorkspaceManager | null = null
 let sessionManager: SessionManager | null = null
 let pluginRegistry: PluginRegistry | null = null
+let directoryWatcher: DirectoryWatcherService | null = null
 let tray: Tray | null = null
 
 function createTray(mainWindow: BrowserWindow) {
@@ -253,6 +255,7 @@ app.whenReady().then(() => {
     workspaceManager = new WorkspaceManager()
     sessionManager = new SessionManager()
     pluginRegistry = new PluginRegistry()
+    directoryWatcher = new DirectoryWatcherService()
     new TerminalManager()
     tabManager = new TabManager(mainWindow, sessionManager)
     // setupIpcHandlers is called after window creation since tabManager requires a window
@@ -322,10 +325,22 @@ app.whenReady().then(() => {
           // Start background IMAP reply synchronization loop
           Promise.all([
             import('./services/mail-engine'),
-            import('./services/email-account-manager')
-          ]).then(([{ MailEngine }, { EmailAccountManager }]) => {
+            import('./services/email-account-manager'),
+            import('./services/imap-daemon')
+          ]).then(([{ MailEngine }, { EmailAccountManager }, { ImapIdleDaemon }]) => {
             const mailEngine = new MailEngine({ accountManager: new EmailAccountManager() })
             global.mailEngine = mailEngine
+
+            const idleDaemon = new ImapIdleDaemon()
+            global.imapIdleDaemon = idleDaemon
+            idleDaemon.start().catch(console.error)
+
+            idleDaemon.on('messages:received', (evt: any) => {
+              console.log(`[IMAP Daemon] New messages from ${evt.email}`)
+              if (mainWindowRef && !mainWindowRef.isDestroyed()) {
+                mainWindowRef.webContents.send('email:new-messages', evt)
+              }
+            })
 
             mailEngine.on('message:received', (msg: any) => {
               console.log(`[MailEngine] New message received from ${msg.fromAddr}`)
@@ -333,7 +348,7 @@ app.whenReady().then(() => {
 
             // Sync immediately on startup
             mailEngine.syncAll().catch(console.error)
-            // Run sync cycle every 5 minutes
+            // Run sync cycle every 5 minutes as fallback
             setInterval(
               () => {
                 console.log('[Background IMAP] Running periodic reply sync check...')

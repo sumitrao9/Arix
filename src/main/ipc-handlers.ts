@@ -26,7 +26,16 @@ import {
   emailAccounts,
   threads,
   messages,
-  scoringRules
+  scoringRules,
+  browserProfiles,
+  browserExtensions,
+  proxyPool,
+  dashboardWidgets,
+  credentialsVault,
+  directoryWatcher,
+  executionLogs,
+  cronSchedules,
+  attachments
 } from './db/schema'
 import { GitService } from './services/git'
 import { loadUnpackedExtension } from './extension-loader'
@@ -35,13 +44,8 @@ import { EncryptionService } from './services/encryption'
 import { AutomationService } from './services/automation'
 import { JobQueue } from './job-queue'
 import { enrichLeadData } from './services/enricher'
-import {
-  findDuplicateGroups,
-  mergeLeads,
-  computeSimilarity,
-  extractDomain,
-  extractEmailDomain
-} from './services/dedupe'
+import { mergeLeads, computeSimilarity, extractDomain, extractEmailDomain } from './services/dedupe'
+import { DedupeWorkerPool } from './services/dedupe-pool'
 import { EmailAccountManager } from './services/email-account-manager'
 import { MailEngine } from './services/mail-engine'
 import { verifyEmail } from './services/email-verification'
@@ -52,7 +56,7 @@ import { HealthService } from './services/health'
 import { ScreenshotService } from './services/screenshot'
 import { leadSchema } from '../shared/validation'
 import { randomUUID } from 'crypto'
-import { eq as eqDrizzle, count, sql } from 'drizzle-orm'
+import { eq as eqDrizzle, count, sql, and, desc } from 'drizzle-orm'
 
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
@@ -279,13 +283,16 @@ export function setupIpcHandlers(
   ipcMain.handle('leads:listDuplicates', async () => {
     try {
       const leadsList = await db.select().from(leads)
-      const groups = findDuplicateGroups(leadsList)
+      const pool = new DedupeWorkerPool()
+      const groups = await pool.findDuplicateGroups(leadsList)
 
+      const leadMap = new Map(leadsList.map((l) => [l.id, l]))
       const candidates: any[] = []
       groups.forEach((group, idx) => {
-        if (group.length >= 2) {
-          const l1 = group[0]
-          const l2 = group[1]
+        if (group.leadIds.length >= 2) {
+          const l1 = leadMap.get(group.leadIds[0])
+          const l2 = leadMap.get(group.leadIds[1])
+          if (!l1 || !l2) return
           const matchFields: string[] = []
           if (
             l1.businessName &&
@@ -319,7 +326,7 @@ export function setupIpcHandlers(
               website: l2.website || '',
               email: l2.email || ''
             },
-            similarity: Math.round(computeSimilarity(l1.businessName, l2.businessName) * 100),
+            similarity: Math.round(group.similarity * 100),
             matchFields: matchFields.length > 0 ? matchFields : ['Business Name'],
             suggested: 'merge'
           })
@@ -417,12 +424,20 @@ export function setupIpcHandlers(
 
   ipcMain.handle('history:add', async (_, { url, title }) => {
     try {
+      const id = `h-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`
       await db.insert(historySchema).values({
-        id: `h-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        id,
         url,
         title,
         visitedAt: Date.now()
       })
+      try {
+        ;(db as any).$client
+          .prepare(
+            'INSERT INTO history_index(rowid, url, title, visited_at) VALUES ((SELECT rowid FROM history WHERE id = ?), ?, ?, ?)'
+          )
+          .run(id, url, title, Date.now())
+      } catch {}
       return { success: true }
     } catch (e: any) {
       console.error('history:add error', e)
@@ -430,14 +445,59 @@ export function setupIpcHandlers(
     }
   })
 
+  ipcMain.handle('history:search', async (_, { query, limit = 50 }) => {
+    try {
+      const rows = (db as any).$client
+        .prepare(
+          `SELECT rowid, url, title, visited_at FROM history_index WHERE history_index MATCH ? ORDER BY rank LIMIT ?`
+        )
+        .all(query, limit)
+      return rows
+    } catch (e: any) {
+      console.error('history:search error', e)
+      return []
+    }
+  })
+
   ipcMain.handle('history:clear', async () => {
     try {
       await db.delete(historySchema)
+      try {
+        ;(db as any).$client.exec('DELETE FROM history_index')
+      } catch {}
       return { success: true }
     } catch (e: any) {
       return { success: false, error: e.message }
     }
   })
+
+  ipcMain.handle(
+    'db:get-aggregates',
+    async (_, { table, groupBy, aggregate = 'count', whereClause }) => {
+      try {
+        const allowedTables = ['leads', 'messages', 'email_accounts', 'execution_logs']
+        const allowedAggregates = ['count', 'sum', 'avg']
+        if (!allowedTables.includes(table) || !allowedAggregates.includes(aggregate)) {
+          return { success: false, error: 'Invalid table or aggregate function' }
+        }
+
+        let sqlText = `SELECT ${groupBy || '1'} as group_value, ${aggregate}(*) as value FROM ${table}`
+        if (whereClause) {
+          sqlText += ` WHERE ${whereClause}`
+        }
+        if (groupBy) {
+          sqlText += ` GROUP BY ${groupBy} ORDER BY value DESC`
+        }
+        sqlText += ' LIMIT 100'
+
+        const rows = (db as any).$client.prepare(sqlText).all()
+        return { success: true, rows }
+      } catch (e: any) {
+        console.error('db:get-aggregates error', e)
+        return { success: false, error: e.message }
+      }
+    }
+  )
 
   ipcMain.handle('extension:load', async () => {
     return await loadUnpackedExtension()
@@ -1088,12 +1148,16 @@ export function setupIpcHandlers(
 
   ipcMain.handle('leads:dedupe', async () => {
     const leadsList = await db.select().from(leads)
-    const groups = findDuplicateGroups(leadsList, 0.7)
+    const pool = new DedupeWorkerPool()
+    const groups = await pool.findDuplicateGroups(leadsList)
+    const leadMap = new Map(leadsList.map((l) => [l.id, l]))
 
     let mergeCount = 0
     for (const group of groups) {
-      if (group.length > 1) {
-        const merged = mergeLeads(group)
+      if (group.leadIds.length > 1) {
+        const groupLeads = group.leadIds.map((id) => leadMap.get(id)).filter(Boolean)
+        if (groupLeads.length < 2) continue
+        const merged = mergeLeads(groupLeads)
         await db
           .update(leads)
           .set({
@@ -1107,7 +1171,7 @@ export function setupIpcHandlers(
           })
           .where(eqDrizzle(leads.id, merged.id))
 
-        const otherIds = group.map((l: any) => l.id).filter((id: string) => id !== merged.id)
+        const otherIds = group.leadIds.filter((id: string) => id !== merged.id)
         for (const oId of otherIds) {
           await db.delete(leads).where(eqDrizzle(leads.id, oId))
           mergeCount++
@@ -1798,5 +1862,303 @@ export function setupIpcHandlers(
         .where(eqDrizzle(leads.id, leadId))
     }
     return res
+  })
+
+  // --- Browser Profiles ---
+  ipcMain.handle('browser:profiles:list', async () => {
+    return await db.select().from(browserProfiles)
+  })
+
+  ipcMain.handle('browser:profiles:save', async (_, profile: any) => {
+    const id = profile.id || `bp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const now = Date.now()
+    if (profile.id) {
+      await db
+        .update(browserProfiles)
+        .set({ ...profile, updatedAt: now })
+        .where(eqDrizzle(browserProfiles.id, profile.id))
+    } else {
+      await db.insert(browserProfiles).values({
+        id,
+        ...profile,
+        createdAt: now,
+        updatedAt: now
+      })
+    }
+    return { success: true, id }
+  })
+
+  ipcMain.handle('browser:profiles:delete', async (_, { id }) => {
+    await db.delete(browserProfiles).where(eqDrizzle(browserProfiles.id, id))
+    return { success: true }
+  })
+
+  // --- Browser Extensions ---
+  ipcMain.handle('browser:extensions:list', async () => {
+    return await db.select().from(browserExtensions)
+  })
+
+  ipcMain.handle('browser:extensions:save', async (_, ext: any) => {
+    const id = ext.id || `ext-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const now = Date.now()
+    if (ext.id) {
+      await db
+        .update(browserExtensions)
+        .set({ ...ext })
+        .where(eqDrizzle(browserExtensions.id, ext.id))
+    } else {
+      await db.insert(browserExtensions).values({
+        id,
+        ...ext,
+        createdAt: now
+      })
+    }
+    return { success: true, id }
+  })
+
+  ipcMain.handle('browser:extensions:delete', async (_, { id }) => {
+    await db.delete(browserExtensions).where(eqDrizzle(browserExtensions.id, id))
+    return { success: true }
+  })
+
+  // --- Proxy Pool ---
+  ipcMain.handle('proxy:pool:list', async () => {
+    return await db.select().from(proxyPool)
+  })
+
+  ipcMain.handle('proxy:pool:save', async (_, proxy: any) => {
+    const id = proxy.id || `px-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const now = Date.now()
+    if (proxy.id) {
+      await db
+        .update(proxyPool)
+        .set({ ...proxy, lastCheckedAt: now })
+        .where(eqDrizzle(proxyPool.id, proxy.id))
+    } else {
+      await db.insert(proxyPool).values({
+        id,
+        ...proxy,
+        lastCheckedAt: now
+      })
+    }
+    return { success: true, id }
+  })
+
+  ipcMain.handle('proxy:pool:delete', async (_, { id }) => {
+    await db.delete(proxyPool).where(eqDrizzle(proxyPool.id, id))
+    return { success: true }
+  })
+
+  // --- Dashboard Widgets ---
+  ipcMain.handle('dashboard:widgets:list', async () => {
+    return await db.select().from(dashboardWidgets)
+  })
+
+  ipcMain.handle('dashboard:widgets:save', async (_, widget: any) => {
+    const id = widget.id || `dw-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const now = Date.now()
+    if (widget.id) {
+      await db
+        .update(dashboardWidgets)
+        .set({ ...widget })
+        .where(eqDrizzle(dashboardWidgets.id, widget.id))
+    } else {
+      await db.insert(dashboardWidgets).values({
+        id,
+        ...widget,
+        createdAt: now
+      })
+    }
+    return { success: true, id }
+  })
+
+  ipcMain.handle('dashboard:widgets:delete', async (_, { id }) => {
+    await db.delete(dashboardWidgets).where(eqDrizzle(dashboardWidgets.id, id))
+    return { success: true }
+  })
+
+  // --- Credentials Vault ---
+  ipcMain.handle('vault:set', async (_, { label, secretType, plaintext }) => {
+    try {
+      const encrypted = EncryptionService.encrypt(plaintext)
+      const id = `cv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      const now = Date.now()
+      await db.insert(credentialsVault).values({
+        id,
+        label,
+        secretType,
+        encryptedPayload: encrypted,
+        createdAt: now,
+        updatedAt: now
+      })
+      return { success: true, id }
+    } catch (e: any) {
+      return { success: false, error: e.message }
+    }
+  })
+
+  ipcMain.handle('vault:get', async (_, { label, secretType }) => {
+    try {
+      const row = db
+        .select()
+        .from(credentialsVault)
+        .where(
+          and(
+            eqDrizzle(credentialsVault.label, label),
+            eqDrizzle(credentialsVault.secretType, secretType)
+          )
+        )
+        .get()
+      if (!row) return { success: false, error: 'Not found' }
+      return { success: true, payload: EncryptionService.decrypt(row.encryptedPayload) }
+    } catch (e: any) {
+      return { success: false, error: e.message }
+    }
+  })
+
+  ipcMain.handle('vault:list', async () => {
+    return await db.select().from(credentialsVault)
+  })
+
+  // --- Directory Watcher ---
+  ipcMain.handle('directory:watcher:list', async () => {
+    return await db.select().from(directoryWatcher)
+  })
+
+  ipcMain.handle('directory:watcher:save', async (_, watcher: any) => {
+    const id = watcher.id || `dw-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const now = Date.now()
+    if (watcher.id) {
+      await db
+        .update(directoryWatcher)
+        .set({ ...watcher })
+        .where(eqDrizzle(directoryWatcher.id, watcher.id))
+    } else {
+      await db.insert(directoryWatcher).values({
+        id,
+        ...watcher,
+        createdAt: now
+      })
+    }
+    return { success: true, id }
+  })
+
+  ipcMain.handle('directory:watcher:delete', async (_, { id }) => {
+    await db.delete(directoryWatcher).where(eqDrizzle(directoryWatcher.id, id))
+    return { success: true }
+  })
+
+  // --- Execution Logs ---
+  ipcMain.handle('execution:logs:list', async (_, { limit = 100 }) => {
+    return await db.select().from(executionLogs).orderBy(desc(executionLogs.createdAt)).limit(limit)
+  })
+
+  ipcMain.handle('execution:logs:save', async (_, log: any) => {
+    const id = `el-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    await db.insert(executionLogs).values({
+      id,
+      ...log,
+      createdAt: Date.now()
+    })
+    return { success: true, id }
+  })
+
+  // --- Cron Schedules ---
+  ipcMain.handle('cron:schedules:list', async () => {
+    return await db.select().from(cronSchedules)
+  })
+
+  ipcMain.handle('cron:schedules:save', async (_, schedule: any) => {
+    const id = schedule.id || `cs-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    const now = Date.now()
+    if (schedule.id) {
+      await db
+        .update(cronSchedules)
+        .set({ ...schedule })
+        .where(eqDrizzle(cronSchedules.id, schedule.id))
+    } else {
+      await db.insert(cronSchedules).values({
+        id,
+        ...schedule
+      })
+    }
+    return { success: true, id }
+  })
+
+  ipcMain.handle('cron:schedules:delete', async (_, { id }) => {
+    await db.delete(cronSchedules).where(eqDrizzle(cronSchedules.id, id))
+    return { success: true }
+  })
+
+  // --- Attachments ---
+  ipcMain.handle('attachments:list', async (_, { messageId, threadId, accountId }) => {
+    const hasMessage = !!messageId
+    const hasThread = !!threadId
+    const hasAccount = !!accountId
+    if (hasMessage && hasThread && hasAccount) {
+      return await db
+        .select()
+        .from(attachments)
+        .where(
+          and(
+            eqDrizzle(attachments.messageId, messageId),
+            eqDrizzle(attachments.threadId, threadId),
+            eqDrizzle(attachments.accountId, accountId)
+          )
+        )
+    }
+    if (hasMessage && hasThread) {
+      return await db
+        .select()
+        .from(attachments)
+        .where(
+          and(
+            eqDrizzle(attachments.messageId, messageId),
+            eqDrizzle(attachments.threadId, threadId)
+          )
+        )
+    }
+    if (hasMessage && hasAccount) {
+      return await db
+        .select()
+        .from(attachments)
+        .where(
+          and(
+            eqDrizzle(attachments.messageId, messageId),
+            eqDrizzle(attachments.accountId, accountId)
+          )
+        )
+    }
+    if (hasThread && hasAccount) {
+      return await db
+        .select()
+        .from(attachments)
+        .where(
+          and(
+            eqDrizzle(attachments.threadId, threadId),
+            eqDrizzle(attachments.accountId, accountId)
+          )
+        )
+    }
+    if (hasMessage) {
+      return await db.select().from(attachments).where(eqDrizzle(attachments.messageId, messageId))
+    }
+    if (hasThread) {
+      return await db.select().from(attachments).where(eqDrizzle(attachments.threadId, threadId))
+    }
+    if (hasAccount) {
+      return await db.select().from(attachments).where(eqDrizzle(attachments.accountId, accountId))
+    }
+    return await db.select().from(attachments)
+  })
+
+  ipcMain.handle('attachments:add', async (_, attachment: any) => {
+    const id = `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    await db.insert(attachments).values({
+      id,
+      ...attachment,
+      createdAt: Date.now()
+    })
+    return { success: true, id }
   })
 }

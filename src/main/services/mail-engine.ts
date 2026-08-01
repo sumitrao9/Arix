@@ -187,9 +187,11 @@ export class MailEngine extends EventEmitter {
           toAddr: mail.to,
           subject: mail.subject,
           bodyText: mail.body,
+          bodyHtml: '',
           snippet: (mail.body || '').slice(0, 240),
           messageId: result.messageId || '',
           inReplyTo: mail.inReplyTo || '',
+          references: mail.references || '',
           status: 'sent',
           at: Date.now()
         })
@@ -327,9 +329,11 @@ export class MailEngine extends EventEmitter {
             toAddr: message.toAddr,
             subject: message.subject,
             bodyText: message.bodyText,
+            bodyHtml: message.bodyHtml || '',
             snippet: message.snippet,
             messageId: message.messageId,
             inReplyTo: message.inReplyTo,
+            references: message.references || '',
             uid: message.uid,
             status: 'received',
             at: new Date(message.at).getTime()

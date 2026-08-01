@@ -21,13 +21,17 @@ export class EncryptionService {
    */
   static decrypt(ciphertextBase64: string): string {
     if (!safeStorage || !safeStorage.isEncryptionAvailable()) {
-      return ciphertextBase64
+      throw new Error(
+        'OS-level credential decryption (safeStorage) is unavailable. Cannot decrypt stored secrets.'
+      )
     }
     try {
       const buffer = Buffer.from(ciphertextBase64, 'base64')
       return safeStorage.decryptString(buffer)
-    } catch {
-      return ciphertextBase64
+    } catch (error) {
+      throw new Error(
+        `Failed to decrypt credential payload: ${error instanceof Error ? error.message : String(error)}`
+      )
     }
   }
 }

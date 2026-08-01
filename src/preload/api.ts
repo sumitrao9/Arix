@@ -17,6 +17,49 @@ export const arixApi = {
     ipcRenderer.invoke('fs:writeFile', { path, content }),
   getSystemStats: () => ipcRenderer.invoke('sys:getStats'),
   scrapeBrowser: () => ipcRenderer.invoke('browser:scrape'),
+  // History
+  historySearch: (query: string, limit?: number) =>
+    ipcRenderer.invoke('history:search', { query, limit }),
+  // Database aggregates
+  getAggregates: (table: string, groupBy?: string, aggregate?: string, whereClause?: string) =>
+    ipcRenderer.invoke('db:get-aggregates', { table, groupBy, aggregate, whereClause }),
+  // Browser Profiles
+  browserProfilesList: () => ipcRenderer.invoke('browser:profiles:list'),
+  browserProfilesSave: (profile: any) => ipcRenderer.invoke('browser:profiles:save', profile),
+  browserProfilesDelete: (id: string) => ipcRenderer.invoke('browser:profiles:delete', { id }),
+  // Browser Extensions
+  browserExtensionsList: () => ipcRenderer.invoke('browser:extensions:list'),
+  browserExtensionsSave: (ext: any) => ipcRenderer.invoke('browser:extensions:save', ext),
+  browserExtensionsDelete: (id: string) => ipcRenderer.invoke('browser:extensions:delete', { id }),
+  // Proxy Pool
+  proxyPoolList: () => ipcRenderer.invoke('proxy:pool:list'),
+  proxyPoolSave: (proxy: any) => ipcRenderer.invoke('proxy:pool:save', proxy),
+  proxyPoolDelete: (id: string) => ipcRenderer.invoke('proxy:pool:delete', { id }),
+  // Dashboard Widgets
+  dashboardWidgetsList: () => ipcRenderer.invoke('dashboard:widgets:list'),
+  dashboardWidgetsSave: (widget: any) => ipcRenderer.invoke('dashboard:widgets:save', widget),
+  dashboardWidgetsDelete: (id: string) => ipcRenderer.invoke('dashboard:widgets:delete', { id }),
+  // Vault
+  vaultSet: (label: string, secretType: string, plaintext: string) =>
+    ipcRenderer.invoke('vault:set', { label, secretType, plaintext }),
+  vaultGet: (label: string, secretType: string) =>
+    ipcRenderer.invoke('vault:get', { label, secretType }),
+  vaultList: () => ipcRenderer.invoke('vault:list'),
+  // Directory Watcher
+  directoryWatcherList: () => ipcRenderer.invoke('directory:watcher:list'),
+  directoryWatcherSave: (watcher: any) => ipcRenderer.invoke('directory:watcher:save', watcher),
+  directoryWatcherDelete: (id: string) => ipcRenderer.invoke('directory:watcher:delete', { id }),
+  // Execution Logs
+  executionLogsList: (limit?: number) => ipcRenderer.invoke('execution:logs:list', { limit }),
+  executionLogsSave: (log: any) => ipcRenderer.invoke('execution:logs:save', log),
+  // Cron Schedules
+  cronSchedulesList: () => ipcRenderer.invoke('cron:schedules:list'),
+  cronSchedulesSave: (schedule: any) => ipcRenderer.invoke('cron:schedules:save', schedule),
+  cronSchedulesDelete: (id: string) => ipcRenderer.invoke('cron:schedules:delete', { id }),
+  // Attachments
+  attachmentsList: (messageId?: string, threadId?: string, accountId?: string) =>
+    ipcRenderer.invoke('attachments:list', { messageId, threadId, accountId }),
+  attachmentsAdd: (attachment: any) => ipcRenderer.invoke('attachments:add', attachment),
   // Terminal API
   createTerminal: () => ipcRenderer.invoke('terminal:create'),
   writeTerminal: (id: string, data: string) => ipcRenderer.send('terminal:write', id, data),
@@ -32,6 +75,12 @@ export const arixApi = {
   onTabCreatedByMain: (callback: (data: { id: string; url: string }) => void) => {
     const channel = 'tab:created-by-main'
     const listener = (_event: any, data: { id: string; url: string }) => callback(data)
+    ipcRenderer.on(channel, listener)
+    return () => ipcRenderer.removeListener(channel, listener)
+  },
+  onEmailNewMessages: (callback: (data: any) => void) => {
+    const channel = 'email:new-messages'
+    const listener = (_event: any, data: any) => callback(data)
     ipcRenderer.on(channel, listener)
     return () => ipcRenderer.removeListener(channel, listener)
   }
