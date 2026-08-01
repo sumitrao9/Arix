@@ -1,4 +1,4 @@
-import { ipcMain, session } from 'electron'
+import { ipcMain, session, app } from 'electron'
 import Store from 'electron-store'
 import { TabManager } from './tab-manager'
 import { WorkspaceManager } from './workspace-manager'
@@ -42,8 +42,11 @@ import {
   extractDomain,
   extractEmailDomain
 } from './services/dedupe'
-import { syncImapInbox } from './services/imap-sync'
-import { EmailService } from './services/email'
+import { EmailAccountManager } from './services/email-account-manager'
+import { MailEngine } from './services/mail-engine'
+import { verifyEmail } from './services/email-verification'
+import { runGoogleOAuthFlow } from './services/oauth/google'
+import { runOutlookOAuthFlow } from './services/oauth/outlook'
 import { AppLockService } from './services/app-lock'
 import { HealthService } from './services/health'
 import { ScreenshotService } from './services/screenshot'
@@ -61,6 +64,20 @@ interface ActiveDownload {
   state: 'progressing' | 'completed' | 'cancelled' | 'interrupted'
 }
 const activeDownloads = new Map<string, ActiveDownload>()
+
+export function isSafePath(targetPath: string): boolean {
+  if (!targetPath || targetPath.includes('\0')) return false
+
+  const basePath = path.resolve(app.getPath('userData'))
+  const resolved = path.resolve(targetPath)
+
+  const relative = path.relative(basePath, resolved)
+  if (relative.startsWith('..') || path.isAbsolute(relative)) {
+    return false
+  }
+
+  return true
+}
 
 export function setupIpcHandlers(
   tabManager: TabManager,
@@ -82,6 +99,13 @@ export function setupIpcHandlers(
     'email-accounts:add',
     'email-accounts:sync',
     'email-accounts:delete',
+    'email-accounts:verify',
+    'email:oauth:google',
+    'email:oauth:outlook',
+    'email:verify',
+    'leads:deep-enrich',
+    'leads:generate-proposal',
+    'leads:auto-note',
     'threads:list',
     'messages:list',
     'email:send',
@@ -425,6 +449,9 @@ export function setupIpcHandlers(
       if (dirPath === '~') {
         targetPath = os.homedir()
       }
+      if (!isSafePath(targetPath)) {
+        return { success: false, error: 'Access Denied: Path escapes security boundaries.' }
+      }
 
       if (!fs.existsSync(targetPath)) return []
       const entries = fs.readdirSync(targetPath, { withFileTypes: true })
@@ -447,6 +474,9 @@ export function setupIpcHandlers(
 
   ipcMain.handle('fs:readFile', async (_, { path: filePath }: { path: string }) => {
     try {
+      if (!isSafePath(filePath)) {
+        return { success: false, error: 'Access Denied: Path escapes security boundaries.' }
+      }
       return await fs.promises.readFile(filePath, 'utf-8')
     } catch (err: any) {
       console.error(err)
@@ -458,6 +488,9 @@ export function setupIpcHandlers(
     'fs:writeFile',
     async (_, { path: filePath, content }: { path: string; content: string }) => {
       try {
+        if (!isSafePath(filePath)) {
+          return { success: false, error: 'Access Denied: Path escapes security boundaries.' }
+        }
         await fs.promises.writeFile(filePath, content, 'utf-8')
         return { success: true }
       } catch (err: any) {
@@ -799,6 +832,63 @@ export function setupIpcHandlers(
     return { success: true }
   })
 
+  ipcMain.handle('leads:deep-enrich', async (_, { leadId }) => {
+    const result = await enrichLeadData(leadId)
+    return result
+  })
+
+  ipcMain.handle('leads:generate-proposal', async (_, { leadId }) => {
+    try {
+      const leadArr = await db.select().from(leads).where(eqDrizzle(leads.id, leadId))
+      const lead = leadArr[0]
+      if (!lead) return { ok: false, error: 'Lead not found' }
+
+      const customFields = lead.customFields ? JSON.parse(lead.customFields) : {}
+
+      const { findOpportunities } = await import('./services/opportunity-analyzer')
+      const { buildProposal } = await import('./services/recommendation-engine')
+
+      const opportunities = findOpportunities(
+        lead,
+        customFields.techStack
+          ? {
+              detectedAt: customFields.techStack.detectedAt || '',
+              categories: customFields.techStack.categories,
+              flat: customFields.techStack.flat
+            }
+          : null,
+        customFields.websiteAnalysis ? customFields.websiteAnalysis : null,
+        customFields.businessProfile ? customFields.businessProfile : null
+      )
+      const proposal = buildProposal(opportunities)
+      return { ok: true, proposal, opportunities }
+    } catch (e: any) {
+      console.error('leads:generate-proposal error:', e)
+      return { ok: false, error: String(e.message || e) }
+    }
+  })
+
+  ipcMain.handle('leads:auto-note', async (_, { leadId }) => {
+    try {
+      const leadArr = await db.select().from(leads).where(eqDrizzle(leads.id, leadId))
+      const lead = leadArr[0]
+      if (!lead) return { ok: false, error: 'Lead not found' }
+
+      const customFields = lead.customFields ? JSON.parse(lead.customFields) : {}
+      const { generateAutoNote } = await import('./services/auto-notes')
+
+      const note = generateAutoNote(
+        lead,
+        customFields.scoreResult || { categories: {}, total: 0, hits: [] },
+        customFields.opportunities || []
+      )
+      return { ok: true, note }
+    } catch (e: any) {
+      console.error('leads:auto-note error:', e)
+      return { ok: false, error: String(e.message || e) }
+    }
+  })
+
   ipcMain.handle('scoring:getRules', async () => {
     let list = await db.select().from(scoringRules)
 
@@ -947,29 +1037,52 @@ export function setupIpcHandlers(
 
   ipcMain.handle('reports:emailStats', async () => {
     try {
-      // Outbound emails count
       const totalRes = await db
         .select({ count: count() })
         .from(messages)
         .where(eqDrizzle(messages.direction, 'outbound'))
       const sent = totalRes[0]?.count || 0
 
-      // Inbound reply emails count
       const repliedRes = await db
         .select({ count: count() })
         .from(messages)
         .where(eqDrizzle(messages.direction, 'inbound'))
       const replied = repliedRes[0]?.count || 0
 
-      // Mock opens/clicks/bounces to avoid pixel server dependency
-      const opened = Math.round(sent * 0.45)
-      const clicked = Math.round(sent * 0.19)
-      const bounced = Math.round(sent * 0.02)
+      const failedRes = await db
+        .select({ count: count() })
+        .from(messages)
+        .where(eqDrizzle(messages.status, 'failed'))
+      const failed = failedRes[0]?.count || 0
 
-      return { sent, opened, clicked, replied, bounced }
+      const delivered = sent - failed
+      const replyRate = delivered > 0 ? Math.round((replied / delivered) * 100) : 0
+      const failRate = sent > 0 ? Math.round((failed / sent) * 100) : 0
+
+      return {
+        sent,
+        delivered,
+        replied,
+        failed,
+        replyRate,
+        failRate,
+        opened: 0,
+        clicked: 0,
+        bounced: failed
+      }
     } catch (e: any) {
       console.error('Failed to get reports emailStats:', e)
-      return { sent: 0, opened: 0, clicked: 0, replied: 0, bounced: 0 }
+      return {
+        sent: 0,
+        delivered: 0,
+        replied: 0,
+        failed: 0,
+        replyRate: 0,
+        failRate: 0,
+        opened: 0,
+        clicked: 0,
+        bounced: 0
+      }
     }
   })
 
@@ -1097,7 +1210,19 @@ export function setupIpcHandlers(
     'settings:saveKeys',
     async (
       _,
-      { openRouterKey, openAiKey, openRouterModel, temperature, maxTokens, systemPrompt }
+      {
+        openRouterKey,
+        openAiKey,
+        openRouterModel,
+        temperature,
+        maxTokens,
+        systemPrompt,
+        googleOAuthClientId,
+        googleOAuthClientSecret,
+        outlookOAuthClientId,
+        outlookOAuthClientSecret,
+        outlookOAuthTenantId
+      }
     ) => {
       const store = new Store()
 
@@ -1113,6 +1238,24 @@ export function setupIpcHandlers(
       if (temperature !== undefined) store.set('arix-temperature', temperature)
       if (maxTokens !== undefined) store.set('arix-max-tokens', maxTokens)
       if (systemPrompt !== undefined) store.set('arix-system-prompt', systemPrompt)
+      if (googleOAuthClientId !== undefined)
+        store.set('arix-google-oauth-client-id', googleOAuthClientId)
+      if (googleOAuthClientSecret !== undefined) {
+        const encrypted = googleOAuthClientSecret
+          ? EncryptionService.encrypt(googleOAuthClientSecret)
+          : ''
+        store.set('arix-google-oauth-client-secret', encrypted)
+      }
+      if (outlookOAuthClientId !== undefined)
+        store.set('arix-outlook-oauth-client-id', outlookOAuthClientId)
+      if (outlookOAuthClientSecret !== undefined) {
+        const encrypted = outlookOAuthClientSecret
+          ? EncryptionService.encrypt(outlookOAuthClientSecret)
+          : ''
+        store.set('arix-outlook-oauth-client-secret', encrypted)
+      }
+      if (outlookOAuthTenantId !== undefined)
+        store.set('arix-outlook-oauth-tenant-id', outlookOAuthTenantId)
 
       return { success: true }
     }
@@ -1124,6 +1267,9 @@ export function setupIpcHandlers(
     const rawOrKey = (store.get('arix-openrouter-api-key') as string) || ''
     const rawOaiKey = (store.get('arix-openai-api-key') as string) || ''
 
+    const rawGoogleSecret = (store.get('arix-google-oauth-client-secret') as string) || ''
+    const rawOutlookSecret = (store.get('arix-outlook-oauth-client-secret') as string) || ''
+
     return {
       openRouterKey: rawOrKey ? EncryptionService.decrypt(rawOrKey) : '',
       openAiKey: rawOaiKey ? EncryptionService.decrypt(rawOaiKey) : '',
@@ -1132,7 +1278,12 @@ export function setupIpcHandlers(
       maxTokens: store.get('arix-max-tokens') ?? 1000,
       systemPrompt:
         store.get('arix-system-prompt') ||
-        'You are an advanced cold outreach sales engineer. Write clear, personalized emails.'
+        'You are an advanced cold outreach sales engineer. Write clear, personalized emails.',
+      googleOAuthClientId: (store.get('arix-google-oauth-client-id') as string) || '',
+      googleOAuthClientSecret: rawGoogleSecret ? EncryptionService.decrypt(rawGoogleSecret) : '',
+      outlookOAuthClientId: (store.get('arix-outlook-oauth-client-id') as string) || '',
+      outlookOAuthClientSecret: rawOutlookSecret ? EncryptionService.decrypt(rawOutlookSecret) : '',
+      outlookOAuthTenantId: (store.get('arix-outlook-oauth-tenant-id') as string) || 'common'
     }
   })
 
@@ -1389,36 +1540,109 @@ export function setupIpcHandlers(
   })
 
   // --- Email accounts IPC handlers ---
+  const accountManager = new EmailAccountManager()
+
   ipcMain.handle('email-accounts:list', async () => {
-    const accounts = await db.select().from(emailAccounts)
-    return accounts.map((a) => ({
-      id: a.id,
-      email: a.email,
-      provider: a.provider,
-      status: a.status,
-      dailySendCount: a.dailySendCount,
-      dailySendDate: a.dailySendDate
-    }))
+    return accountManager.listAccounts()
   })
 
-  ipcMain.handle('email-accounts:add', async (_, { email, provider, authType, credentials }) => {
-    const credsObj = { pass: credentials }
-    const encryptedCreds = EncryptionService.encrypt(JSON.stringify(credsObj))
+  ipcMain.handle('email-accounts:add', async (_, config) => {
+    return accountManager.addAccount(config)
+  })
 
-    await db.insert(emailAccounts).values({
-      id: randomUUID(),
-      email,
-      provider,
-      authType,
-      credentials: encryptedCreds,
-      status: 'active',
-      dailySendCount: 0,
-      dailySendDate: new Date().toISOString().slice(0, 10),
-      createdAt: Date.now(),
-      updatedAt: Date.now()
+  ipcMain.handle('email-accounts:delete', async (_, { id }) => {
+    return accountManager.removeAccount(id)
+  })
+
+  ipcMain.handle('email-accounts:verify', async (_, { id }) => {
+    return await accountManager.verifyAccount(id)
+  })
+
+  ipcMain.handle('email:oauth:google', async (_, { clientId, clientSecret }) => {
+    const store = new Store()
+    const resolvedClientId = clientId || (store.get('arix-google-oauth-client-id') as string) || ''
+    let resolvedClientSecret = clientSecret || ''
+    if (!resolvedClientSecret) {
+      const rawSecret = (store.get('arix-google-oauth-client-secret') as string) || ''
+      resolvedClientSecret = rawSecret ? EncryptionService.decrypt(rawSecret) : ''
+    }
+
+    if (!resolvedClientId || !resolvedClientSecret) {
+      return {
+        ok: false,
+        error:
+          'Google OAuth client not configured — set your client ID and secret in Settings > Integrations'
+      }
+    }
+
+    const { BrowserWindow } = require('electron')
+    return await runGoogleOAuthFlow({
+      clientId: resolvedClientId,
+      clientSecret: resolvedClientSecret,
+      openConsentWindow: (url: string) => {
+        const win = new BrowserWindow({
+          width: 500,
+          height: 650,
+          show: false,
+          webPreferences: {
+            sandbox: true,
+            nodeIntegration: false,
+            contextIsolation: true
+          }
+        })
+        win.loadURL(url)
+        win.once('ready-to-show', () => win.show())
+        return win
+      }
     })
+  })
 
-    return { success: true }
+  ipcMain.handle('email:oauth:outlook', async (_, { clientId, clientSecret, tenantId }) => {
+    const store = new Store()
+    const resolvedClientId = clientId || (store.get('arix-outlook-oauth-client-id') as string) || ''
+    let resolvedClientSecret = clientSecret || ''
+    if (!resolvedClientSecret) {
+      const rawSecret = (store.get('arix-outlook-oauth-client-secret') as string) || ''
+      resolvedClientSecret = rawSecret ? EncryptionService.decrypt(rawSecret) : ''
+    }
+    const resolvedTenantId =
+      tenantId || (store.get('arix-outlook-oauth-tenant-id') as string) || 'common'
+
+    if (!resolvedClientId || !resolvedClientSecret) {
+      return {
+        ok: false,
+        error:
+          'Microsoft OAuth client not configured — set your client ID and secret in Settings > Integrations'
+      }
+    }
+
+    const { BrowserWindow } = require('electron')
+    return await runOutlookOAuthFlow({
+      clientId: resolvedClientId,
+      clientSecret: resolvedClientSecret,
+      tenantId: resolvedTenantId,
+      openConsentWindow: (url: string) => {
+        const win = new BrowserWindow({
+          width: 500,
+          height: 650,
+          show: false,
+          webPreferences: {
+            sandbox: true,
+            nodeIntegration: false,
+            contextIsolation: true
+          }
+        })
+        win.loadURL(url)
+        win.once('ready-to-show', () => win.show())
+        return win
+      }
+    })
+  })
+
+  ipcMain.handle('email:verify', async (_, { email }) => {
+    if (!email) return { ok: false, error: 'No email provided' }
+    const result = await verifyEmail(email)
+    return result
   })
 
   ipcMain.handle('threads:list', async () => {
@@ -1434,51 +1658,35 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('email-accounts:sync', async (_, { accountId }) => {
-    return await syncImapInbox(accountId)
+    const mailEngine = (global as any).mailEngine || new MailEngine({ accountManager })
+    return await mailEngine.syncAccount(accountId)
   })
 
-  ipcMain.handle('email:send', async (_, { accountId, to, subject, body }) => {
-    const account = (
-      await db.select().from(emailAccounts).where(eqDrizzle(emailAccounts.id, accountId))
-    )[0]
-    if (!account) return { success: false, error: 'Account not found' }
-    const success = await EmailService.sendEmail(account, to, subject, body)
+  ipcMain.handle(
+    'email:send',
+    async (_, { accountId, to, subject, body, leadId, inReplyTo, references }) => {
+      const mailEngine = (global as any).mailEngine || new MailEngine({ accountManager })
+      const result = await mailEngine.send(accountId, {
+        to,
+        subject,
+        body,
+        leadId,
+        inReplyTo,
+        references
+      })
 
-    if (success) {
-      const msgId = randomUUID()
-      const threadId = randomUUID()
-
-      const existingThread = (
-        await db.select().from(threads).where(eqDrizzle(threads.subject, subject))
-      )[0]
-      const activeThreadId = existingThread ? existingThread.id : threadId
-
-      if (!existingThread) {
-        await db.insert(threads).values({
-          id: activeThreadId,
-          accountId,
-          subject,
-          lastMessageAt: Date.now()
-        })
+      if (result.ok) {
+        return { success: true, messageId: result.messageId, warning: result.warning }
       }
 
-      await db.insert(messages).values({
-        id: msgId,
-        threadId: activeThreadId,
-        accountId,
-        direction: 'outbound',
-        fromAddr: account.email,
-        toAddr: to,
-        subject,
-        bodyText: body,
-        snippet: body.substring(0, 100),
-        status: 'sent',
-        at: Date.now()
-      })
+      return {
+        success: false,
+        error: result.error,
+        blacklisted: result.blacklisted,
+        limitReached: result.limitReached
+      }
     }
-
-    return { success }
-  })
+  )
 
   // --- Database utility IPC handlers ---
   ipcMain.handle('db:vacuum', async () => {

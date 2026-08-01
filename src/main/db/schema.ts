@@ -76,6 +76,12 @@ export const emailAccounts = sqliteTable('email_accounts', {
   provider: text('provider').notNull(),
   authType: text('auth_type').notNull(),
   credentials: text('credentials').notNull(), // Encrypted JSON
+  displayName: text('display_name'),
+  signature: text('signature'),
+  imapHost: text('imap_host'),
+  imapPort: integer('imap_port'),
+  smtpHost: text('smtp_host'),
+  smtpPort: integer('smtp_port'),
   status: text('status').default('active'),
   dailySendCount: integer('daily_send_count').default(0),
   dailySendDate: text('daily_send_date'), // 'YYYY-MM-DD'
@@ -104,6 +110,9 @@ export const messages = sqliteTable('messages', {
   subject: text('subject'),
   bodyText: text('body_text'),
   snippet: text('snippet'),
+  messageId: text('message_id'),
+  inReplyTo: text('in_reply_to'),
+  uid: integer('uid'),
   status: text('status').default('sent'), // 'sent' | 'received'
   at: integer('at').notNull()
 })

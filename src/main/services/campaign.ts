@@ -3,23 +3,9 @@ import { emailAccounts, threads, messages, leads } from '../db/schema'
 import { eq } from 'drizzle-orm'
 import { EmailService } from './email'
 import { isBlacklisted } from './blacklist'
+import { rampLimitFor, todayString, SEND_HARD_STOP_AT } from './providers/provider-base'
 
-const SEND_HARD_STOP_AT = 500
-const RAMP_START_LIMIT = 20
-const RAMP_DAYS = 14
-
-export function rampLimitFor(account: { createdAt: number }): number {
-  const daysSinceCreated = Math.floor((Date.now() - account.createdAt) / (24 * 60 * 60 * 1000))
-  const dayIndex = Math.max(0, Math.min(daysSinceCreated, RAMP_DAYS))
-  const ramped = Math.round(
-    RAMP_START_LIMIT + (SEND_HARD_STOP_AT - RAMP_START_LIMIT) * (dayIndex / RAMP_DAYS)
-  )
-  return Math.min(SEND_HARD_STOP_AT, ramped)
-}
-
-export function todayString(): string {
-  return new Date().toISOString().slice(0, 10)
-}
+export { rampLimitFor, todayString, SEND_HARD_STOP_AT }
 
 export interface SendMailParams {
   to: string

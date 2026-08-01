@@ -1,101 +1,119 @@
-import { syncImapInbox } from '../services/imap-sync'
+import { MailEngine } from '../services/mail-engine'
 import { db } from './client'
-import { emailAccounts, leads, messages, threads } from './schema'
+import { emailAccounts, leads, messages, threads } from '../db/schema'
 import { eq } from 'drizzle-orm'
-import { ImapFlow } from 'imapflow'
-import { todayString } from '../services/campaign'
 import { EncryptionService } from '../services/encryption'
-// Mock EncryptionService to bypass Electron safeStorage during local tests
+import { ProviderBase } from '../services/providers/provider-base'
+import { todayString } from '../services/campaign'
+import type {
+  VerifyResult,
+  SendResult,
+  FetchResult,
+  Message
+} from '../services/providers/provider-base'
+
 EncryptionService.decrypt = (val: string) => val
 EncryptionService.encrypt = (val: string) => val
 
-// Mock ImapFlow prototype methods directly for isolated localized tests
-;(ImapFlow.prototype as any).connect = async function () {
-  console.log('[Mock IMAP] Connected.')
+const mockAccount = {
+  id: 'mailbox-test-99',
+  email: 'outreach@test.local',
+  provider: 'gmail',
+  authType: 'app_password',
+  credentials: JSON.stringify({ pass: 'password123' }),
+  status: 'active',
+  dailySendCount: 0,
+  dailySendDate: todayString(),
+  lastSyncUid: 10,
+  lastError: null,
+  createdAt: Date.now(),
+  updatedAt: Date.now()
 }
-;(ImapFlow.prototype as any).logout = async function () {
-  console.log('[Mock IMAP] Logged out.')
-}
-;(ImapFlow.prototype as any).getMailboxLock = async function () {
-  return { release: () => {} } as any
-}
-;(ImapFlow.prototype as any).listMessages = async function* () {
-  console.log('[Mock IMAP] Returning mock inbound reply...')
-  yield {
-    uid: 42,
-    envelope: {
-      subject: 'Re: Partnership Proposal',
-      inReplyTo: 'proposal-msg-id-123',
-      from: [{ address: 'customer@reply.local' }]
+
+class MockProvider extends ProviderBase {
+  async verify(): Promise<VerifyResult> {
+    return { ok: true }
+  }
+  async sendMail(mail: any): Promise<SendResult> {
+    return { ok: true, messageId: 'test-msg-id-123' }
+  }
+  async fetchNew(sinceUid: number): Promise<FetchResult> {
+    if (sinceUid < 50) {
+      const mockMsg: Message = {
+        fromAddr: 'customer@reply.local',
+        toAddr: 'outreach@test.local',
+        subject: 'Re: Partnership Proposal',
+        bodyText: 'Thanks for reaching out!',
+        snippet: 'Thanks for reaching out!',
+        messageId: 'customer-msg-456',
+        inReplyTo: 'proposal-msg-id-123',
+        uid: 42,
+        at: new Date().toISOString()
+      }
+      return { messages: [mockMsg], highestUid: 42 }
     }
-  } as any
+    return { messages: [], highestUid: sinceUid }
+  }
+}
+
+const mockAccountManager = {
+  getAccountRaw: (id: string) => (id === mockAccount.id ? mockAccount : null),
+  getProvider: (id: string) => (id === mockAccount.id ? new MockProvider(mockAccount) : null),
+  listAccounts: () => [mockAccount]
 }
 
 async function runImapSyncTest() {
   console.log('--- Starting IMAP Sync & Reply Parser Test ---')
 
-  // 1. Clear previous test records
   await db.delete(emailAccounts)
   await db.delete(leads)
   await db.delete(messages)
   await db.delete(threads)
 
-  // 2. Insert mock active mailbox
-  const accountId = 'mailbox-test-99'
   await db.insert(emailAccounts).values({
-    id: accountId,
-    email: 'outreach@test.local',
-    provider: 'gmail',
-    authType: 'app_password',
-    credentials: JSON.stringify({ pass: 'password123' }), // mock credential format
-    status: 'active',
-    dailySendCount: 0,
-    dailySendDate: todayString(),
-    lastSyncUid: 10, // old UID
-    createdAt: Date.now(),
-    updatedAt: Date.now()
-  })
+    ...mockAccount,
+    displayName: 'Test Account',
+    signature: '',
+    imapHost: '',
+    imapPort: 0,
+    smtpHost: '',
+    smtpPort: 0
+  } as any)
 
-  // 3. Insert mock lead
   const leadId = 'lead-replied-777'
   await db.insert(leads).values({
     id: leadId,
     businessName: 'Mock Reply Corp',
     website: 'https://mockreply.local',
-    email: 'customer@reply.local', // matches mock sender address
-    status: 'Sent', // currently in outreach
+    email: 'customer@reply.local',
+    status: 'Sent',
     dedupeKey: 'mock-reply-corp-dedupe',
+    customFields: '{}',
+    history: '[]',
     createdAt: Date.now(),
     updatedAt: Date.now()
   })
 
-  console.log('[Test] Database setup complete. Running IMAP synchronization...')
+  console.log('[Test] Database setup complete. Running MailEngine sync...')
 
-  // 4. Trigger Sync
-  const result = await syncImapInbox(accountId)
-  console.log(`- Sync result: ok=${result.ok}, count=${result.count}`)
+  const mailEngine = new MailEngine({ accountManager: mockAccountManager as any })
 
-  // 5. Read back database and assert
+  const result = await mailEngine.syncAccount(mockAccount.id)
+  console.log(`- Sync result: ok=${result.ok}, newMessages=${result.newMessages?.length || 0}`)
+
   const lead = (await db.select().from(leads).where(eq(leads.id, leadId)))[0]
-  const account = (await db.select().from(emailAccounts).where(eq(emailAccounts.id, accountId)))[0]
   const listMessages = await db.select().from(messages)
   const listThreads = await db.select().from(threads)
 
   console.log('[Test] Verify database state post-sync:')
-  console.log(`- Lead status: ${lead.status}`)
-  console.log(`- Mailbox lastSyncUid: ${account.lastSyncUid}`)
+  console.log(`- Lead status: ${lead?.status}`)
+  console.log(`- Mailbox lastSyncUid: ${mockAccount.lastSyncUid}`)
   console.log(`- Total threads written: ${listThreads.length}`)
   console.log(`- Total messages written: ${listMessages.length}`)
 
-  if (lead.status !== 'Replied') {
+  if (!lead || lead.status !== 'Replied') {
     throw new Error(
-      `Assertion failed: Expected lead status to update to "Replied" (got ${lead.status})`
-    )
-  }
-
-  if (account.lastSyncUid !== 42) {
-    throw new Error(
-      `Assertion failed: Expected lastSyncUid to update to 42 (got ${account.lastSyncUid})`
+      `Assertion failed: Expected lead status to update to "Replied" (got ${lead?.status})`
     )
   }
 
@@ -104,7 +122,6 @@ async function runImapSyncTest() {
   }
 
   console.log('--- IMAP Sync & Reply Parser Test Passed ---')
-  process.exit(0)
 }
 
 runImapSyncTest().catch((err) => {

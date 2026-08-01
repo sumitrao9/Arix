@@ -320,17 +320,51 @@ app.whenReady().then(() => {
           console.log('Background JobQueue started and registered automation event pipeline')
 
           // Start background IMAP reply synchronization loop
-          import('./services/imap-sync').then(({ syncAllActiveAccounts }) => {
+          Promise.all([
+            import('./services/mail-engine'),
+            import('./services/email-account-manager')
+          ]).then(([{ MailEngine }, { EmailAccountManager }]) => {
+            const mailEngine = new MailEngine({ accountManager: new EmailAccountManager() })
+            global.mailEngine = mailEngine
+
+            mailEngine.on('message:received', (msg: any) => {
+              console.log(`[MailEngine] New message received from ${msg.fromAddr}`)
+            })
+
             // Sync immediately on startup
-            syncAllActiveAccounts().catch(console.error)
+            mailEngine.syncAll().catch(console.error)
             // Run sync cycle every 5 minutes
             setInterval(
               () => {
                 console.log('[Background IMAP] Running periodic reply sync check...')
-                syncAllActiveAccounts().catch(console.error)
+                mailEngine.syncAll().catch(console.error)
               },
               5 * 60 * 1000
             )
+
+            // Register send retry handler with JobQueue
+            queue.registerHandler(
+              'email:send:retry',
+              async (payload: { accountId: string; mail: any }) => {
+                console.log(`[Queue Worker] Retrying email send to ${payload.mail.to}`)
+                await mailEngine.send(payload.accountId, payload.mail)
+              }
+            )
+
+            // On send failure, queue for retry
+            mailEngine.on('send:failed', (info: { accountId: string; mail: any }) => {
+              const sendQueue = global.jobQueue
+              if (sendQueue) {
+                sendQueue
+                  .enqueue({
+                    type: 'email:send:retry',
+                    payload: { accountId: info.accountId, mail: info.mail },
+                    maxAttempts: 3,
+                    runAt: Date.now() + 60000
+                  })
+                  .catch(() => {})
+              }
+            })
           })
 
           // Start auto-backup service
