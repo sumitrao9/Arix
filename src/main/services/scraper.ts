@@ -128,7 +128,10 @@ export class ScraperService {
   /**
    * Extract company information from HTML
    */
-  private static extractCompanyInfo(html: string, domain: string): {
+  private static extractCompanyInfo(
+    html: string,
+    domain: string
+  ): {
     name: string
     description: string
     industry: string
@@ -140,21 +143,25 @@ export class ScraperService {
     const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i)
     const name = titleMatch ? titleMatch[1].replace(/\s*\|\s*.+$/, '').trim() : domain
 
-    const metaDescMatch = html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i)
+    const metaDescMatch = html.match(
+      /<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i
+    )
     const description = metaDescMatch ? metaDescMatch[1] : ''
 
-    const metaKeywordsMatch = html.match(/<meta[^>]*name=["']keywords["'][^>]*content=["']([^"']+)["']/i)
+    const metaKeywordsMatch = html.match(
+      /<meta[^>]*name=["']keywords["'][^>]*content=["']([^"']+)["']/i
+    )
     const keywords = metaKeywordsMatch ? metaKeywordsMatch[1].split(',').map((k) => k.trim()) : []
 
     // Detect industry from keywords
     const industryKeywords = {
-      'SaaS': ['saas', 'software as a service', 'cloud software'],
-      'Technology': ['technology', 'tech', 'software', 'developer', 'engineering'],
-      'Healthcare': ['health', 'medical', 'healthcare', 'pharmaceutical'],
-      'Finance': ['finance', 'financial', 'banking', 'investment', 'insurance'],
+      SaaS: ['saas', 'software as a service', 'cloud software'],
+      Technology: ['technology', 'tech', 'software', 'developer', 'engineering'],
+      Healthcare: ['health', 'medical', 'healthcare', 'pharmaceutical'],
+      Finance: ['finance', 'financial', 'banking', 'investment', 'insurance'],
       'E-commerce': ['e-commerce', 'online store', 'shopping', 'retail'],
-      'Consulting': ['consulting', 'advisory', 'professional services'],
-      'Education': ['education', 'learning', 'training', 'academic'],
+      Consulting: ['consulting', 'advisory', 'professional services'],
+      Education: ['education', 'learning', 'training', 'academic'],
       'Real Estate': ['real estate', 'property', 'housing', 'mortgage']
     }
 

@@ -20,9 +20,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
           </label>
         )}
         <div className="relative flex items-center">
-          {icon && (
-            <span className="absolute left-3 text-muted-foreground">{icon}</span>
-          )}
+          {icon && <span className="absolute left-3 text-muted-foreground">{icon}</span>}
           <input
             id={inputId}
             type={type}

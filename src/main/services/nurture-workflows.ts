@@ -1,12 +1,22 @@
 import { db } from '../db/client'
-import { leads, emailTracking, emailTrackingEvents } from '../db/schema'
+import { leads, emailAccounts, emailTracking, emailTrackingEvents } from '../db/schema'
 import { eq, desc } from 'drizzle-orm'
 import Store from 'electron-store'
 
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
 
-export type NurtureTriggerType = 'lead.created' | 'email.opened' | 'email.clicked' | 'email.replied' | 'page.viewed' | 'link.clicked' | 'time.elapsed' | 'status.changed' | 'score.threshold' | 'tag.added'
+export type NurtureTriggerType =
+  | 'lead.created'
+  | 'email.opened'
+  | 'email.clicked'
+  | 'email.replied'
+  | 'page.viewed'
+  | 'link.clicked'
+  | 'time.elapsed'
+  | 'status.changed'
+  | 'score.threshold'
+  | 'tag.added'
 
 export interface NurtureTrigger {
   type: NurtureTriggerType
@@ -89,7 +99,7 @@ export function createNurtureWorkflow(options: {
 export async function saveNurtureWorkflow(workflow: NurtureWorkflow): Promise<boolean> {
   try {
     const workflows = getNurtureWorkflows()
-    const idx = workflows.findIndex(w => w.id === workflow.id)
+    const idx = workflows.findIndex((w) => w.id === workflow.id)
     if (idx >= 0) workflows[idx] = workflow
     else workflows.push(workflow)
     store.set('nurture.workflows', workflows)
@@ -105,19 +115,25 @@ export function getNurtureWorkflows(): NurtureWorkflow[] {
 }
 
 export function getNurtureWorkflow(workflowId: string): NurtureWorkflow | undefined {
-  return getNurtureWorkflows().find(w => w.id === workflowId)
+  return getNurtureWorkflows().find((w) => w.id === workflowId)
 }
 
 export async function deleteNurtureWorkflow(workflowId: string): Promise<boolean> {
   try {
-    store.set('nurture.workflows', getNurtureWorkflows().filter(w => w.id !== workflowId))
+    store.set(
+      'nurture.workflows',
+      getNurtureWorkflows().filter((w) => w.id !== workflowId)
+    )
     return true
   } catch {
     return false
   }
 }
 
-export async function updateNurtureWorkflowStatus(workflowId: string, status: NurtureWorkflow['status']): Promise<boolean> {
+export async function updateNurtureWorkflowStatus(
+  workflowId: string,
+  status: NurtureWorkflow['status']
+): Promise<boolean> {
   const workflow = getNurtureWorkflow(workflowId)
   if (!workflow) return false
   workflow.status = status
@@ -127,12 +143,20 @@ export async function updateNurtureWorkflowStatus(workflowId: string, status: Nu
   return true
 }
 
-export async function enrollLeadInWorkflow(leadId: string, workflowId: string): Promise<NurtureEnrollment | null> {
+export async function enrollLeadInWorkflow(
+  leadId: string,
+  workflowId: string
+): Promise<NurtureEnrollment | null> {
   const workflow = getNurtureWorkflow(workflowId)
   if (!workflow || workflow.status !== 'active') return null
 
   const enrollments = getNurtureEnrollments()
-  if (enrollments.some(e => e.leadId === leadId && e.workflowId === workflowId && e.status === 'active')) return null
+  if (
+    enrollments.some(
+      (e) => e.leadId === leadId && e.workflowId === workflowId && e.status === 'active'
+    )
+  )
+    return null
 
   const enrollment: NurtureEnrollment = {
     id: `enrollment-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
@@ -158,7 +182,7 @@ export async function enrollLeadInWorkflow(leadId: string, workflowId: string): 
 
 export async function executeStep(enrollment: NurtureEnrollment, step: NurtureStep): Promise<void> {
   const enrollments = getNurtureEnrollments()
-  const idx = enrollments.findIndex(e => e.id === enrollment.id)
+  const idx = enrollments.findIndex((e) => e.id === enrollment.id)
   if (idx < 0) return
 
   enrollments[idx].lastActionAt = Date.now()
@@ -167,7 +191,6 @@ export async function executeStep(enrollment: NurtureEnrollment, step: NurtureSt
   try {
     switch (step.type) {
       case 'email': {
-const { sendNurtureEmail } = await import('./email')
         await sendNurtureEmail(enrollment.leadId, step.config)
         break
       }
@@ -185,12 +208,21 @@ const { sendNurtureEmail } = await import('./email')
       }
       case 'webhook': {
         const { triggerWebhook } = await import('./webhooks')
-        await triggerWebhook('nurture.step_executed', { enrollment, step, leadId: enrollment.leadId })
+        await triggerWebhook('automation.step_executed', {
+          enrollment,
+          step,
+          leadId: enrollment.leadId
+        })
         break
       }
     }
 
-    enrollment.actions.push({ stepId: step.id, action: `executed_${step.type}`, timestamp: Date.now(), data: step.config })
+    enrollment.actions.push({
+      stepId: step.id,
+      action: `executed_${step.type}`,
+      timestamp: Date.now(),
+      data: step.config
+    })
     await advanceEnrollment(enrollment.id)
   } catch (err) {
     console.error(`[Nurture] Step execution error for enrollment ${enrollment.id}:`, err)
@@ -199,7 +231,7 @@ const { sendNurtureEmail } = await import('./email')
 
 export async function advanceEnrollment(enrollmentId: string): Promise<void> {
   const enrollments = getNurtureEnrollments()
-  const idx = enrollments.findIndex(e => e.id === enrollmentId)
+  const idx = enrollments.findIndex((e) => e.id === enrollmentId)
   if (idx < 0) return
 
   const enrollment = enrollments[idx]
@@ -234,11 +266,16 @@ export async function advanceEnrollment(enrollmentId: string): Promise<void> {
 
 export async function dropOffEnrollment(enrollmentId: string, reason?: string): Promise<void> {
   const enrollments = getNurtureEnrollments()
-  const idx = enrollments.findIndex(e => e.id === enrollmentId)
+  const idx = enrollments.findIndex((e) => e.id === enrollmentId)
   if (idx < 0) return
 
   enrollments[idx].status = 'dropped_off'
-  enrollments[idx].actions.push({ stepId: 'system', action: 'dropped_off', timestamp: Date.now(), data: { reason } })
+  enrollments[idx].actions.push({
+    stepId: 'system',
+    action: 'dropped_off',
+    timestamp: Date.now(),
+    data: { reason }
+  })
   store.set('nurture.enrollments', enrollments)
 
   const workflow = getNurtureWorkflow(enrollments[idx].workflowId)
@@ -249,14 +286,23 @@ export async function dropOffEnrollment(enrollmentId: string, reason?: string): 
   }
 }
 
-export async function checkNurtureTriggers(leadId: string, triggerType: NurtureTriggerType, data?: Record<string, any>): Promise<void> {
-  const workflows = getNurtureWorkflows().filter(w => w.status === 'active')
+export async function checkNurtureTriggers(
+  leadId: string,
+  triggerType: NurtureTriggerType,
+  data?: Record<string, any>
+): Promise<void> {
+  const workflows = getNurtureWorkflows().filter((w) => w.status === 'active')
   const enrollments = getNurtureEnrollments()
 
   for (const workflow of workflows) {
-    if (!workflow.triggers.some(t => t.type === triggerType)) continue
+    if (!workflow.triggers.some((t) => t.type === triggerType)) continue
 
-    if (enrollments.some(e => e.leadId === leadId && e.workflowId === workflow.id && e.status === 'active')) continue
+    if (
+      enrollments.some(
+        (e) => e.leadId === leadId && e.workflowId === workflow.id && e.status === 'active'
+      )
+    )
+      continue
 
     if (workflow.enrollmentRules) {
       const lead = db.select().from(leads).where(eq(leads.id, leadId)).get()
@@ -269,17 +315,20 @@ export async function checkNurtureTriggers(leadId: string, triggerType: NurtureT
 
 export async function processNurtureQueue(): Promise<void> {
   const now = Date.now()
-  const enrollments = getNurtureEnrollments().filter(e => e.status === 'active')
+  const enrollments = getNurtureEnrollments().filter((e) => e.status === 'active')
   const workflows = getNurtureWorkflows()
 
   for (const enrollment of enrollments) {
-    const workflow = workflows.find(w => w.id === enrollment.workflowId)
+    const workflow = workflows.find((w) => w.id === enrollment.workflowId)
     if (!workflow || workflow.status !== 'active') {
       await dropOffEnrollment(enrollment.id, 'workflow_inactive')
       continue
     }
 
-    const lastActionTime = enrollment.actions.length > 0 ? enrollment.actions[enrollment.actions.length - 1].timestamp : enrollment.enrolledAt
+    const lastActionTime =
+      enrollment.actions.length > 0
+        ? enrollment.actions[enrollment.actions.length - 1].timestamp
+        : enrollment.enrolledAt
     const currentStep = workflow.steps[enrollment.currentStepIndex]
     if (!currentStep) continue
 
@@ -297,15 +346,15 @@ export function getNurtureEnrollments(): NurtureEnrollment[] {
 }
 
 export function getEnrollment(enrollmentId: string): NurtureEnrollment | undefined {
-  return getNurtureEnrollments().find(e => e.id === enrollmentId)
+  return getNurtureEnrollments().find((e) => e.id === enrollmentId)
 }
 
 export function getEnrollmentsForLead(leadId: string): NurtureEnrollment[] {
-  return getNurtureEnrollments().filter(e => e.leadId === leadId)
+  return getNurtureEnrollments().filter((e) => e.leadId === leadId)
 }
 
 export function getEnrollmentsForWorkflow(workflowId: string): NurtureEnrollment[] {
-  return getNurtureEnrollments().filter(e => e.workflowId === workflowId)
+  return getNurtureEnrollments().filter((e) => e.workflowId === workflowId)
 }
 
 export async function getNurtureStats(): Promise<{
@@ -319,14 +368,15 @@ export async function getNurtureStats(): Promise<{
 }> {
   const workflows = getNurtureWorkflows()
   const enrollments = getNurtureEnrollments()
-  const active = enrollments.filter(e => e.status === 'active').length
-  const completed = enrollments.filter(e => e.status === 'completed').length
-  const dropped = enrollments.filter(e => e.status === 'dropped_off').length
-  const completionRate = enrollments.length > 0 ? Math.round((completed / enrollments.length) * 100) : 0
+  const active = enrollments.filter((e) => e.status === 'active').length
+  const completed = enrollments.filter((e) => e.status === 'completed').length
+  const dropped = enrollments.filter((e) => e.status === 'dropped_off').length
+  const completionRate =
+    enrollments.length > 0 ? Math.round((completed / enrollments.length) * 100) : 0
 
   return {
     totalWorkflows: workflows.length,
-    activeWorkflows: workflows.filter(w => w.status === 'active').length,
+    activeWorkflows: workflows.filter((w) => w.status === 'active').length,
     totalEnrollments: enrollments.length,
     activeEnrollments: active,
     completedEnrollments: completed,
@@ -343,21 +393,46 @@ export async function getDefaultWorkflows(): Promise<NurtureWorkflow[]> {
       description: 'Automated welcome sequence for new leads',
       triggers: [{ type: 'lead.created', conditions: { status: 'New' }, delayMinutes: 0 }],
       steps: [
-        { id: `step-${now}-1`, type: 'email', config: { template: 'welcome_email_1', subject: 'Welcome! Quick intro' }, delayMinutes: 0 },
+        {
+          id: `step-${now}-1`,
+          type: 'email',
+          config: { template: 'welcome_email_1', subject: 'Welcome! Quick intro' },
+          delayMinutes: 0
+        },
         { id: `step-${now}-2`, type: 'wait', config: {}, delayMinutes: 60 * 24 },
-        { id: `step-${now}-3`, type: 'email', config: { template: 'welcome_email_2', subject: 'Following up' }, delayMinutes: 0 },
+        {
+          id: `step-${now}-3`,
+          type: 'email',
+          config: { template: 'welcome_email_2', subject: 'Following up' },
+          delayMinutes: 0
+        },
         { id: `step-${now}-4`, type: 'wait', config: {}, delayMinutes: 60 * 24 * 3 },
-        { id: `step-${now}-5`, type: 'email', config: { template: 'welcome_email_3', subject: 'Last check-in' }, delayMinutes: 0 }
+        {
+          id: `step-${now}-5`,
+          type: 'email',
+          config: { template: 'welcome_email_3', subject: 'Last check-in' },
+          delayMinutes: 0
+        }
       ]
     }),
     createNurtureWorkflow({
       name: 'Post-Reply Nurture',
-      description: 'Nurture leads who replied but didn\'t convert',
+      description: "Nurture leads who replied but didn't convert",
       triggers: [{ type: 'email.replied', conditions: { converted: false } }],
       steps: [
-        { id: `step-${now}-6`, type: 'task', config: { task: 'Call lead to discuss reply', priority: 'high' }, delayMinutes: 120 },
+        {
+          id: `step-${now}-6`,
+          type: 'task',
+          config: { task: 'Call lead to discuss reply', priority: 'high' },
+          delayMinutes: 120
+        },
         { id: `step-${now}-7`, type: 'wait', config: {}, delayMinutes: 60 * 24 },
-        { id: `step-${now}-8`, type: 'email', config: { template: 'post_reply_followup', subject: 'Following up on our conversation' }, delayMinutes: 0 }
+        {
+          id: `step-${now}-8`,
+          type: 'email',
+          config: { template: 'post_reply_followup', subject: 'Following up on our conversation' },
+          delayMinutes: 0
+        }
       ]
     }),
     createNurtureWorkflow({
@@ -365,9 +440,19 @@ export async function getDefaultWorkflows(): Promise<NurtureWorkflow[]> {
       description: 'Re-engage cold leads after 30 days',
       triggers: [{ type: 'time.elapsed', conditions: { daysSinceLastContact: 30 } }],
       steps: [
-        { id: `step-${now}-9`, type: 'email', config: { template: 're_engagement_1', subject: 'We miss you!' }, delayMinutes: 0 },
+        {
+          id: `step-${now}-9`,
+          type: 'email',
+          config: { template: 're_engagement_1', subject: 'We miss you!' },
+          delayMinutes: 0
+        },
         { id: `step-${now}-10`, type: 'wait', config: {}, delayMinutes: 60 * 24 * 3 },
-        { id: `step-${now}-11`, type: 'email', config: { template: 're_engagement_2', subject: 'Quick question' }, delayMinutes: 0 }
+        {
+          id: `step-${now}-11`,
+          type: 'email',
+          config: { template: 're_engagement_2', subject: 'Quick question' },
+          delayMinutes: 0
+        }
       ]
     })
   ]
@@ -383,36 +468,53 @@ function matchesEnrollmentRules(lead: any, rules: Record<string, any>): boolean 
 }
 
 async function sendNurtureEmail(leadId: string, config: Record<string, any>): Promise<void> {
-const { createEmail, sendEmail } = await import('./email')
+  const { MailEngine } = await import('./mail-engine')
+  const engine = new MailEngine()
   const lead = db.select().from(leads).where(eq(leads.id, leadId)).get()
   if (!lead) return
 
   const subject = config.subject || 'Nurture Email'
   const body = config.body || 'This is a nurture email.'
 
-  const email = createEmail({
-    leadId,
+  const accounts = db
+    .select()
+    .from(emailAccounts)
+    .where(eq(emailAccounts.status, 'active'))
+    .limit(1)
+    .all() as any[]
+  if (!accounts.length) return
+
+  const result = await engine.send(accounts[0].id, {
+    to: lead.email!,
     subject,
     body,
-    from: 'nurture@arix.app',
-    to: lead.email
+    leadId
   })
-
-  await sendEmail(email)
+  if (!result.ok) {
+    console.error('[Nurture] Email send failed:', result.error)
+  }
 }
 
 async function updateLeadTags(leadId: string, tags: string[]): Promise<void> {
-  const { updateLead } = await import('../services/lead-service')
-  await updateLead(leadId, { tags: [...new Set(tags)] })
+  await db
+    .update(leads)
+    .set({ tags: JSON.stringify([...new Set(tags)]), updatedAt: Date.now() })
+    .where(eq(leads.id, leadId))
 }
 
 async function updateLeadField(leadId: string, config: Record<string, any>): Promise<void> {
-  const { updateLead } = await import('../services/lead-service')
-  await updateLead(leadId, config)
+  await db
+    .update(leads)
+    .set({ ...config, updatedAt: Date.now() })
+    .where(eq(leads.id, leadId))
 }
 
-function scheduleStep(enrollment: NurtureEnrollment, step: NurtureStep, delayMinutes: number): void {
-  const queue = store.get('jobQueue') as any[] || []
+function scheduleStep(
+  enrollment: NurtureEnrollment,
+  step: NurtureStep,
+  delayMinutes: number
+): void {
+  const queue = (store.get('jobQueue') as any[]) || []
   queue.push({
     id: `nurture-${enrollment.id}-${step.id}`,
     type: 'nurture_step',

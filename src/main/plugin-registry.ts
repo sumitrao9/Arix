@@ -1,5 +1,13 @@
 ﻿import { app, BrowserWindow, ipcMain } from 'electron'
-import { readdirSync, existsSync, readFileSync, rmSync, mkdirSync, copyFileSync, statSync } from 'fs'
+import {
+  readdirSync,
+  existsSync,
+  readFileSync,
+  rmSync,
+  mkdirSync,
+  copyFileSync,
+  statSync
+} from 'fs'
 import { join, dirname } from 'path'
 import { PluginManifest, PluginContext, LoadedPlugin, PluginCommand } from '../shared/plugin-api'
 
@@ -35,7 +43,10 @@ export class PluginRegistry {
     return manifests
   }
 
-  async installPlugin(manifest: PluginManifest, pluginDir: string): Promise<{ success: boolean; error?: string }> {
+  async installPlugin(
+    manifest: PluginManifest,
+    pluginDir: string
+  ): Promise<{ success: boolean; error?: string }> {
     try {
       const targetDir = join(PLUGIN_DIR, manifest.id)
       if (existsSync(targetDir)) {
@@ -101,8 +112,10 @@ export class PluginRegistry {
         ipc: {
           invoke: (channel: string, ...args: any[]) => {
             if (!this.mainWindow) throw new Error('No main window')
+            if (!/^[\w.:-]+$/.test(channel)) throw new Error('Invalid plugin channel name')
+            const serializedArgs = args.map((a) => JSON.stringify(a)).join(',')
             return this.mainWindow.webContents.executeJavaScript(
-              `window.api.invoke('${channel}', ${JSON.stringify(args[0])})`
+              `window.api.invoke(${JSON.stringify(channel)}, ${serializedArgs})`
             )
           },
           on: (channel: string, listener: (...args: any[]) => void) => {
@@ -180,7 +193,9 @@ export class PluginRegistry {
       const mainFile = join(pluginDir, plugin.manifest.main || 'index.js')
 
       if (existsSync(mainFile)) {
-        const { deactivate } = require(mainFile) as { deactivate?: (ctx: PluginContext) => Promise<void> | void }
+        const { deactivate } = require(mainFile) as {
+          deactivate?: (ctx: PluginContext) => Promise<void> | void
+        }
         if (deactivate) {
           await deactivate(plugin.context)
         }

@@ -1,7 +1,6 @@
 import { Topbar } from './components/layout/Topbar'
 import { Sidebar } from './components/layout/Sidebar'
 import { DockLayout } from './components/layout/DockLayout'
-import { CommandPalette } from './components/shared/CommandPalette'
 import { StatusBar } from './components/layout/StatusBar'
 import { RightPanel } from './components/layout/RightPanel'
 import { BottomActivityPanel } from './components/layout/BottomActivityPanel'
@@ -15,13 +14,53 @@ import { Toaster, toast } from 'react-hot-toast'
 import { KeyboardShortcutsModal } from './components/shared/KeyboardShortcutsModal'
 import { ErrorBoundary } from './components/shared/ErrorBoundary'
 import { OnboardingTour } from './components/shared/OnboardingTour'
-import { QuickOpen } from './components/shared/QuickOpen'
+import { GlobalCommandPalette } from './components/shared/GlobalCommandPalette'
 import { SpotlightSearch } from './modules/premium/SpotlightSearch'
+import { WhatsNewScreen } from './modules/feedback/WhatsNewScreen'
+import { WelcomeDashboard } from './modules/feedback/WelcomeDashboard'
+import { UpdateHighlights } from './modules/feedback/UpdateHighlights'
+
+const APP_VERSION = '1.0.0'
 
 export default function App() {
   useKeyboard()
-  const { themeMode, accentColor, fontSize, activeModule, spotlightOpen, setSpotlightOpen } =
-    useUIStore()
+  const {
+    themeMode,
+    accentColor,
+    fontSize,
+    activeModule,
+    spotlightOpen,
+    setSpotlightOpen,
+    commandPaletteOpen,
+    setCommandPaletteOpen
+  } = useUIStore()
+
+  const [showWhatsNew, setShowWhatsNew] = useState(
+    () =>
+      localStorage.getItem('arix-last-seen-version') !== APP_VERSION &&
+      (localStorage.getItem('arix-onboarding-complete') === 'true' ||
+        localStorage.getItem('arix-onboarding-skipped') === 'true')
+  )
+  const dismissWhatsNew = () => {
+    localStorage.setItem('arix-last-seen-version', APP_VERSION)
+    setShowWhatsNew(false)
+  }
+
+  // Show WelcomeDashboard when there are no leads and onboarding is complete
+  const [showWelcome, setShowWelcome] = useState(false)
+  useEffect(() => {
+    async function checkLeads() {
+      try {
+        const leadList = (await (window as any).electron?.ipcRenderer.invoke('leads:list')) || []
+        if (leadList.length === 0 && localStorage.getItem('arix-onboarding-complete') === 'true') {
+          setShowWelcome(true)
+        }
+      } catch {
+        /* silently ignore — welcome screen only shows if condition met */
+      }
+    }
+    checkLeads()
+  }, [])
 
   // App Lock startup protection states
   const [isAppLocked, setIsAppLocked] = useState(false)
@@ -187,117 +226,117 @@ export default function App() {
     return (
       <ErrorBoundary>
         <div
-        className={`theme-${themeMode}`}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100vh',
-          background: 'radial-gradient(circle at 50% 0%, #1a153a 0%, #080612 70%)',
-          color: '#fff',
-          fontFamily: 'Inter, system-ui, sans-serif'
-        }}
-      >
-        <form
-          onSubmit={handleUnlockSubmit}
+          className={`theme-${themeMode}`}
           style={{
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
-            gap: 20,
-            padding: 40,
-            borderRadius: 24,
-            background: 'rgba(26, 22, 56, 0.4)',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            backdropFilter: 'blur(32px)',
-            boxShadow: '0 20px 50px rgba(0, 0, 0, 0.5)',
-            width: 320,
-            textAlign: 'center'
+            justifyContent: 'center',
+            height: '100vh',
+            background: 'radial-gradient(circle at 50% 0%, #1a153a 0%, #080612 70%)',
+            color: '#fff',
+            fontFamily: 'Inter, system-ui, sans-serif'
           }}
         >
-          <div
+          <form
+            onSubmit={handleUnlockSubmit}
             style={{
-              width: 56,
-              height: 56,
-              borderRadius: '50%',
-              background: 'rgba(99, 102, 241, 0.1)',
-              border: '1px solid rgba(99, 102, 241, 0.3)',
               display: 'flex',
+              flexDirection: 'column',
               alignItems: 'center',
-              justifyContent: 'center',
-              marginBottom: 10
+              gap: 20,
+              padding: 40,
+              borderRadius: 24,
+              background: 'rgba(26, 22, 56, 0.4)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              backdropFilter: 'blur(32px)',
+              boxShadow: '0 20px 50px rgba(0, 0, 0, 0.5)',
+              width: 320,
+              textAlign: 'center'
             }}
           >
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke={accentColor || '#6366f1'}
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            <div
+              style={{
+                width: 56,
+                height: 56,
+                borderRadius: '50%',
+                background: 'rgba(99, 102, 241, 0.1)',
+                border: '1px solid rgba(99, 102, 241, 0.3)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 10
+              }}
             >
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-          </div>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Arix OS Locked</h2>
-            <span style={{ fontSize: 12, color: '#a09cbb', marginTop: 4, display: 'block' }}>
-              Please enter your security PIN to unlock
-            </span>
-          </div>
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke={accentColor || '#6366f1'}
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+            </div>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Arix OS Locked</h2>
+              <span style={{ fontSize: 12, color: '#a09cbb', marginTop: 4, display: 'block' }}>
+                Please enter your security PIN to unlock
+              </span>
+            </div>
 
-          <div style={{ width: '100%' }}>
-            <input
-              type="password"
-              maxLength={6}
-              autoFocus
-              value={lockPinInput}
-              onChange={(e) => setLockPinInput(e.target.value.replace(/\D/g, ''))}
-              placeholder="••••••"
+            <div style={{ width: '100%' }}>
+              <input
+                type="password"
+                maxLength={6}
+                autoFocus
+                value={lockPinInput}
+                onChange={(e) => setLockPinInput(e.target.value.replace(/\D/g, ''))}
+                placeholder="••••••"
+                style={{
+                  width: '100%',
+                  padding: '12px',
+                  background: 'rgba(0, 0, 0, 0.4)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  borderRadius: 12,
+                  color: '#fff',
+                  fontSize: 24,
+                  textAlign: 'center',
+                  letterSpacing: 8,
+                  outline: 'none',
+                  boxSizing: 'border-box'
+                }}
+              />
+              {lockError && (
+                <span style={{ color: '#ef4444', fontSize: 11, marginTop: 8, display: 'block' }}>
+                  {lockError}
+                </span>
+              )}
+            </div>
+
+            <button
+              type="submit"
               style={{
                 width: '100%',
                 padding: '12px',
-                background: 'rgba(0, 0, 0, 0.4)',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
+                background: accentColor || '#6366f1',
+                border: 'none',
                 borderRadius: 12,
                 color: '#fff',
-                fontSize: 24,
-                textAlign: 'center',
-                letterSpacing: 8,
-                outline: 'none',
-                boxSizing: 'border-box'
+                fontWeight: 600,
+                cursor: 'pointer',
+                fontSize: 13,
+                transition: 'opacity 0.2s'
               }}
-            />
-            {lockError && (
-              <span style={{ color: '#ef4444', fontSize: 11, marginTop: 8, display: 'block' }}>
-                {lockError}
-              </span>
-            )}
-          </div>
-
-          <button
-            type="submit"
-            style={{
-              width: '100%',
-              padding: '12px',
-              background: accentColor || '#6366f1',
-              border: 'none',
-              borderRadius: 12,
-              color: '#fff',
-              fontWeight: 600,
-              cursor: 'pointer',
-              fontSize: 13,
-              transition: 'opacity 0.2s'
-            }}
-          >
-            Unlock Workspace
-          </button>
-        </form>
-      </div>
+            >
+              Unlock Workspace
+            </button>
+          </form>
+        </div>
       </ErrorBoundary>
     )
   }
@@ -305,48 +344,96 @@ export default function App() {
   return (
     <ErrorBoundary>
       <div
-      className={`theme-${themeMode}`}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100vh',
-        background:
-          themeMode === 'dark'
-            ? 'radial-gradient(circle at 50% 0%, #1a153a 0%, #0d0a1b 70%)'
-            : 'radial-gradient(circle at 50% 0%, #e0e7ff 0%, #f3f4f6 70%)',
-        overflow: 'hidden'
-      }}
-    >
-       <CommandPalette />
-      <KeyboardShortcutsModal />
-      <QuickOpen />
-      <SpotlightSearch open={spotlightOpen} onClose={() => setSpotlightOpen(false)} />
-      <OnboardingTour autoStart onComplete={() => {}} />
-      <Topbar />
-      <div style={{ display: 'flex', flex: 1, overflow: 'hidden', minWidth: 0, minHeight: 0 }}>
-        <Sidebar />
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            flex: 1,
-            overflow: 'hidden',
-            minWidth: 0,
-            minHeight: 0
-          }}
-        >
-          <div style={{ display: 'flex', flex: 1, overflow: 'hidden', minWidth: 0, minHeight: 0 }}>
-            <div style={{ flex: 1, overflow: 'hidden', minWidth: 0, minHeight: 0 }}>
-              <DockLayout />
+        className={`theme-${themeMode}`}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100vh',
+          background:
+            themeMode === 'dark'
+              ? 'radial-gradient(circle at 50% 0%, #1a153a 0%, #0d0a1b 70%)'
+              : 'radial-gradient(circle at 50% 0%, #e0e7ff 0%, #f3f4f6 70%)',
+          overflow: 'hidden'
+        }}
+      >
+        <GlobalCommandPalette
+          open={commandPaletteOpen}
+          onClose={() => setCommandPaletteOpen(false)}
+        />
+        <KeyboardShortcutsModal />
+        <SpotlightSearch open={spotlightOpen} onClose={() => setSpotlightOpen(false)} />
+        <OnboardingTour autoStart onComplete={() => {}} />
+        {showWhatsNew && (
+          <WhatsNewScreen
+            version={APP_VERSION}
+            onClose={dismissWhatsNew}
+            onSkip={dismissWhatsNew}
+            onNext={dismissWhatsNew}
+          />
+        )}
+        {showWhatsNew && (
+          <UpdateHighlights
+            version={APP_VERSION}
+            onDismiss={dismissWhatsNew}
+            onViewDetails={dismissWhatsNew}
+          />
+        )}
+        {showWelcome && (
+          <WelcomeDashboard
+            onGetStarted={() => setShowWelcome(false)}
+            onShowTips={() => setShowWelcome(false)}
+          />
+        )}
+        <Topbar />
+        <div style={{ display: 'flex', flex: 1, overflow: 'hidden', minWidth: 0, minHeight: 0 }}>
+          <Sidebar />
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              flex: 1,
+              overflow: 'hidden',
+              minWidth: 0,
+              minHeight: 0
+            }}
+          >
+            <div
+              style={{ display: 'flex', flex: 1, overflow: 'hidden', minWidth: 0, minHeight: 0 }}
+            >
+              <div style={{ flex: 1, overflow: 'hidden', minWidth: 0, minHeight: 0 }}>
+                <DockLayout />
+              </div>
+              {rightPanelOpen && shouldShowInspector && (
+                <div
+                  style={{
+                    width: rightPanelWidth,
+                    minWidth: 280,
+                    maxWidth: 500,
+                    background: 'var(--arix-bg-surface)',
+                    borderLeft: '1px solid var(--arix-border)',
+                    backdropFilter: 'blur(16px)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    overflow: 'hidden',
+                    flexShrink: 0
+                  }}
+                >
+                  <RightPanel
+                    activeModule={activeModule}
+                    onClose={() => setRightPanelOpen(false)}
+                    onResize={(width) => setRightPanelWidth(width)}
+                  />
+                </div>
+              )}
             </div>
-            {rightPanelOpen && shouldShowInspector && (
+            {bottomPanelOpen && (
               <div
                 style={{
-                  width: rightPanelWidth,
-                  minWidth: 280,
-                  maxWidth: 500,
+                  height: bottomPanelHeight,
+                  minHeight: 120,
+                  maxHeight: 400,
                   background: 'var(--arix-bg-surface)',
-                  borderLeft: '1px solid var(--arix-border)',
+                  borderTop: '1px solid var(--arix-border)',
                   backdropFilter: 'blur(16px)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -354,56 +441,33 @@ export default function App() {
                   flexShrink: 0
                 }}
               >
-                <RightPanel
+                <BottomActivityPanel
                   activeModule={activeModule}
-                  onClose={() => setRightPanelOpen(false)}
-                  onResize={(width) => setRightPanelWidth(width)}
+                  onClose={() => setBottomPanelOpen(false)}
+                  onResize={(height) => setBottomPanelHeight(height)}
                 />
               </div>
             )}
           </div>
-          {bottomPanelOpen && (
-            <div
-              style={{
-                height: bottomPanelHeight,
-                minHeight: 120,
-                maxHeight: 400,
-                background: 'var(--arix-bg-surface)',
-                borderTop: '1px solid var(--arix-border)',
-                backdropFilter: 'blur(16px)',
-                display: 'flex',
-                flexDirection: 'column',
-                overflow: 'hidden',
-                flexShrink: 0
-              }}
-            >
-              <BottomActivityPanel
-                activeModule={activeModule}
-                onClose={() => setBottomPanelOpen(false)}
-                onResize={(height) => setBottomPanelHeight(height)}
-              />
-            </div>
-          )}
         </div>
+        <StatusBar
+          rightPanelOpen={rightPanelOpen}
+          bottomPanelOpen={bottomPanelOpen}
+          onToggleRightPanel={() => setRightPanelOpen(!rightPanelOpen)}
+          onToggleBottomPanel={() => setBottomPanelOpen(!bottomPanelOpen)}
+        />
+        <Toaster
+          position="bottom-right"
+          toastOptions={{
+            style: {
+              background: 'rgba(20, 16, 45, 0.95)',
+              color: '#fff',
+              border: '1px solid var(--arix-border)',
+              backdropFilter: 'blur(12px)'
+            }
+          }}
+        />
       </div>
-      <StatusBar
-        rightPanelOpen={rightPanelOpen}
-        bottomPanelOpen={bottomPanelOpen}
-        onToggleRightPanel={() => setRightPanelOpen(!rightPanelOpen)}
-        onToggleBottomPanel={() => setBottomPanelOpen(!bottomPanelOpen)}
-      />
-      <Toaster
-        position="bottom-right"
-        toastOptions={{
-          style: {
-            background: 'rgba(20, 16, 45, 0.95)',
-            color: '#fff',
-            border: '1px solid var(--arix-border)',
-            backdropFilter: 'blur(12px)'
-          }
-        }}
-      />
-      </div>
-      </ErrorBoundary>
+    </ErrorBoundary>
   )
 }

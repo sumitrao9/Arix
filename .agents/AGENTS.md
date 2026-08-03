@@ -12,7 +12,8 @@ This document provides context on the Arix architecture, technology stack, codin
 4. **Docking System**: `dockview-react` manages multi-panel dock layout inside `DockLayout.tsx`.
 
 > [!IMPORTANT]
-> **Arix is a standalone desktop application (Electron)**. It is NOT a browser extension, web page, or Chrome-only web app. 
+> **Arix is a standalone desktop application (Electron)**. It is NOT a browser extension, web page, or Chrome-only web app.
+>
 > - Always remember that it has full native desktop capabilities (file system, child processes, OS-level encryption).
 > - Since it uses a local SQLite database (`better-sqlite3`), running multiple instances will lock the database file and cause startup crash loops. Always kill stray `electron` processes before launching a dev environment.
 
@@ -102,11 +103,13 @@ All 10 features have background job queue handlers and IPC endpoints for UI inte
 ### Running the Pipeline
 
 From the UI:
+
 - **AutomationsPanel**: Visual workflow builder with real IPC calls to start/stop workflows
 - **DashboardPanel**: Real-time stats, job queue monitoring, activity timeline
 - Quick actions: "Start Workflow", "New Lead", "Import CSV", "Open Browser"
 
 From code:
+
 - IPC: `automation:runPipeline`, `automation:startDrip`, `automation:sendEmail`
 - Job queue: `automation:pipeline`, `lead:scrape`, `lead:enrich`
 

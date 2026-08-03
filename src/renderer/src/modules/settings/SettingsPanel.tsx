@@ -12,12 +12,13 @@ import {
   Eye,
   EyeOff,
   Upload,
-   Lock,
+  Lock,
   Shield,
   Mail,
   Cpu,
   LayoutPanelLeft,
-  Sparkles
+  Sparkles,
+  Keyboard
 } from 'lucide-react'
 
 import { ThemeMarketplace } from '../../components/shared/ThemeMarketplace'
@@ -69,7 +70,7 @@ import { StartupWorkflows } from '../premium/StartupWorkflows'
 import { WorkspaceSwitcher } from '../premium/WorkspaceSwitcher'
 import { QuickLook } from '../premium/QuickLook'
 import { SlashCommands } from '../premium/SlashCommands'
-import { CommandPalette as PremiumCommandPalette } from '../premium/CommandPalette'
+import { GlobalCommandPalette } from '../../components/shared/GlobalCommandPalette'
 
 const RULES = [
   { id: 'website-missing', desc: 'No website detected', tag: 'No Website', priority: 'C' },
@@ -227,7 +228,7 @@ export const SettingsPanel: React.FC = () => {
   const { setThemeMode, accentColor, setAccentColor, fontSize, setFontSize, setActiveModule } =
     useUIStore() as any
   const [showColorPicker, setShowColorPicker] = useState(false)
-   const [activeTab, setActiveTab] = useState<
+  const [activeTab, setActiveTab] = useState<
     | 'appearance'
     | 'rules'
     | 'database'
@@ -241,87 +242,197 @@ export const SettingsPanel: React.FC = () => {
   const [activeThemeId, setActiveThemeId] = useState(() => {
     return localStorage.getItem('arix-theme-id') || 'dark'
   })
-   const [animationsEnabled, setAnimationsEnabled] = useState(true)
-   const [reducedMotion, setReducedMotion] = useState(false)
+  const [animationsEnabled, setAnimationsEnabled] = useState(true)
+  const [reducedMotion, setReducedMotion] = useState(false)
 
-   // Workspace / premium module wiring state
-   const [spotlightOpen, setSpotlightOpen] = useState(false)
-   const [snapOpen, setSnapOpen] = useState(false)
-   const [slashOpen, setSlashOpen] = useState(false)
-   const [quickLookOpen, setQuickLookOpen] = useState(false)
-   const [premiumPaletteOpen, setPremiumPaletteOpen] = useState(false)
+  // Workspace / premium module wiring state
+  const [spotlightOpen, setSpotlightOpen] = useState(false)
+  const [snapOpen, setSnapOpen] = useState(false)
+  const [slashOpen, setSlashOpen] = useState(false)
+  const [quickLookOpen, setQuickLookOpen] = useState(false)
+  const [premiumPaletteOpen, setPremiumPaletteOpen] = useState(false)
 
-   const noop = () => {}
+  const noop = () => {}
 
-   const demoQuickActions = [
-     { id: '1', title: 'New Lead', description: 'Create a new lead entry', shortcut: '⌘N', onExecute: noop },
-     { id: '2', title: 'Run Scraper', description: 'Execute a crawl job', shortcut: '⌘R', onExecute: noop },
-     { id: '3', title: 'Export Data', description: 'Export table to CSV', shortcut: '⌘E', onExecute: noop }
-   ]
-   const demoActivityEvents = [
-     { id: '1', type: 'notification' as const, title: 'Crawl complete', description: 'Finished 42 pages', timestamp: new Date() },
-     { id: '2', type: 'error' as const, title: 'IMAP timeout', description: 'Retry scheduled', timestamp: new Date(), read: false }
-   ] as any
-   const demoDockItems = [
-     { id: '1', label: 'Dashboard', onClick: () => setActiveModule('home') },
-     { id: '2', label: 'Browser', onClick: () => setActiveModule('browser') },
-     { id: '3', label: 'Leads', onClick: () => setActiveModule('leads') }
-   ]
-   const demoSidebarItems = [
-     { id: 'dashboard', label: 'Dashboard', onClick: () => setActiveModule('home') },
-     { id: 'browser', label: 'Browser', onClick: () => setActiveModule('browser') },
-     { id: 'leads', label: 'Leads', onClick: () => setActiveModule('leads') }
-   ]
-   const demoActivityBarItems = [
-     { id: 'home', title: 'Dashboard', icon: <Palette size={12} />, active: activeTab === 'appearance', onClick: () => setActiveTab('appearance') },
-     { id: 'rules', title: 'Rules', icon: <ShieldAlert size={12} />, onClick: () => setActiveTab('rules') },
-     { id: 'db', title: 'Database', icon: <Database size={12} />, onClick: () => setActiveTab('database') }
-   ] as any
-   const demoRecommendations = [
-     { id: '1', title: 'Add Phone Enrichment', description: 'Enrich 12 leads missing phone numbers', score: 92, reason: 'High impact' },
-   { id: '2', title: 'Start Warm-up', description: 'Begin domain warm-up sequence', score: 76, reason: 'Recommended' }
-   ]
-   const demoRecentItems = [
-     { id: '1', title: 'Dashboard View', subtitle: 'Home module', timestamp: new Date(), type: 'command' as const },
-     { id: '2', title: 'leads.csv', subtitle: 'File', timestamp: new Date(), type: 'file' as const }
-   ]
-   const demoAIHooks = [
-     { id: '1', label: 'Enrich Selected Lead', description: 'Run AI enrichment', status: 'ready' as const, onExecute: noop },
-   { id: '2', label: 'Write Campaign Copy', description: 'Generate email copy', status: 'idle' as const, onExecute: noop }
-   ]
-   const demoWindows = [
-     { id: 'main', title: 'Arix', size: { width: 1280, height: 800 }, position: { x: 100, y: 100 }, focused: true, syncing: false },
-     { id: 'browser', title: 'Browser Window', size: { width: 800, height: 600 }, position: { x: 400, y: 200 }, focused: false, syncing: false }
-   ]
-   const demoSidePanels = []
-   const demoCustomLayouts = [
-     { id: '1', name: 'Focus', panels: [{ type: 'browser', position: 'right', width: 400 }], theme: 'dark' },
-     { id: '2', name: 'CRM', panels: [{ type: 'leads', position: 'left', width: 320 }], theme: 'dark' }
-   ] as any
-   const demoDashboardWidgets = [
-     { id: '1', type: 'chart' as const, title: 'Revenue', x: 0, y: 0, w: 4, h: 2 },
-     { id: '2', type: 'stats' as const, title: 'Leads', x: 4, y: 0, w: 2, h: 2 }
-   ]
-   const demoWorkspaces = [
-     { id: '1', name: 'Default', color: '#3b82f6' },
-     { id: '2', name: 'Sales', color: '#22c55e' },
-     { id: '3', name: 'Data', color: '#a855f7' }
-   ]
-   const demoWorkflows = [
-     { id: '1', name: 'Daily Crawl', enabled: true, steps: [{ id: 's1', label: 'Start Crawler', type: 'trigger' as const }] },
-     { id: '2', name: 'Lead Enrich', enabled: false, steps: [{ id: 's1', label: 'Enrich', type: 'action' as const }] }
-   ]
-   const demoSlashCommands = [
-     { id: '1', label: '/lead', description: 'Create new lead', onSelect: noop },
-     { id: '2', label: '/campaign', description: 'New campaign', onSelect: noop },
-     { id: '3', label: '/scrape', description: 'Run scraper', onSelect: noop }
-   ]
-   const demoPaletteCommands = [
-     { id: '1', label: 'Open Settings', shortcut: '⌘,', action: () => setActiveTab('appearance') },
-     { id: '2', label: 'Toggle Sidebar', shortcut: '⌘B', action: noop },
-     { id: '3', label: 'Focus Search', shortcut: '⌘K', action: noop }
-   ]
-
+  const demoQuickActions = [
+    {
+      id: '1',
+      title: 'New Lead',
+      description: 'Create a new lead entry',
+      shortcut: '⌘N',
+      onExecute: noop
+    },
+    {
+      id: '2',
+      title: 'Run Scraper',
+      description: 'Execute a crawl job',
+      shortcut: '⌘R',
+      onExecute: noop
+    },
+    {
+      id: '3',
+      title: 'Export Data',
+      description: 'Export table to CSV',
+      shortcut: '⌘E',
+      onExecute: noop
+    }
+  ]
+  const demoActivityEvents = [
+    {
+      id: '1',
+      type: 'notification' as const,
+      title: 'Crawl complete',
+      description: 'Finished 42 pages',
+      timestamp: new Date()
+    },
+    {
+      id: '2',
+      type: 'error' as const,
+      title: 'IMAP timeout',
+      description: 'Retry scheduled',
+      timestamp: new Date(),
+      read: false
+    }
+  ] as any
+  const demoDockItems = [
+    { id: '1', label: 'Dashboard', onClick: () => setActiveModule('home') },
+    { id: '2', label: 'Browser', onClick: () => setActiveModule('browser') },
+    { id: '3', label: 'Leads', onClick: () => setActiveModule('leads') }
+  ]
+  const demoSidebarItems = [
+    { id: 'dashboard', label: 'Dashboard', onClick: () => setActiveModule('home') },
+    { id: 'browser', label: 'Browser', onClick: () => setActiveModule('browser') },
+    { id: 'leads', label: 'Leads', onClick: () => setActiveModule('leads') }
+  ]
+  const demoActivityBarItems = [
+    {
+      id: 'home',
+      title: 'Dashboard',
+      icon: <Palette size={12} />,
+      active: activeTab === 'appearance',
+      onClick: () => setActiveTab('appearance')
+    },
+    {
+      id: 'rules',
+      title: 'Rules',
+      icon: <ShieldAlert size={12} />,
+      onClick: () => setActiveTab('rules')
+    },
+    {
+      id: 'db',
+      title: 'Database',
+      icon: <Database size={12} />,
+      onClick: () => setActiveTab('database')
+    }
+  ] as any
+  const demoRecommendations = [
+    {
+      id: '1',
+      title: 'Add Phone Enrichment',
+      description: 'Enrich 12 leads missing phone numbers',
+      score: 92,
+      reason: 'High impact'
+    },
+    {
+      id: '2',
+      title: 'Start Warm-up',
+      description: 'Begin domain warm-up sequence',
+      score: 76,
+      reason: 'Recommended'
+    }
+  ]
+  const demoRecentItems = [
+    {
+      id: '1',
+      title: 'Dashboard View',
+      subtitle: 'Home module',
+      timestamp: new Date(),
+      type: 'command' as const
+    },
+    { id: '2', title: 'leads.csv', subtitle: 'File', timestamp: new Date(), type: 'file' as const }
+  ]
+  const demoAIHooks = [
+    {
+      id: '1',
+      label: 'Enrich Selected Lead',
+      description: 'Run AI enrichment',
+      status: 'ready' as const,
+      onExecute: noop
+    },
+    {
+      id: '2',
+      label: 'Write Campaign Copy',
+      description: 'Generate email copy',
+      status: 'idle' as const,
+      onExecute: noop
+    }
+  ]
+  const demoWindows = [
+    {
+      id: 'main',
+      title: 'Arix',
+      size: { width: 1280, height: 800 },
+      position: { x: 100, y: 100 },
+      focused: true,
+      syncing: false
+    },
+    {
+      id: 'browser',
+      title: 'Browser Window',
+      size: { width: 800, height: 600 },
+      position: { x: 400, y: 200 },
+      focused: false,
+      syncing: false
+    }
+  ]
+  const demoSidePanels = []
+  const demoCustomLayouts = [
+    {
+      id: '1',
+      name: 'Focus',
+      panels: [{ type: 'browser', position: 'right', width: 400 }],
+      theme: 'dark'
+    },
+    {
+      id: '2',
+      name: 'CRM',
+      panels: [{ type: 'leads', position: 'left', width: 320 }],
+      theme: 'dark'
+    }
+  ] as any
+  const demoDashboardWidgets = [
+    { id: '1', type: 'chart' as const, title: 'Revenue', x: 0, y: 0, w: 4, h: 2 },
+    { id: '2', type: 'stats' as const, title: 'Leads', x: 4, y: 0, w: 2, h: 2 }
+  ]
+  const demoWorkspaces = [
+    { id: '1', name: 'Default', color: '#3b82f6' },
+    { id: '2', name: 'Sales', color: '#22c55e' },
+    { id: '3', name: 'Data', color: '#a855f7' }
+  ]
+  const demoWorkflows = [
+    {
+      id: '1',
+      name: 'Daily Crawl',
+      enabled: true,
+      steps: [{ id: 's1', label: 'Start Crawler', type: 'trigger' as const }]
+    },
+    {
+      id: '2',
+      name: 'Lead Enrich',
+      enabled: false,
+      steps: [{ id: 's1', label: 'Enrich', type: 'action' as const }]
+    }
+  ]
+  const demoSlashCommands = [
+    { id: '1', label: '/lead', description: 'Create new lead', onSelect: noop },
+    { id: '2', label: '/campaign', description: 'New campaign', onSelect: noop },
+    { id: '3', label: '/scrape', description: 'Run scraper', onSelect: noop }
+  ]
+  const demoPaletteCommands = [
+    { id: '1', label: 'Open Settings', shortcut: '⌘,', action: () => setActiveTab('appearance') },
+    { id: '2', label: 'Toggle Sidebar', shortcut: '⌘B', action: noop },
+    { id: '3', label: 'Focus Search', shortcut: '⌘K', action: noop }
+  ]
 
   // Dynamic Scoring Rules State
   const [scoringRules, setScoringRules] = useState<any[]>([])
@@ -695,31 +806,31 @@ export const SettingsPanel: React.FC = () => {
               label: 'Security',
               action: () => setActiveTab('security')
             },
-             {
-               tab: 'email',
-               icon: Mail,
-               label: 'Email Accounts',
-               action: () => setActiveModule('email-accounts')
-             },
-             {
-               tab: 'widgets',
-               icon: Sparkles,
-               label: 'Widgets',
-               action: () => setActiveTab('widgets')
-             },
-             {
-               tab: 'system',
-               icon: Cpu,
-               label: 'System',
-               action: () => setActiveTab('system')
-             },
-             {
-               tab: 'workspace',
-               icon: LayoutPanelLeft,
-               label: 'Workspace',
-               action: () => setActiveTab('workspace')
-             }
-           ].map(({ tab, icon: Icon, label, action }) => (
+            {
+              tab: 'email',
+              icon: Mail,
+              label: 'Email Accounts',
+              action: () => setActiveModule('email-accounts')
+            },
+            {
+              tab: 'widgets',
+              icon: Sparkles,
+              label: 'Widgets',
+              action: () => setActiveTab('widgets')
+            },
+            {
+              tab: 'system',
+              icon: Cpu,
+              label: 'System',
+              action: () => setActiveTab('system')
+            },
+            {
+              tab: 'workspace',
+              icon: LayoutPanelLeft,
+              label: 'Workspace',
+              action: () => setActiveTab('workspace')
+            }
+          ].map(({ tab, icon: Icon, label, action }) => (
             <button
               key={tab}
               onClick={action}
@@ -728,6 +839,15 @@ export const SettingsPanel: React.FC = () => {
               <Icon size={13} /> {label}
             </button>
           ))}
+          <button
+            onClick={() => {
+              localStorage.setItem('arix-shortcuts-modal', 'true')
+              window.dispatchEvent(new Event('arix-shortcuts-toggle'))
+            }}
+            style={tabStyle('shortcuts-dummy')}
+          >
+            <Keyboard size={13} /> Shortcuts
+          </button>
         </div>
       </div>
 
@@ -2475,11 +2595,7 @@ export const SettingsPanel: React.FC = () => {
                 padding: 12
               }}
             >
-              <WorkspaceSwitcher
-                workspaces={demoWorkspaces}
-                current="1"
-                onSwitch={noop}
-              />
+              <WorkspaceSwitcher workspaces={demoWorkspaces} current="1" onSwitch={noop} />
             </div>
 
             <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
@@ -2505,11 +2621,7 @@ export const SettingsPanel: React.FC = () => {
                   minWidth: 320
                 }}
               >
-                <CustomWorkspace
-                  layouts={demoCustomLayouts}
-                  onSave={noop}
-                  onApply={noop}
-                />
+                <CustomWorkspace layouts={demoCustomLayouts} onSave={noop} onApply={noop} />
               </div>
             </div>
 
@@ -2547,7 +2659,12 @@ export const SettingsPanel: React.FC = () => {
                   minWidth: 200
                 }}
               >
-                <SidePanels panels={demoSidePanels} onToggle={noop} onResize={noop} onClose={noop} />
+                <SidePanels
+                  panels={demoSidePanels}
+                  onToggle={noop}
+                  onResize={noop}
+                  onClose={noop}
+                />
               </div>
               <div
                 style={{
@@ -2589,11 +2706,7 @@ export const SettingsPanel: React.FC = () => {
                   minWidth: 200
                 }}
               >
-                <ActivityCenter
-                  events={demoActivityEvents}
-                  onMarkRead={noop}
-                  onClearAll={noop}
-                />
+                <ActivityCenter events={demoActivityEvents} onMarkRead={noop} onClearAll={noop} />
               </div>
               <div
                 style={{
@@ -2632,11 +2745,7 @@ export const SettingsPanel: React.FC = () => {
                   minWidth: 200
                 }}
               >
-                <Recommendations
-                  items={demoRecommendations}
-                  onAccept={noop}
-                  onDismiss={noop}
-                />
+                <Recommendations items={demoRecommendations} onAccept={noop} onDismiss={noop} />
               </div>
               <div
                 style={{
@@ -2787,7 +2896,7 @@ export const SettingsPanel: React.FC = () => {
                   minWidth: 200
                 }}
               >
-                <PremiumCommandPalette
+                <GlobalCommandPalette
                   open={premiumPaletteOpen}
                   onClose={() => setPremiumPaletteOpen(false)}
                   commands={demoPaletteCommands}

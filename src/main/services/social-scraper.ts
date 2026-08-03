@@ -54,15 +54,17 @@ export interface CrunchbaseData {
 
 export interface SocialEnrichmentResult {
   leadId: string
-  linkedin?: LinkedInCompanyData
-  twitter?: TwitterProfileData
-  crunchbase?: CrunchbaseData
+  linkedin?: LinkedInCompanyData | null
+  twitter?: TwitterProfileData | null
+  crunchbase?: CrunchbaseData | null
   enrichedAt: number
   sources: string[]
   confidence: number
 }
 
-export async function scrapeLinkedInCompany(linkedinUrl: string): Promise<LinkedInCompanyData | null> {
+export async function scrapeLinkedInCompany(
+  linkedinUrl: string
+): Promise<LinkedInCompanyData | null> {
   try {
     const apiKey = store.get('serpapi_key') as string
     if (!apiKey) return null
@@ -141,7 +143,11 @@ export async function scrapeCrunchbase(crunchbaseUrl: string): Promise<Crunchbas
       crunchbaseUrl,
       companyName: company.name || company.title || '',
       description: company.description || company.about || '',
-      industries: Array.isArray(company.industries) ? company.industries : (company.industry ? [company.industry] : []),
+      industries: Array.isArray(company.industries)
+        ? company.industries
+        : company.industry
+          ? [company.industry]
+          : [],
       companyStatus: company.status || company.company_status || 'active',
       foundedDate: company.founded_date || company.founded || '',
       headquarters: company.headquarters || company.location || '',
@@ -151,7 +157,9 @@ export async function scrapeCrunchbase(crunchbaseUrl: string): Promise<Crunchbas
       fundingRounds: company.num_funding_rounds || company.funding_rounds || undefined,
       lastFundingType: company.last_funding_type || company.last_funding || undefined,
       lastFundingDate: company.last_funding_date || undefined,
-      investors: Array.isArray(company.investors) ? company.investors.map((i: any) => i.name || i) : [],
+      investors: Array.isArray(company.investors)
+        ? company.investors.map((i: any) => i.name || i)
+        : [],
       tags: Array.isArray(company.tags) ? company.tags : []
     }
   } catch (err) {
@@ -160,15 +168,24 @@ export async function scrapeCrunchbase(crunchbaseUrl: string): Promise<Crunchbas
   }
 }
 
-export async function enrichLeadFromSocial(leadId: string, options: {
-  linkedinUrl?: string
-  twitterUsername?: string
-  crunchbaseUrl?: string
-}): Promise<SocialEnrichmentResult | null> {
+export async function enrichLeadFromSocial(
+  leadId: string,
+  options: {
+    linkedinUrl?: string
+    twitterUsername?: string
+    crunchbaseUrl?: string
+  }
+): Promise<SocialEnrichmentResult | null> {
   try {
-    const linkedin = options.linkedinUrl ? await scrapeLinkedInCompany(options.linkedinUrl) : undefined
-    const twitter = options.twitterUsername ? await scrapeTwitterProfile(options.twitterUsername) : undefined
-    const crunchbase = options.crunchbaseUrl ? await scrapeCrunchbase(options.crunchbaseUrl) : undefined
+    const linkedin = options.linkedinUrl
+      ? await scrapeLinkedInCompany(options.linkedinUrl)
+      : undefined
+    const twitter = options.twitterUsername
+      ? await scrapeTwitterProfile(options.twitterUsername)
+      : undefined
+    const crunchbase = options.crunchbaseUrl
+      ? await scrapeCrunchbase(options.crunchbaseUrl)
+      : undefined
 
     if (!linkedin && !twitter && !crunchbase) return null
 
@@ -194,8 +211,14 @@ export async function enrichLeadFromSocial(leadId: string, options: {
   }
 }
 
-export async function scrapeSocialProfiles(leadId: string, companyName: string, website?: string): Promise<SocialEnrichmentResult | null> {
-  const searchUrl = website || `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(companyName)}`
+export async function scrapeSocialProfiles(
+  leadId: string,
+  companyName: string,
+  website?: string
+): Promise<SocialEnrichmentResult | null> {
+  const searchUrl =
+    website ||
+    `https://www.linkedin.com/search/results/companies/?keywords=${encodeURIComponent(companyName)}`
 
   const linkedin = await scrapeLinkedInCompany(searchUrl)
   if (linkedin) {
@@ -211,7 +234,12 @@ export async function scrapeSocialProfiles(leadId: string, companyName: string, 
   return null
 }
 
-export async function bulkEnrichFromSocial(leadIds: string[], getSocialUrls: (leadId: string) => Promise<{ linkedinUrl?: string; twitterUsername?: string; crunchbaseUrl?: string }>): Promise<SocialEnrichmentResult[]> {
+export async function bulkEnrichFromSocial(
+  leadIds: string[],
+  getSocialUrls: (
+    leadId: string
+  ) => Promise<{ linkedinUrl?: string; twitterUsername?: string; crunchbaseUrl?: string }>
+): Promise<SocialEnrichmentResult[]> {
   const results: SocialEnrichmentResult[] = []
   for (const leadId of leadIds) {
     const urls = await getSocialUrls(leadId)
@@ -221,7 +249,11 @@ export async function bulkEnrichFromSocial(leadIds: string[], getSocialUrls: (le
   return results
 }
 
-function calculateConfidence(linkedin?: LinkedInCompanyData, twitter?: TwitterProfileData, crunchbase?: CrunchbaseData): number {
+function calculateConfidence(
+  linkedin: LinkedInCompanyData | null | undefined,
+  twitter: TwitterProfileData | null | undefined,
+  crunchbase: CrunchbaseData | null | undefined
+): number {
   let confidence = 0
   if (linkedin) {
     confidence += linkedin.companyName ? 20 : 0
@@ -242,7 +274,9 @@ function calculateConfidence(linkedin?: LinkedInCompanyData, twitter?: TwitterPr
   return Math.min(100, confidence)
 }
 
-export async function getSocialEnrichmentHistory(leadId: string): Promise<SocialEnrichmentResult[]> {
+export async function getSocialEnrichmentHistory(
+  leadId: string
+): Promise<SocialEnrichmentResult[]> {
   try {
     const keys = Object.keys(store.store || {})
     const results: SocialEnrichmentResult[] = []
@@ -279,10 +313,13 @@ export async function getSocialEnrichmentStats(): Promise<{
       }
     }
 
-    const linkedinCount = results.filter(r => r.linkedin).length
-    const twitterCount = results.filter(r => r.twitter).length
-    const crunchbaseCount = results.filter(r => r.crunchbase).length
-    const avgConfidence = results.length > 0 ? Math.round(results.reduce((sum, r) => sum + r.confidence, 0) / results.length) : 0
+    const linkedinCount = results.filter((r) => r.linkedin).length
+    const twitterCount = results.filter((r) => r.twitter).length
+    const crunchbaseCount = results.filter((r) => r.crunchbase).length
+    const avgConfidence =
+      results.length > 0
+        ? Math.round(results.reduce((sum, r) => sum + r.confidence, 0) / results.length)
+        : 0
 
     return {
       totalEnriched: results.length,
@@ -292,6 +329,12 @@ export async function getSocialEnrichmentStats(): Promise<{
       avgConfidence
     }
   } catch {
-    return { totalEnriched: 0, linkedinCount: 0, twitterCount: 0, crunchbaseCount: 0, avgConfidence: 0 }
+    return {
+      totalEnriched: 0,
+      linkedinCount: 0,
+      twitterCount: 0,
+      crunchbaseCount: 0,
+      avgConfidence: 0
+    }
   }
 }

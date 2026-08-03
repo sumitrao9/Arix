@@ -8,9 +8,13 @@ import {
   sendNPSSurvey,
   getNPSSurveys,
   recordNPSScore,
-  getNPSStats,
   getHealthStats
 } from '../services/customer-health'
+import {
+  checkDomainHealth,
+  getSendingDomains,
+  runDomainHealthCheck
+} from '../services/domain-health'
 
 export function setupHealthHandlers() {
   const ALL_CHANNELS = [
@@ -24,12 +28,16 @@ export function setupHealthHandlers() {
   ]
 
   for (const ch of ALL_CHANNELS) {
-    try { ipcMain.removeHandler(ch) } catch { /* already removed */ }
+    try {
+      ipcMain.removeHandler(ch)
+    } catch {
+      /* already removed */
+    }
   }
 
   ipcMain.handle('health:getScore', async (_, { leadId }) => {
     try {
-      const score = getHealthScore(leadId) || await calculateHealthScore(leadId)
+      const score = getHealthScore(leadId) || (await calculateHealthScore(leadId))
       return { success: true, score }
     } catch (err: any) {
       return { success: false, error: err.message }
@@ -43,9 +51,9 @@ export function setupHealthHandlers() {
       const allLeads = (await import('../db/schema')).leads
       const { db } = await import('../db/client')
       const leads = await db.select().from(allLeads).all()
-      const scores = []
+      const scores: any[] = []
       for (const lead of leads.slice(0, limit || 50)) {
-        const score = getHealthScore(lead.id) || await calculateHealthScore(lead.id)
+        const score = getHealthScore(lead.id) || (await calculateHealthScore(lead.id))
         scores.push(score)
       }
       return { success: true, scores }
@@ -56,9 +64,10 @@ export function setupHealthHandlers() {
 
   ipcMain.handle('health:getTrend', async (_, { leadId, days }) => {
     try {
-      const lead = await import('../db/schema').then(m => m.leads).then(m => m.leads)
-      const db_leads = await import('../db/client').then(m => m.db)
-      const leadData = db_leads.select().from(lead).where(eq(lead.id, leadId)).then(r => r[0])
+      const { leads } = await import('../db/schema')
+      const { db } = await import('../db/client')
+      const { eq } = await import('drizzle-orm')
+      const leadData = (await db.select().from(leads).where(eq(leads.id, leadId)))[0]
       const trend = getHealthTrend(leadId, leadData)
       return { success: true, trend }
     } catch (err: any) {
@@ -106,6 +115,16 @@ export function setupHealthHandlers() {
     try {
       const stats = await getHealthStats()
       return { success: true, stats }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
+  // Domain Health
+  ipcMain.handle('health:checkWebsite', async (_, { url }) => {
+    try {
+      const report = await checkDomainHealth(url)
+      return { success: true, report }
     } catch (err: any) {
       return { success: false, error: err.message }
     }

@@ -45,7 +45,11 @@ export function setupIntegrationHandlers() {
   ]
 
   for (const ch of ALL_CHANNELS) {
-    try { ipcMain.removeHandler(ch) } catch { /* already removed */ }
+    try {
+      ipcMain.removeHandler(ch)
+    } catch {
+      /* already removed */
+    }
   }
 
   ipcMain.handle('integrations:list', async () => {
@@ -96,7 +100,7 @@ export function setupIntegrationHandlers() {
   ipcMain.handle('integrations:test', async (_, { integrationId }) => {
     try {
       const result = await testIntegration(integrationId)
-      return { success: result.success, ...result }
+      return { ...result }
     } catch (err: any) {
       return { success: false, error: err.message }
     }

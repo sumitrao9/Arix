@@ -1,4 +1,12 @@
-import { sqliteTable, text, integer, real, uniqueIndex, index } from 'drizzle-orm/sqlite-core'
+import {
+  sqliteTable,
+  text,
+  integer,
+  real,
+  uniqueIndex,
+  index,
+  foreignKey
+} from 'drizzle-orm/sqlite-core'
 
 export const history = sqliteTable('history', {
   id: text('id').primaryKey(),
@@ -96,33 +104,58 @@ export const emailAccounts = sqliteTable('email_accounts', {
   updatedAt: integer('updated_at').notNull()
 })
 
-export const threads = sqliteTable('threads', {
-  id: text('id').primaryKey(),
-  accountId: text('account_id').notNull(),
-  leadId: text('lead_id'),
-  subject: text('subject'),
-  lastMessageAt: integer('last_message_at').notNull()
-})
+export const threads = sqliteTable(
+  'threads',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => emailAccounts.id),
+    leadId: text('lead_id').references(() => leads.id),
+    subject: text('subject'),
+    lastMessageAt: integer('last_message_at').notNull()
+  },
+  (table) => {
+    return {
+      accountIdIdx: index('idx_threads_account').on(table.accountId),
+      leadIdIdx: index('idx_threads_lead').on(table.leadId)
+    }
+  }
+)
 
-export const messages = sqliteTable('messages', {
-  id: text('id').primaryKey(),
-  threadId: text('thread_id').notNull(),
-  accountId: text('account_id').notNull(),
-  leadId: text('lead_id'),
-  direction: text('direction').notNull(), // 'inbound' | 'outbound'
-  fromAddr: text('from_addr').notNull(),
-  toAddr: text('to_addr').notNull(),
-  subject: text('subject'),
-  bodyText: text('body_text'),
-  bodyHtml: text('body_html'),
-  snippet: text('snippet'),
-  messageId: text('message_id'),
-  inReplyTo: text('in_reply_to'),
-  references: text('references'),
-  uid: integer('uid'),
-  status: text('status').default('sent'), // 'sent' | 'received'
-  at: integer('at').notNull()
-})
+export const messages = sqliteTable(
+  'messages',
+  {
+    id: text('id').primaryKey(),
+    threadId: text('thread_id')
+      .notNull()
+      .references(() => threads.id),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => emailAccounts.id),
+    leadId: text('lead_id').references(() => leads.id),
+    direction: text('direction').notNull(),
+    fromAddr: text('from_addr').notNull(),
+    toAddr: text('to_addr').notNull(),
+    subject: text('subject'),
+    bodyText: text('body_text'),
+    bodyHtml: text('body_html'),
+    snippet: text('snippet'),
+    messageId: text('message_id'),
+    inReplyTo: text('in_reply_to'),
+    references: text('references'),
+    uid: integer('uid'),
+    status: text('status').default('sent'),
+    at: integer('at').notNull()
+  },
+  (table) => {
+    return {
+      threadIdIdx: index('idx_messages_thread').on(table.threadId),
+      accountIdIdx: index('idx_messages_account').on(table.accountId),
+      leadIdIdx: index('idx_messages_lead').on(table.leadId)
+    }
+  }
+)
 
 export const jobQueue = sqliteTable(
   'job_queue',
@@ -231,15 +264,23 @@ export const directoryWatcher = sqliteTable('directory_watcher', {
   createdAt: integer('created_at').notNull()
 })
 
-export const executionLogs = sqliteTable('execution_logs', {
-  id: text('id').primaryKey(),
-  jobId: text('job_id'),
-  taskType: text('task_type').notNull(),
-  status: text('status').notNull(),
-  logMessage: text('log_message').notNull(),
-  screenshotPath: text('screenshot_path'),
-  createdAt: integer('created_at').notNull()
-})
+export const executionLogs = sqliteTable(
+  'execution_logs',
+  {
+    id: text('id').primaryKey(),
+    jobId: text('job_id').references(() => jobQueue.id),
+    taskType: text('task_type').notNull(),
+    status: text('status').notNull(),
+    logMessage: text('log_message').notNull(),
+    screenshotPath: text('screenshot_path'),
+    createdAt: integer('created_at').notNull()
+  },
+  (table) => {
+    return {
+      jobIdIdx: index('idx_execlogs_job').on(table.jobId)
+    }
+  }
+)
 
 export const cronSchedules = sqliteTable('cron_schedules', {
   id: text('id').primaryKey(),
@@ -252,18 +293,34 @@ export const cronSchedules = sqliteTable('cron_schedules', {
   nextRunAt: integer('next_run_at')
 })
 
-export const attachments = sqliteTable('attachments', {
-  id: text('id').primaryKey(),
-  messageId: text('message_id').notNull(),
-  threadId: text('thread_id').notNull(),
-  accountId: text('account_id').notNull(),
-  filename: text('filename').notNull(),
-  contentType: text('content_type').notNull(),
-  size: integer('size'),
-  diskPath: text('disk_path').notNull(),
-  hash: text('hash').notNull(),
-  createdAt: integer('created_at').notNull()
-})
+export const attachments = sqliteTable(
+  'attachments',
+  {
+    id: text('id').primaryKey(),
+    messageId: text('message_id')
+      .notNull()
+      .references(() => messages.id),
+    threadId: text('thread_id')
+      .notNull()
+      .references(() => threads.id),
+    accountId: text('account_id')
+      .notNull()
+      .references(() => emailAccounts.id),
+    filename: text('filename').notNull(),
+    contentType: text('content_type').notNull(),
+    size: integer('size'),
+    diskPath: text('disk_path').notNull(),
+    hash: text('hash').notNull(),
+    createdAt: integer('created_at').notNull()
+  },
+  (table) => {
+    return {
+      messageIdIdx: index('idx_attachments_message').on(table.messageId),
+      threadIdIdx: index('idx_attachments_thread').on(table.threadId),
+      accountIdIdx: index('idx_attachments_account').on(table.accountId)
+    }
+  }
+)
 
 // Auto-generated tables from drizzle snapshot
 export const abCampaignMetrics = sqliteTable('ab_campaign_metrics', {
@@ -421,6 +478,16 @@ export const emailTracking = sqliteTable('email_tracking', {
   clicked: integer().notNull().default(0),
   clickedAt: integer('clicked_at'),
   clickUrls: text('click_urls'),
+  replyDetected: integer('reply_detected', { mode: 'boolean' }).default(false),
+  replyAt: integer('reply_at'),
+  bounceDetected: integer('bounce_detected', { mode: 'boolean' }).default(false),
+  bounceType: text('bounce_type'),
+  unsubscribed: integer('unsubscribed', { mode: 'boolean' }).default(false),
+  forwarded: integer('forwarded', { mode: 'boolean' }).default(false),
+  deviceInfo: text('device_info'),
+  locationInfo: text('location_info'),
+  subject: text('subject'),
+  body: text('body'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull()
 })
@@ -611,6 +678,7 @@ export const slaTimers = sqliteTable('sla_timers', {
   escalationAction: text('escalation_action').notNull(),
   escalationTarget: text('escalation_target'),
   active: integer('active', { mode: 'boolean' }).default(true),
+  breachedAt: integer('breached_at'),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull()
 })
@@ -759,4 +827,3 @@ export const suppressionList = sqliteTable('suppression_list', {
   notes: text(),
   addedBy: text('added_by')
 })
-

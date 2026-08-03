@@ -3,6 +3,8 @@ export const IPC_CHANNELS = {
   WINDOW_MINIMIZE: 'window:minimize' as const,
   WINDOW_MAXIMIZE: 'window:maximize' as const,
   WINDOW_CLOSE: 'window:close' as const,
+  WINDOW_TOGGLE_DEVTOOLS: 'window:toggleDevTools' as const,
+  WINDOW_ALWAYS_ON_TOP: 'window:alwaysOnTop' as const,
 
   // Tab management
   TAB_CREATE: 'tab:create' as const,
@@ -29,7 +31,18 @@ export const IPC_CHANNELS = {
   LEADS_LIST_DUPLICATES: 'leads:listDuplicates' as const,
   LEADS_MERGE: 'leads:merge' as const,
   LEADS_VALIDATE_EMAILS: 'leads:validateEmails' as const,
+  LEADS_DEDUPE: 'leads:dedupe' as const,
   LEADS_CAPTURE_SCREENSHOT: 'leads:captureScreenshot' as const,
+  LEADS_SET_OWNER: 'leads:setOwner' as const,
+  LEADS_SET_FOLLOW_UP: 'leads:setFollowUp' as const,
+  LEADS_ADD_REMINDER: 'leads:addReminder' as const,
+  LEADS_LIST_REMINDERS: 'leads:listReminders' as const,
+  LEADS_COMPLETE_REMINDER: 'leads:completeReminder' as const,
+  LEADS_SET_WIN_LOSS: 'leads:setWinLoss' as const,
+  LEADS_SET_DO_NOT_CONTACT: 'leads:setDoNotContact' as const,
+  LEADS_SET_TERRITORY: 'leads:setTerritory' as const,
+  LEADS_SET_REFERRAL_SOURCE: 'leads:setReferralSource' as const,
+  LEADS_EXPORT_GOOGLE_SHEETS: 'leads:exportGoogleSheets' as const,
 
   // Email
   EMAIL_SEND: 'email:send' as const,
@@ -62,6 +75,7 @@ export const IPC_CHANNELS = {
   DB_BACKUP: 'db:backup' as const,
   DB_RESTORE: 'db:restore' as const,
   DB_MIGRATE: 'db:migrate' as const,
+  DB_VACUUM: 'db:vacuum' as const,
 
   // Workspace
   WORKSPACE_SAVE: 'workspace:save' as const,
@@ -79,6 +93,7 @@ export const IPC_CHANNELS = {
   SETTINGS_TEST_CONNECTION: 'settings:testConnection' as const,
   SETTINGS_IMPORT: 'settings:import' as const,
   SETTINGS_RESET: 'settings:reset' as const,
+  OPENAI_GENERATE_TEMPLATE: 'openai:generateTemplate' as const,
 
   // Vault
   VAULT_SET: 'vault:set' as const,
@@ -93,6 +108,7 @@ export const IPC_CHANNELS = {
   BLACKLIST_LIST: 'blacklist:list' as const,
   BLACKLIST_ADD: 'blacklist:add' as const,
   BLACKLIST_DELETE: 'blacklist:delete' as const,
+  BLACKLIST_IMPORT_FILE: 'blacklist:importFile' as const,
 
   // System
   SYS_GET_STATS: 'sys:getStats' as const,
@@ -116,6 +132,7 @@ export const IPC_CHANNELS = {
   // Automations
   AUTOMATIONS_LOAD: 'automations:load' as const,
   AUTOMATIONS_SAVE: 'automations:save' as const,
+  AUTOMATION_STATS: 'automation:stats' as const,
 
   // Templates
   TEMPLATES_LIST: 'templates:list' as const,
@@ -145,10 +162,13 @@ export const IPC_CHANNELS = {
   TERMINAL_RESIZE: 'terminal:resize' as const,
   TERMINAL_KILL: 'terminal:kill' as const,
 
-  // Plugins
-  PLUGIN_INSTALL: 'plugin:install' as const,
-  PLUGIN_LIST: 'plugin:list' as const,
-  PLUGIN_UNINSTALL: 'plugin:uninstall' as const,
+  // Plugins (plural naming is canonical — used by renderer)
+  PLUGINS_LIST: 'plugins:list' as const,
+  PLUGINS_INSTALL: 'plugins:install' as const,
+  PLUGINS_DELETE: 'plugins:delete' as const,
+  PLUGINS_LOAD: 'plugins:load' as const,
+  PLUGINS_UNLOAD: 'plugins:unload' as const,
+  PLUGINS_RELOAD: 'plugins:reload' as const,
 
   // Scoring
   SCORING_GET_RULES: 'scoring:getRules' as const,
@@ -164,8 +184,9 @@ export const IPC_CHANNELS = {
   // Events (renderer -> main via send)
   EVENT_TAB_CREATED_BY_MAIN: 'tab:created-by-main' as const,
   EVENT_EMAIL_NEW_MESSAGES: 'email:new-messages' as const,
-  EVENT_SCRAPE_PROGRESS: 'scrape:progress' as const,
+  EVENT_SCRAPE_PROGRESS: 'browser:scrapeProgress' as const,
   EVENT_WORKSPACE_LAUNCH_BROWSER: 'workspace:launch-browser' as const,
+  EVENT_LEAD_REPLIED: 'lead:replied' as const,
 
   // Event Bus
   EVENT_BUS_PUBLISH: 'event-bus:publish' as const,
@@ -299,7 +320,27 @@ export const IPC_CHANNELS = {
   PIPELINE_GET_STAGES: 'pipeline:getStages' as const,
   PIPELINE_FORECAST: 'pipeline:forecast' as const,
   PIPELINE_WIN_LOSS: 'pipeline:winLoss' as const,
-  PIPELINE_STATS: 'pipeline:stats' as const
+  PIPELINE_STATS: 'pipeline:stats' as const,
+
+  // Files
+  FILES_GET_METADATA: 'files:getMetadata' as const,
+  FILES_GET_PREVIEW: 'files:getPreview' as const,
+  FILES_GET_TAGS: 'files:getTags' as const,
+  FILES_SET_TAGS: 'files:setTags' as const,
+  FILES_GET_COLORS: 'files:getColors' as const,
+  FILES_SET_COLOR: 'files:setColor' as const,
+  FILES_GET_FAVORITES: 'files:getFavorites' as const,
+  FILES_ADD_FAVORITE: 'files:addFavorite' as const,
+  FILES_REMOVE_FAVORITE: 'files:removeFavorite' as const,
+  FILES_GET_SMART_FOLDERS: 'files:getSmartFolders' as const,
+  FILES_SAVE_SMART_FOLDER: 'files:saveSmartFolder' as const,
+  FILES_DELETE_SMART_FOLDER: 'files:deleteSmartFolder' as const,
+  FILES_FIND_DUPLICATES: 'files:findDuplicates' as const,
+  FILES_COMPARE_FILES: 'files:compareFiles' as const,
+  FILES_GET_FOLDER_SIZE: 'files:getFolderSize' as const,
+  FILES_GET_RECENT_CHANGES: 'files:getRecentChanges' as const,
+  FILES_GET_FILE_SIZE: 'files:getFileSize' as const,
+  FILES_GET_DIRECTORY_SIZE: 'files:getDirectorySize' as const
 } as const
 
-export type ChannelName = typeof IPC_CHANNELS[keyof typeof IPC_CHANNELS]
+export type ChannelName = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

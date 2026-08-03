@@ -9,7 +9,8 @@ const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
 
 export type SLAStatus = 'pending' | 'active' | 'completed' | 'breached' | 'escalated'
-export type SLAEscalationAction = 'notify' | 'assign' | 'reassign' | 'webhook' | 'task' | 'email' | 'pause'
+export type SLAEscalationAction =
+  'notify' | 'assign' | 'reassign' | 'webhook' | 'task' | 'email' | 'pause'
 
 export interface SLATemplate {
   id: string
@@ -25,6 +26,7 @@ export interface SLATemplate {
   escalationDelayHours: number
   maxEscalations: number
   active: boolean
+  priority: number
   createdAt: number
   updatedAt: number
 }
@@ -74,7 +76,9 @@ export interface SLAStats {
   recentBreaches: SLATimer[]
 }
 
-export function createSLATemplate(options: Omit<SLATemplate, 'id' | 'createdAt' | 'updatedAt'>): SLATemplate {
+export function createSLATemplate(
+  options: Omit<SLATemplate, 'id' | 'createdAt' | 'updatedAt'>
+): SLATemplate {
   return {
     ...options,
     id: `sla-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -86,58 +90,72 @@ export function createSLATemplate(options: Omit<SLATemplate, 'id' | 'createdAt' 
 export async function saveSLATemplate(template: SLATemplate): Promise<boolean> {
   try {
     const templates = getSLATemplates()
-    const idx = templates.findIndex(t => t.id === template.id)
+    const idx = templates.findIndex((t) => t.id === template.id)
     if (idx >= 0) templates[idx] = template
     else templates.push(template)
-    await db.insert(slaTimers).values({
-      id: template.id,
-      name: template.name,
-      leadStatus: template.leadStatus,
-      triggerEvent: template.triggerEvent,
-      responseHours: template.responseHours,
-      escalationAction: template.escalationAction,
-      escalationTarget: template.escalationTarget || '',
-      active: true,
-      createdAt: template.createdAt,
-      updatedAt: template.updatedAt
-    }).onConflictDoUpdate({
-      target: slaTimers.id,
-      set: {
+    await db
+      .insert(slaTimers)
+      .values({
+        id: template.id,
         name: template.name,
         leadStatus: template.leadStatus,
         triggerEvent: template.triggerEvent,
         responseHours: template.responseHours,
         escalationAction: template.escalationAction,
         escalationTarget: template.escalationTarget || '',
-        active: template.active,
+        active: true,
+        createdAt: template.createdAt,
         updatedAt: template.updatedAt
-      }
-    })
+      })
+      .onConflictDoUpdate({
+        target: slaTimers.id,
+        set: {
+          name: template.name,
+          leadStatus: template.leadStatus,
+          triggerEvent: template.triggerEvent,
+          responseHours: template.responseHours,
+          escalationAction: template.escalationAction,
+          escalationTarget: template.escalationTarget || '',
+          active: template.active,
+          updatedAt: template.updatedAt
+        }
+      })
     store.set('sla.templates', templates)
     return true
   } catch (err: any) {
     log.error('[SLA] Save template error:', err.message)
-    store.set('sla.templates', (store.get('sla.templates') as SLATemplate[] || []).filter(t => t.id !== template.id))
-    const templates = (store.get('sla.templates') as SLATemplate[] || [])
-    templates.push({ ...template, id: template.id, createdAt: template.createdAt, updatedAt: template.updatedAt })
+    store.set(
+      'sla.templates',
+      ((store.get('sla.templates') as SLATemplate[]) || []).filter((t) => t.id !== template.id)
+    )
+    const templates = (store.get('sla.templates') as SLATemplate[]) || []
+    templates.push({
+      ...template,
+      id: template.id,
+      createdAt: template.createdAt,
+      updatedAt: template.updatedAt
+    })
     store.set('sla.templates', templates)
     return true
   }
 }
 
 export function getSLATemplates(activeOnly: boolean = true): SLATemplate[] {
-  let templates = store.get('sla.templates') as SLATemplate[] || []
-  if (activeOnly) templates = templates.filter(t => t.active)
+  let templates = (store.get('sla.templates') as SLATemplate[]) || []
+  if (activeOnly) templates = templates.filter((t) => t.active)
   return templates.sort((a, b) => b.priority - a.priority)
 }
 
 export function getSLATemplate(templateId: string): SLATemplate | undefined {
-  return (store.get('sla.templates') as SLATemplate[] || []).find(t => t.id === templateId)
+  return ((store.get('sla.templates') as SLATemplate[]) || []).find((t) => t.id === templateId)
 }
 
 export async function deleteSLATemplate(templateId: string): Promise<boolean> {
   try {
-    store.set('sla.templates', getSLATemplates().filter(t => t.id !== templateId))
+    store.set(
+      'sla.templates',
+      getSLATemplates().filter((t) => t.id !== templateId)
+    )
     await db.delete(slaTimers).where(eq(slaTimers.id, templateId))
     return true
   } catch {
@@ -168,12 +186,11 @@ export async function startTimer(leadId: string, templateId: string): Promise<SL
   }
 
   try {
-    await db.insert(slaTimers)
+    await db
+      .insert(slaTimers)
       .values({
         id: timer.id,
         name: template.name,
-        leadId,
-        slaTimerId: timer.id,
         leadStatus: template.leadStatus,
         triggerEvent: template.triggerEvent,
         responseHours: template.responseHours,
@@ -182,7 +199,7 @@ export async function startTimer(leadId: string, templateId: string): Promise<SL
         active: true,
         createdAt: now,
         updatedAt: now
-      })
+      } as any)
       .onConflictDoUpdate({
         target: slaTimers.id,
         set: { active: true, updatedAt: now }
@@ -208,11 +225,17 @@ export async function completeTimer(timerId: string): Promise<boolean> {
   timer.updatedAt = Date.now()
 
   try {
-    await db.update(slaTimers).set({ status: 'completed', updated_at: timer.completedAt }).where(eq(slaTimers.id, timerId))
-    await db.update(slaEscalations).set({ status: 'completed' }).where(eq(slaEscalations.timerId, timerId))
+    await db
+      .update(slaTimers)
+      .set({ breachedAt: timer.completedAt, updatedAt: timer.completedAt } as any)
+      .where(eq(slaTimers.id, timerId))
+    await db
+      .update(slaEscalations)
+      .set({ status: 'completed' } as any)
+      .where(eq(slaEscalations.slaTimerId, timerId))
   } catch {
     const timers = getActiveTimers()
-    const idx = timers.findIndex(t => t.id === timerId)
+    const idx = timers.findIndex((t) => t.id === timerId)
     if (idx >= 0) {
       timers[idx] = timer
       store.set('sla.activeTimers', timers)
@@ -223,8 +246,12 @@ export async function completeTimer(timerId: string): Promise<boolean> {
   return true
 }
 
-export async function checkSLAs(): Promise<{ checked: number; breached: number; escalated: number }> {
-  const timers = getActiveTimers().filter(t => t.status === 'active')
+export async function checkSLAs(): Promise<{
+  checked: number
+  breached: number
+  escalated: number
+}> {
+  const timers = getActiveTimers().filter((t) => t.status === 'active')
   const now = Date.now()
   let breached = 0
   let escalated = 0
@@ -234,15 +261,30 @@ export async function checkSLAs(): Promise<{ checked: number; breached: number; 
       timer.breachedAt = now
       timer.updatedAt = now
       breached++
-      eventBus.publish('sla:breach', { timerId: timer.id, leadId: timer.leadId, templateId: timer.templateId })
+      eventBus.publish('sla:breach', {
+        timerId: timer.id,
+        leadId: timer.leadId,
+        templateId: timer.templateId
+      })
 
       try {
-        await db.update(slaTimers).set({ breached_at: now, updated_at: now }).where(eq(slaTimers.id, timer.id))
-      } catch {}
+        await db
+          .update(slaTimers)
+          .set({ breachedAt: now, updatedAt: now })
+          .where(eq(slaTimers.id, timer.id))
+      } catch (e) {
+        console.error(`[SLA Manager] Failed to update SLA timer ${timer.id}:`, e)
+      }
 
-      if (timer.escalationCount < getTemplate(timer.templateId)?.maxEscalations || Infinity) {
-        const escalated_ = await escalateTimer(timer.id, getTemplate(timer.templateId)?.escalationAction || 'notify', getTemplate(timer.templateId)?.escalationTarget)
-        if (escalated_) escalated++
+      if (timer.escalationCount < (getTemplate(timer.templateId)?.maxEscalations || Infinity)) {
+        const escalated_ = await escalateTimer(
+          timer.id,
+          getTemplate(timer.templateId)?.escalationAction || 'notify',
+          getTemplate(timer.templateId)?.escalationTarget
+        )
+        if (escalated_) {
+          escalated++
+        }
       }
     }
   }
@@ -250,7 +292,11 @@ export async function checkSLAs(): Promise<{ checked: number; breached: number; 
   return { checked: timers.length, breached, escalated }
 }
 
-export async function escalateTimer(timerId: string, action: SLAEscalationAction, target?: string): Promise<boolean> {
+export async function escalateTimer(
+  timerId: string,
+  action: SLAEscalationAction,
+  target?: string
+): Promise<boolean> {
   const timer = getTimer(timerId)
   const template = timer ? getSLATemplate(timer.templateId) : undefined
 
@@ -265,7 +311,7 @@ export async function escalateTimer(timerId: string, action: SLAEscalationAction
     timerId,
     leadId: timer.leadId,
     triggeredAt: Date.now(),
-    dueAt: Date.now() + (template.escalationDelayHours * 3600000),
+    dueAt: Date.now() + template.escalationDelayHours * 3600000,
     escalated: true,
     escalatedAt: Date.now(),
     action,
@@ -283,10 +329,11 @@ export async function escalateTimer(timerId: string, action: SLAEscalationAction
       dueAt: escalation.dueAt,
       escalated: true,
       escalatedAt: escalation.escalatedAt,
-      status: 'pending',
-      createdAt: escalation.createdAt
-    })
-  } catch {}
+      status: 'pending'
+    } as any)
+  } catch (e) {
+    console.error(`[SLA Manager] Failed to insert escalation for timer ${timerId}:`, e)
+  }
 
   const escalations = getEscalations()
   escalations.push(escalation)
@@ -298,21 +345,30 @@ export async function escalateTimer(timerId: string, action: SLAEscalationAction
   return true
 }
 
-export async function executeEscalationAction(timer: SLATimer, escalation: SLAEscalation, template: SLATemplate): Promise<void> {
+export async function executeEscalationAction(
+  timer: SLATimer,
+  escalation: SLAEscalation,
+  template: SLATemplate
+): Promise<void> {
   switch (escalation.action) {
     case 'notify':
-      eventBus.publish('sla:escalation:notification', { leadId: timer.leadId, timerId: timer.id, message: `SLA breached for lead ${timer.leadId}` })
+      eventBus.publish('sla:escalation:notification', {
+        leadId: timer.leadId,
+        timerId: timer.id,
+        message: `SLA breached for lead ${timer.leadId}`
+      })
       break
     case 'assign':
       if (escalation.target) {
         await db.update(leads).set({ owner: escalation.target }).where(eq(leads.id, timer.leadId))
       }
       break
-    case 'webhook':
+    case 'webhook': {
       const { triggerWebhook } = await import('./webhooks')
       await triggerWebhook('sla:escalation', { timer, escalation, template })
       break
-    case 'task':
+    }
+    case 'task': {
       const id = `task-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
       await db.insert(leadReminders).values({
         id,
@@ -323,60 +379,82 @@ export async function executeEscalationAction(timer: SLATimer, escalation: SLAEs
         createdAt: Date.now()
       })
       break
-    case 'email':
-      const lead = await db.select().from(leads).where(eq(leads.id, timer.leadId)).then(r => r[0]) as any
+    }
+    case 'email': {
+      const lead = (await db
+        .select()
+        .from(leads)
+        .where(eq(leads.id, timer.leadId))
+        .then((r) => r[0])) as any
       if (lead && lead.email) {
-        eventBus.publish('sla:escalation:email', { leadId: timer.leadId, to: lead.email, template: template })
+        eventBus.publish('sla:escalation:email', {
+          leadId: timer.leadId,
+          to: lead.email,
+          template: template
+        })
       }
       break
+    }
   }
 }
 
 export function getActiveTimers(): SLATimer[] {
-  return store.get('sla.activeTimers') as SLATimer[] || []
+  return (store.get('sla.activeTimers') as SLATimer[]) || []
 }
 
 export function getTimer(timerId: string): SLATimer | undefined {
-  return getActiveTimers().find(t => t.id === timerId)
+  return getActiveTimers().find((t) => t.id === timerId)
 }
 
 export function getEscalations(): SLAEscalation[] {
-  return store.get('sla.escalations') as SLAEscalation[] || []
+  return (store.get('sla.escalations') as SLAEscalation[]) || []
 }
 
 export function getTemplate(templateId: string): SLATemplate | undefined {
-  return (store.get('sla.templates') as SLATemplate[] || []).find(t => t.id === templateId)
+  return ((store.get('sla.templates') as SLATemplate[]) || []).find((t) => t.id === templateId)
 }
 
 export async function getSLAStats(): Promise<SLAStats> {
   const timers = getActiveTimers()
-  const completed = timers.filter(t => t.status === 'completed')
-  const breached = timers.filter(t => t.breachedAt)
-  const escalated = timers.filter(t => t.escalated)
+  const completed = timers.filter((t) => t.status === 'completed')
+  const breached = timers.filter((t) => t.breachedAt)
+  const escalated = timers.filter((t) => t.escalated)
 
   const responseTimes = completed
-    .filter(t => t.completedAt && t.startedAt)
-    .map(t => t.completedAt! - t.startedAt)
-  const avgResponseTime = responseTimes.length > 0 ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length) : 0
+    .filter((t) => t.completedAt && t.startedAt)
+    .map((t) => t.completedAt! - t.startedAt)
+  const avgResponseTime =
+    responseTimes.length > 0
+      ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length)
+      : 0
 
-  const complianceRate = completed.length > 0 ? Math.round(((completed.length - breached.length) / completed.length) * 100) : 0
+  const complianceRate =
+    completed.length > 0
+      ? Math.round(((completed.length - breached.length) / completed.length) * 100)
+      : 0
 
   const templates = getSLATemplates(true)
-  const byTemplate = templates.map(t => {
-    const templateTimers = timers.filter(tt => tt.templateId === t.id)
-    const templateCompleted = templateTimers.filter(tt => tt.status === 'completed')
-    const templateBreached = templateTimers.filter(tt => tt.breachedAt)
+  const byTemplate = templates.map((t) => {
+    const templateTimers = timers.filter((tt) => tt.templateId === t.id)
+    const templateCompleted = templateTimers.filter((tt) => tt.status === 'completed')
+    const templateBreached = templateTimers.filter((tt) => tt.breachedAt)
     return {
       templateId: t.id,
       name: t.name,
       timers: templateTimers.length,
-      compliance: templateCompleted.length > 0 ? Math.round(((templateCompleted.length - templateBreached.length) / templateCompleted.length) * 100) : 100
+      compliance:
+        templateCompleted.length > 0
+          ? Math.round(
+              ((templateCompleted.length - templateBreached.length) / templateCompleted.length) *
+                100
+            )
+          : 100
     }
   })
 
   return {
     totalTimers: timers.length,
-    activeTimers: timers.filter(t => t.status === 'active').length,
+    activeTimers: timers.filter((t) => t.status === 'active').length,
     completedTimers: completed.length,
     breachedTimers: breached.length,
     escalatedTimers: escalated.length,
@@ -400,7 +478,8 @@ export async function initializeDefaultTemplates(): Promise<void> {
       escalationAction: 'notify',
       escalationDelayHours: 1,
       maxEscalations: 3,
-      active: true
+      active: true,
+      priority: 1
     },
     {
       name: 'Replied Lead Response',
@@ -414,7 +493,8 @@ export async function initializeDefaultTemplates(): Promise<void> {
       escalationTarget: 'team_lead',
       escalationDelayHours: 2,
       maxEscalations: 2,
-      active: true
+      active: true,
+      priority: 2
     },
     {
       name: 'Hot Lead Follow-up',
@@ -427,12 +507,13 @@ export async function initializeDefaultTemplates(): Promise<void> {
       escalationAction: 'notify',
       escalationDelayHours: 0.5,
       maxEscalations: 1,
-      active: true
+      active: true,
+      priority: 3
     }
   ]
 
   for (const tmpl of defaults) {
-    const existing = getSLATemplates(false).find(t => t.name === tmpl.name)
+    const existing = getSLATemplates(false).find((t) => t.name === tmpl.name)
     if (!existing) {
       const template = createSLATemplate(tmpl)
       await saveSLATemplate(template)
@@ -442,12 +523,12 @@ export async function initializeDefaultTemplates(): Promise<void> {
 
 export async function cancelAllTimersForLead(leadId: string): Promise<void> {
   const timers = getActiveTimers()
-  const remaining = timers.filter(t => t.leadId !== leadId)
+  const remaining = timers.filter((t) => t.leadId !== leadId)
   store.set('sla.activeTimers', remaining)
 }
 
 export async function triggerOnStatusChange(leadId: string, newStatus: string): Promise<void> {
-  const templates = getSLATemplates(true).filter(t => t.leadStatus === newStatus)
+  const templates = getSLATemplates(true).filter((t) => t.leadStatus === newStatus)
   for (const template of templates) {
     await startTimer(leadId, template.id)
   }
@@ -455,6 +536,6 @@ export async function triggerOnStatusChange(leadId: string, newStatus: string): 
 
 export async function getSLAEscalations(leadId?: string): Promise<SLAEscalation[]> {
   const all = getEscalations()
-  if (leadId) return all.filter(e => e.leadId === leadId)
+  if (leadId) return all.filter((e) => e.leadId === leadId)
   return all.sort((a, b) => b.createdAt - a.createdAt)
 }

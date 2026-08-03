@@ -1,6 +1,7 @@
 import { db } from '../db/client'
 import { slackNotifications } from '../db/schema'
 import { EncryptionService } from './encryption'
+import { isUrlSafe } from '../security'
 import { eq, desc, and } from 'drizzle-orm'
 
 interface SlackPayload {
@@ -105,6 +106,10 @@ export class SlackNotifier {
         errors.push(`Could not decrypt webhook URL for ${config.name}`)
         continue
       }
+      if (!(await isUrlSafe(webhookUrl))) {
+        errors.push(`Webhook URL blocked by security policy for ${config.name}`)
+        continue
+      }
 
       const { text, attachments } = template(data)
       const payload: SlackPayload = {
@@ -193,6 +198,9 @@ export class SlackNotifier {
     try {
       const decrypted = EncryptionService.decrypt(webhookUrl)
       const url = decrypted || webhookUrl
+      if (!(await isUrlSafe(url))) {
+        return { ok: false, error: 'Webhook URL blocked by security policy' }
+      }
       const payload: SlackPayload = { text: testMsg }
       if (channel) payload.channel = channel
 

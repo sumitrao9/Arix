@@ -142,7 +142,8 @@ export const LocalizationPanel: React.FC = () => {
             background: 'transparent',
             border: 'none',
             borderBottom: activeTab === 'translations' ? '2px solid var(--arix-accent)' : 'none',
-            color: activeTab === 'translations' ? 'var(--arix-accent)' : 'var(--arix-text-secondary)',
+            color:
+              activeTab === 'translations' ? 'var(--arix-accent)' : 'var(--arix-text-secondary)',
             cursor: 'pointer',
             fontSize: 12,
             fontWeight: activeTab === 'translations' ? 600 : 400
@@ -435,10 +436,14 @@ export const LocalizationPanel: React.FC = () => {
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                    <div
+                      style={{ fontSize: 13, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+                    >
                       {tmpl.name}
                     </div>
-                    <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
+                    <div
+                      style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}
+                    >
                       {getLocaleFlag(tmpl.locale)} {getLocaleName(tmpl.locale)}
                     </div>
                   </div>

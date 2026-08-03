@@ -1,6 +1,27 @@
 import { Parser } from 'expr-eval'
 
-const parser = new Parser()
+const parser = new Parser({
+  // Disallow function calls and member access to prevent code injection via
+  // user-controlled workflow expressions (e.g. constructor, __proto__, etc.)
+  functions: {},
+  unaryOps: { '-': (a: number) => -a, '+': (a: number) => a },
+  binaryOps: {
+    '+': (a: number, b: number) => a + b,
+    '-': (a: number, b: number) => a - b,
+    '*': (a: number, b: number) => a * b,
+    '/': (a: number, b: number) => a / b,
+    '%': (a: number, b: number) => a % b,
+    '^': (a: number, b: number) => Math.pow(a, b),
+    '==': (a: any, b: any) => a === b,
+    '!=': (a: any, b: any) => a !== b,
+    '>': (a: number, b: number) => a > b,
+    '<': (a: number, b: number) => a < b,
+    '>=': (a: number, b: number) => a >= b,
+    '<=': (a: number, b: number) => a <= b,
+    and: (a: any, b: any) => Boolean(a && b),
+    or: (a: any, b: any) => Boolean(a || b)
+  }
+} as any)
 
 export function evaluateCondition(expr: string, ctx: Record<string, any>): boolean {
   if (!expr) return false

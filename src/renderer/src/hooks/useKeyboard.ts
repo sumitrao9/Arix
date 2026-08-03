@@ -1,68 +1,134 @@
 import { useEffect } from 'react'
 import { useUIStore } from '../stores/ui.store'
 import { useBrowserStore } from '../modules/browser/BrowserStore'
+import { SHORTCUTS, parseCombo, eventToCombo, comboToString, Combo } from '../lib/shortcuts'
+
+// Module navigation targets for Ctrl+1..9 (aligned with 7-domain architecture)
+const NAV_TARGETS: Record<string, string> = {
+  'mod+1': 'home',
+  'mod+2': 'leads',
+  'mod+3': 'email-accounts',
+  'mod+4': 'campaigns',
+  'mod+5': 'discovery',
+  'mod+6': 'enrichment',
+  'mod+7': 'automations',
+  'mod+8': 'jobs',
+  'mod+9': 'browser'
+}
 
 export function useKeyboard() {
-  const {
-    setCommandPaletteOpen,
-    commandPaletteOpen,
-    setSpotlightOpen,
-    setQuickOpenOpen,
-    quickOpenOpen,
-    setActiveModule
-  } = useUIStore() as any
+  const { setCommandPaletteOpen, setSpotlightOpen, setActiveModule, customShortcuts } =
+    useUIStore() as any
 
   useEffect(() => {
+    // Build effective combo->id map from defaults, applying user overrides
+    const effective: Record<string, string> = {}
+    for (const def of SHORTCUTS) {
+      const combo = customShortcuts?.[def.id] || def.defaultCombo
+      effective[combo] = def.id
+    }
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Toggle Command Palette (Ctrl+K)
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      // Ignore when typing in inputs (except Escape / palette shortcuts)
+      const target = e.target as HTMLElement
+      const typing =
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+
+      const combo = eventToCombo(e)
+      const comboStr = comboToString(combo)
+      const matchedId = effective[comboStr]
+
+      // Command palette / quick open / spotlight
+      if (matchedId === 'command-palette') {
         e.preventDefault()
-        setCommandPaletteOpen(!commandPaletteOpen)
+        setCommandPaletteOpen(!useUIStore.getState().commandPaletteOpen)
+        return
       }
-      // Toggle Quick Open (Ctrl/Cmd+P)
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+      if (matchedId === 'quick-open') {
         e.preventDefault()
-        setQuickOpenOpen(!quickOpenOpen)
+        setCommandPaletteOpen(true)
+        return
       }
-      // Toggle Spotlight Search (Ctrl/Cmd+Space)
-      if ((e.ctrlKey || e.metaKey) && e.key === ' ') {
+      if (matchedId === 'spotlight') {
         e.preventDefault()
         setSpotlightOpen(true)
+        return
       }
-      // Close Quick Open & Spotlight
+
+      // Module navigation (Ctrl+1..9)
+      if (matchedId && NAV_TARGETS[comboStr]) {
+        e.preventDefault()
+        setActiveModule(NAV_TARGETS[comboStr])
+        return
+      }
+
+      // Escape closes overlays
       if (e.key === 'Escape') {
         setCommandPaletteOpen(false)
-        setQuickOpenOpen(false)
         setSpotlightOpen(false)
-      }
-      // Workspace Navigation (Ctrl+1 to Ctrl+9)
-      if (e.ctrlKey || e.metaKey) {
-        if (e.key === '1') setActiveModule('home')
-        if (e.key === '2') setActiveModule('email-accounts')
-        if (e.key === '3') setActiveModule('leads')
-        if (e.key === '4') setActiveModule('campaigns')
-        if (e.key === '5') setActiveModule('discovery')
-        if (e.key === '6') setActiveModule('enrichment')
-        if (e.key === '7') setActiveModule('automations')
-        if (e.key === '8') setActiveModule('jobs')
-        if (e.key === '9') setActiveModule('browser')
+        return
       }
 
-      // Global shortcut commands
-      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        // @ts-ignore
-        window.electron?.ipcRenderer.invoke('imap:syncAll')
+      // Browser-only shortcuts (only when not typing in a field)
+      if (!typing) {
+        if (matchedId === 'force-sync') {
+          e.preventDefault()
+          // @ts-ignore
+          window.electron?.ipcRenderer.invoke('imap:syncAll')
+          return
+        }
+        if (matchedId === 'bookmark') {
+          const { tabs, activeTabId, addBookmark, bookmarks } = useBrowserStore.getState()
+          const activeTab = tabs.find((t: any) => t.id === activeTabId)
+          if (activeTab) {
+            e.preventDefault()
+            if (!bookmarks.some((b: any) => b.url === activeTab.url)) {
+              addBookmark(activeTab.url, activeTab.title || activeTab.url)
+            }
+          }
+          return
+        }
+        if (matchedId === 'reload-tab') {
+          const { tabs, activeTabId, navigateTab } = useBrowserStore.getState()
+          const activeTab = tabs.find((t: any) => t.id === activeTabId)
+          if (activeTab) {
+            e.preventDefault()
+            navigateTab(activeTab.url)
+          }
+          return
+        }
+        // Browser tab switching
+        if (e.ctrlKey && !e.shiftKey && e.key === 'Tab') {
+          const { tabs, activeTabId, setActiveTab } = useBrowserStore.getState()
+          if (tabs.length > 1 && activeTabId) {
+            e.preventDefault()
+            const idx = tabs.findIndex((t: any) => t.id === activeTabId)
+            setActiveTab(tabs[(idx + 1) % tabs.length].id)
+          }
+          return
+        }
+        if (e.ctrlKey && e.shiftKey && e.key === 'Tab') {
+          const { tabs, activeTabId, setActiveTab } = useBrowserStore.getState()
+          if (tabs.length > 1 && activeTabId) {
+            e.preventDefault()
+            const idx = tabs.findIndex((t: any) => t.id === activeTabId)
+            setActiveTab(tabs[(idx - 1 + tabs.length) % tabs.length].id)
+          }
+          return
+        }
+
+        // Help modal via '?'
+        if (matchedId === 'help') {
+          e.preventDefault()
+          const currentOpen = localStorage.getItem('arix-shortcuts-modal') === 'true'
+          localStorage.setItem('arix-shortcuts-modal', String(!currentOpen))
+          window.dispatchEvent(new Event('arix-shortcuts-toggle'))
+          return
+        }
       }
 
-      // Help Modal Trigger via '?' key
-      if (e.key === '?' && !['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) {
-        e.preventDefault()
-        const currentOpen = localStorage.getItem('arix-shortcuts-modal') === 'true'
-        localStorage.setItem('arix-shortcuts-modal', String(!currentOpen))
-        window.dispatchEvent(new Event('arix-shortcuts-toggle'))
-      }
-      // Toggle DevTools (F12 or Ctrl+Shift+I)
+      // DevTools (F12 / Ctrl+Shift+I) — always allowed
       if (
         e.key === 'F12' ||
         ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'i')
@@ -71,48 +137,16 @@ export function useKeyboard() {
         // @ts-ignore
         window.electron?.ipcRenderer.invoke('window:toggleDevTools')
       }
-      // Bookmark current page (Ctrl+D)
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
-        const { tabs, activeTabId, addBookmark, bookmarks } = useBrowserStore.getState()
-        const activeTab = tabs.find((t) => t.id === activeTabId)
-        if (activeTab) {
-          e.preventDefault()
-          if (!bookmarks.some((b) => b.url === activeTab.url)) {
-            addBookmark(activeTab.url, activeTab.title || activeTab.url)
-          }
-        }
-      }
-      // Reload current tab (Ctrl+R / F5)
-      if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'r') || e.key === 'F5') {
-        const { tabs, activeTabId, navigateTab } = useBrowserStore.getState()
-        const activeTab = tabs.find((t) => t.id === activeTabId)
-        if (activeTab) {
-          e.preventDefault()
-          navigateTab(activeTab.url)
-        }
-      }
-      // Next tab (Ctrl+Tab or Ctrl+PageDown)
-      if ((e.ctrlKey && e.key === 'Tab' && !e.shiftKey) || (e.ctrlKey && e.key === 'PageDown')) {
-        const { tabs, activeTabId, setActiveTab } = useBrowserStore.getState()
-        if (tabs.length > 1 && activeTabId) {
-          e.preventDefault()
-          const idx = tabs.findIndex((t) => t.id === activeTabId)
-          const nextIdx = (idx + 1) % tabs.length
-          setActiveTab(tabs[nextIdx].id)
-        }
-      }
-      // Prev tab (Ctrl+Shift+Tab or Ctrl+PageUp)
-      if ((e.ctrlKey && e.shiftKey && e.key === 'Tab') || (e.ctrlKey && e.key === 'PageUp')) {
-        const { tabs, activeTabId, setActiveTab } = useBrowserStore.getState()
-        if (tabs.length > 1 && activeTabId) {
-          e.preventDefault()
-          const idx = tabs.findIndex((t) => t.id === activeTabId)
-          const prevIdx = (idx - 1 + tabs.length) % tabs.length
-          setActiveTab(tabs[prevIdx].id)
-        }
-      }
     }
+
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [commandPaletteOpen, quickOpenOpen])
+  }, [setCommandPaletteOpen, setSpotlightOpen, setActiveModule, customShortcuts])
 }
+
+// Helper exported for settings UI: validate a combo for conflicts
+export function comboEquals(a: Combo, b: Combo): boolean {
+  return comboToString(a) === comboToString(b)
+}
+
+export { parseCombo }

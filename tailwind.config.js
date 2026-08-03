@@ -1,9 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 export default {
-  content: [
-    './index.html',
-    './src/renderer/src/**/*.{js,ts,jsx,tsx}',
-  ],
+  content: ['./index.html', './src/renderer/src/**/*.{js,ts,jsx,tsx}'],
   theme: {
     extend: {
       colors: {
@@ -15,11 +12,11 @@ export default {
           accent: '#ff003c',
           text: {
             primary: '#ffffff',
-            secondary: 'rgba(255, 255, 255, 0.6)',
+            secondary: 'rgba(255, 255, 255, 0.6)'
           },
           border: 'rgba(255, 255, 255, 0.04)',
-          borderHover: 'rgba(255, 0, 60, 0.35)',
-        },
+          borderHover: 'rgba(255, 0, 60, 0.35)'
+        }
       },
       fontFamily: {
         sans: [
@@ -29,7 +26,7 @@ export default {
           "'SF Pro Icons'",
           "'Helvetica Neue'",
           "'Segoe UI'",
-          'sans-serif',
+          'sans-serif'
         ],
         mono: [
           "'SF Mono'",
@@ -39,28 +36,28 @@ export default {
           "'Consolas'",
           "'Monaco'",
           "'Liberation Mono'",
-          'monospace',
-        ],
+          'monospace'
+        ]
       },
       borderRadius: {
         DEFAULT: '12px',
         sm: '8px',
-        lg: '16px',
+        lg: '16px'
       },
       boxShadow: {
         sm: '0 2px 8px rgba(0, 0, 0, 0.15)',
         md: '0 6px 16px rgba(0, 0, 0, 0.2)',
         lg: '0 12px 32px rgba(0, 0, 0, 0.3)',
-        xl: '0 20px 48px rgba(0, 0, 0, 0.4)',
+        xl: '0 20px 48px rgba(0, 0, 0, 0.4)'
       },
       transitionDuration: {
         DEFAULT: '200ms',
-        fast: '100ms',
+        fast: '100ms'
       },
       transitionTimingFunction: {
-        DEFAULT: 'cubic-bezier(0.4, 0, 0.2, 1)',
-      },
-    },
+        DEFAULT: 'cubic-bezier(0.4, 0, 0.2, 1)'
+      }
+    }
   },
-  plugins: [],
+  plugins: []
 }

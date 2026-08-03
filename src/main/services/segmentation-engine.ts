@@ -6,7 +6,23 @@ import Store from 'electron-store'
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
 
-export type SegmentOperator = 'equals' | 'not_equals' | 'contains' | 'not_contains' | 'greater_than' | 'less_than' | 'between' | 'in' | 'not_in' | 'is_empty' | 'is_not_empty' | 'starts_with' | 'ends_with' | 'regex' | 'exists' | 'not_exists'
+export type SegmentOperator =
+  | 'equals'
+  | 'not_equals'
+  | 'contains'
+  | 'not_contains'
+  | 'greater_than'
+  | 'less_than'
+  | 'between'
+  | 'in'
+  | 'not_in'
+  | 'is_empty'
+  | 'is_not_empty'
+  | 'starts_with'
+  | 'ends_with'
+  | 'regex'
+  | 'exists'
+  | 'not_exists'
 
 export interface SegmentCondition {
   field: string
@@ -90,7 +106,7 @@ export function createSegment(options: {
 export async function saveSegment(segment: Segment): Promise<boolean> {
   try {
     const segments = getSegments()
-    const idx = segments.findIndex(s => s.id === segment.id)
+    const idx = segments.findIndex((s) => s.id === segment.id)
     if (idx >= 0) segments[idx] = segment
     else segments.push(segment)
     store.set('segments.segments', segments)
@@ -105,12 +121,15 @@ export function getSegments(): Segment[] {
 }
 
 export function getSegment(segmentId: string): Segment | undefined {
-  return getSegments().find(s => s.id === segmentId)
+  return getSegments().find((s) => s.id === segmentId)
 }
 
 export async function deleteSegment(segmentId: string): Promise<boolean> {
   try {
-    store.set('segments.segments', getSegments().filter(s => s.id !== segmentId))
+    store.set(
+      'segments.segments',
+      getSegments().filter((s) => s.id !== segmentId)
+    )
     return true
   } catch {
     return false
@@ -141,39 +160,58 @@ export function evaluateCondition(lead: any, condition: SegmentCondition): boole
   }
 
   switch (condition.operator) {
-    case 'equals': return strValue === strCompare
-    case 'not_equals': return strValue !== strCompare
-    case 'contains': return strValue.includes(strCompare)
-    case 'not_contains': return !strValue.includes(strCompare)
-    case 'starts_with': return strValue.startsWith(strCompare)
-    case 'ends_with': return strValue.endsWith(strCompare)
-    case 'greater_than': return Number(fieldValue) > Number(compareValue)
-    case 'less_than': return Number(fieldValue) < Number(compareValue)
-    case 'between': return Number(fieldValue) >= Number(compareValue) && Number(fieldValue) <= Number(condition.value2)
-    case 'in': return Array.isArray(compareValue) ? compareValue.some(v => String(v) === strValue) : false
-    case 'not_in': return Array.isArray(compareValue) ? !compareValue.some(v => String(v) === strValue) : true
-    case 'is_empty': return strValue === '' || fieldValue === null || fieldValue === undefined
-    case 'is_not_empty': return strValue !== '' && fieldValue !== null && fieldValue !== undefined
+    case 'equals':
+      return strValue === strCompare
+    case 'not_equals':
+      return strValue !== strCompare
+    case 'contains':
+      return strValue.includes(strCompare)
+    case 'not_contains':
+      return !strValue.includes(strCompare)
+    case 'starts_with':
+      return strValue.startsWith(strCompare)
+    case 'ends_with':
+      return strValue.endsWith(strCompare)
+    case 'greater_than':
+      return Number(fieldValue) > Number(compareValue)
+    case 'less_than':
+      return Number(fieldValue) < Number(compareValue)
+    case 'between':
+      return (
+        Number(fieldValue) >= Number(compareValue) && Number(fieldValue) <= Number(condition.value2)
+      )
+    case 'in':
+      return Array.isArray(compareValue) ? compareValue.some((v) => String(v) === strValue) : false
+    case 'not_in':
+      return Array.isArray(compareValue) ? !compareValue.some((v) => String(v) === strValue) : true
+    case 'is_empty':
+      return strValue === '' || fieldValue === null || fieldValue === undefined
+    case 'is_not_empty':
+      return strValue !== '' && fieldValue !== null && fieldValue !== undefined
     case 'regex':
-      try { return new RegExp(compareValue, caseSensitive ? 'g' : 'gi').test(strValue) }
-      catch { return false }
-    default: return false
+      try {
+        return new RegExp(compareValue, caseSensitive ? 'g' : 'gi').test(strValue)
+      } catch {
+        return false
+      }
+    default:
+      return false
   }
 }
 
 export function evaluateRule(lead: any, rule: SegmentRule): boolean {
   if (rule.conditions && rule.conditions.length > 0) {
     if (rule.type === 'and') {
-      return rule.conditions.every(c => evaluateCondition(lead, c))
+      return rule.conditions.every((c) => evaluateCondition(lead, c))
     } else {
-      return rule.conditions.some(c => evaluateCondition(lead, c))
+      return rule.conditions.some((c) => evaluateCondition(lead, c))
     }
   }
   if (rule.children && rule.children.length > 0) {
     if (rule.type === 'and') {
-      return rule.children.every(child => evaluateRule(lead, child))
+      return rule.children.every((child) => evaluateRule(lead, child))
     } else {
-      return rule.children.some(child => evaluateRule(lead, child))
+      return rule.children.some((child) => evaluateRule(lead, child))
     }
   }
   return false
@@ -253,7 +291,7 @@ export function createSmartList(options: {
 export async function saveSmartList(list: SmartList): Promise<boolean> {
   try {
     const lists = getSmartLists()
-    const idx = lists.findIndex(l => l.id === list.id)
+    const idx = lists.findIndex((l) => l.id === list.id)
     if (idx >= 0) lists[idx] = list
     else lists.push(list)
     store.set('segments.lists', lists)
@@ -268,7 +306,7 @@ export function getSmartLists(): SmartList[] {
 }
 
 export function getSmartList(listId: string): SmartList | undefined {
-  return getSmartLists().find(l => l.id === listId)
+  return getSmartLists().find((l) => l.id === listId)
 }
 
 export async function getSmartListMembers(listId: string): Promise<SegmentMember[]> {
@@ -278,21 +316,25 @@ export async function getSmartListMembers(listId: string): Promise<SegmentMember
   let allLeads: any[] = []
 
   if (list.type === 'static' && list.staticLeadIds) {
-    allLeads = list.staticLeadIds.map(id => db.select().from(leads).where(eq(leads.id, id)).get()).filter(Boolean)
+    allLeads = list.staticLeadIds
+      .map((id) => db.select().from(leads).where(eq(leads.id, id)).get())
+      .filter(Boolean)
   } else {
     allLeads = await db.select().from(leads).all()
-    allLeads = allLeads.filter(lead => evaluateRule(lead, list.filters))
+    allLeads = allLeads.filter((lead) => evaluateRule(lead, list.filters))
   }
 
-  return allLeads.map(lead => ({
-    leadId: lead.id,
-    businessName: lead.businessName || '',
-    email: lead.email || '',
-    status: lead.status || 'New',
-    matchedAt: Date.now(),
-    matchScore: calculateMatchScore(lead, list.filters),
-    matchedRules: getMatchedRules(lead, list.filters)
-  })).sort((a, b) => b.matchScore - a.matchScore)
+  return allLeads
+    .map((lead) => ({
+      leadId: lead.id,
+      businessName: lead.businessName || '',
+      email: lead.email || '',
+      status: lead.status || 'New',
+      matchedAt: Date.now(),
+      matchScore: calculateMatchScore(lead, list.filters),
+      matchedRules: getMatchedRules(lead, list.filters)
+    }))
+    .sort((a, b) => b.matchScore - a.matchScore)
 }
 
 export async function getSegmentStats(): Promise<{
@@ -309,7 +351,7 @@ export async function getSegmentStats(): Promise<{
   let totalMembers = 0
   const byType: Record<string, number> = {}
 
-  segments.forEach(s => {
+  segments.forEach((s) => {
     totalMembers += s.memberCount
     byType[s.name] = s.memberCount
   })
@@ -318,7 +360,7 @@ export async function getSegmentStats(): Promise<{
     totalSegments: segments.length,
     totalSmartLists: lists.length,
     totalMembers,
-    autoUpdateCount: segments.filter(s => s.autoUpdate).length,
+    autoUpdateCount: segments.filter((s) => s.autoUpdate).length,
     avgMembersPerSegment: segments.length > 0 ? Math.round(totalMembers / segments.length) : 0,
     byType
   }
@@ -332,6 +374,7 @@ export async function getDefaultSegments(): Promise<Segment[]> {
       description: 'High-value leads with high engagement',
       rules: {
         id: `rule-${now}-1`,
+        name: 'Hot Leads Rule',
         type: 'and',
         conditions: [
           { field: 'enrichmentScore', operator: 'greater_than', value: 70 },
@@ -347,6 +390,7 @@ export async function getDefaultSegments(): Promise<Segment[]> {
       description: 'Leads with no recent engagement',
       rules: {
         id: `rule-${now}-2`,
+        name: 'Cold Leads Rule',
         type: 'and',
         conditions: [
           { field: 'status', operator: 'equals', value: 'New' },
@@ -362,6 +406,7 @@ export async function getDefaultSegments(): Promise<Segment[]> {
       description: 'Leads from large companies',
       rules: {
         id: `rule-${now}-3`,
+        name: 'Enterprise Leads Rule',
         type: 'and',
         conditions: [
           { field: 'leadSource', operator: 'in', value: ['LinkedIn', 'Referral', 'Website'] },
@@ -377,6 +422,7 @@ export async function getDefaultSegments(): Promise<Segment[]> {
       description: 'Leads contacted but no reply after 3 days',
       rules: {
         id: `rule-${now}-4`,
+        name: 'Follow-up Needed Rule',
         type: 'and',
         conditions: [
           { field: 'status', operator: 'equals', value: 'Contacted' },
@@ -392,10 +438,9 @@ export async function getDefaultSegments(): Promise<Segment[]> {
       description: 'All converted leads',
       rules: {
         id: `rule-${now}-5`,
+        name: 'Won Deals Rule',
         type: 'and',
-        conditions: [
-          { field: 'status', operator: 'equals', value: 'Won' }
-        ]
+        conditions: [{ field: 'status', operator: 'equals', value: 'Won' }]
       },
       autoUpdate: true,
       refreshInterval: 86400000,
@@ -421,12 +466,12 @@ function getFieldValue(lead: any, field: string): any {
 function getMatchedRules(lead: any, rule: SegmentRule): string[] {
   const matched: string[] = []
   if (rule.conditions) {
-    rule.conditions.forEach(c => {
+    rule.conditions.forEach((c) => {
       if (evaluateCondition(lead, c)) matched.push(`${c.field} ${c.operator} ${c.value}`)
     })
   }
   if (rule.children) {
-    rule.children.forEach(child => {
+    rule.children.forEach((child) => {
       matched.push(...getMatchedRules(lead, child))
     })
   }
@@ -445,6 +490,17 @@ function calculateMatchScore(lead: any, rule: SegmentRule): number {
 }
 
 function getRandomColor(): string {
-  const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#f9ca24', '#6c5ce7', '#a29bfe', '#fd79a8', '#00b894', '#e17055', '#74b9ff']
+  const colors = [
+    '#ff6b6b',
+    '#4ecdc4',
+    '#45b7d1',
+    '#f9ca24',
+    '#6c5ce7',
+    '#a29bfe',
+    '#fd79a8',
+    '#00b894',
+    '#e17055',
+    '#74b9ff'
+  ]
   return colors[Math.floor(Math.random() * colors.length)]
 }

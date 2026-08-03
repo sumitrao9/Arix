@@ -65,7 +65,8 @@ export const SplitView: React.FC<SplitViewProps> = ({
   }, [isDragging, handleMouseMove, handleMouseUp])
 
   const primarySize = direction === 'horizontal' ? `${ratio * 100}%` : `${ratio * 100}%`
-  const secondarySize = direction === 'horizontal' ? `${(1 - ratio) * 100}%` : `${(1 - ratio) * 100}%`
+  const secondarySize =
+    direction === 'horizontal' ? `${(1 - ratio) * 100}%` : `${(1 - ratio) * 100}%`
 
   return (
     <div

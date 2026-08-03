@@ -112,7 +112,9 @@ export class ScraperValidator {
           confidence: result.confidence,
           validatedAt: Date.now()
         })
-      } catch {}
+      } catch (e) {
+        console.error('[ScraperValidation] Failed to insert validation result:', e)
+      }
 
       if (result.valid) {
         validRows.push({ ...row, confidence: result.confidence })

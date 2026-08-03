@@ -1,13 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import {
-  FileText,
-  Plus,
-  Trash2,
-  CheckCircle2,
-  XCircle,
-  Download,
-  Send
-} from 'lucide-react'
+import { FileText, Plus, Trash2, CheckCircle2, XCircle, Download, Send } from 'lucide-react'
 
 interface QuoteItem {
   id: string
@@ -114,7 +106,9 @@ export const QuotesPanel: React.FC = () => {
   }
 
   const generatePDF = (quote: Quote) => {
-    alert(`Generating PDF for quote ${quote.id}...\n\nTotal: $${quote.total.toFixed(2)}\nItems: ${quote.items.length}`)
+    alert(
+      `Generating PDF for quote ${quote.id}...\n\nTotal: $${quote.total.toFixed(2)}\nItems: ${quote.items.length}`
+    )
   }
 
   return (
@@ -482,7 +476,8 @@ export const QuotesPanel: React.FC = () => {
                   {order.leadName}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
-                  {order.trackingNumber || 'No tracking'} • {new Date(order.createdAt).toLocaleDateString()}
+                  {order.trackingNumber || 'No tracking'} •{' '}
+                  {new Date(order.createdAt).toLocaleDateString()}
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>

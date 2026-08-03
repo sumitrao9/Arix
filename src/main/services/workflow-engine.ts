@@ -17,11 +17,11 @@ import {
   slaEscalations,
   sentimentAnalyses,
   crmSyncConfigs,
-  externalWebhooks,
   slackNotifications,
   revenueAttribution,
   emailTrackingEvents
 } from '../db/schema'
+import { isUrlSafe } from '../security'
 import { eq, desc, and, gte, lte, isNull } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 import Store from 'electron-store'
@@ -336,8 +336,8 @@ export class WorkflowEngine extends EventEmitter {
         .set({ status: 'completed', endTime: Date.now(), updatedAt: Date.now() })
         .where(eq(workflowExecutions.id, executionId))
       emitLog(this, executionId, undefined, 'info', 'Workflow completed successfully')
-       this.emit('execution:completed', { executionId, workflowId })
-       eventBus.publish('workflow:execution:completed', { executionId, workflowId })
+      this.emit('execution:completed', { executionId, workflowId })
+      eventBus.publish('workflow:execution:completed', { executionId, workflowId })
     } catch (err: any) {
       console.error(`[WorkflowEngine] Execution ${executionId} failed:`, err)
       await db
@@ -345,8 +345,8 @@ export class WorkflowEngine extends EventEmitter {
         .set({ status: 'failed', endTime: Date.now(), updatedAt: Date.now() })
         .where(eq(workflowExecutions.id, executionId))
       emitLog(this, executionId, undefined, 'error', `Workflow failed: ${err.message}`)
-       this.emit('execution:failed', { executionId, workflowId, error: err.message })
-       eventBus.publish('workflow:execution:failed', { executionId, workflowId, error: err.message })
+      this.emit('execution:failed', { executionId, workflowId, error: err.message })
+      eventBus.publish('workflow:execution:failed', { executionId, workflowId, error: err.message })
     } finally {
       this.runningExecutions.delete(executionId)
     }
@@ -671,6 +671,11 @@ export class WorkflowEngine extends EventEmitter {
       return
     }
 
+    if (!(await isUrlSafe(url))) {
+      emitLog(this, executionId, node.id, 'warn', `Webhook URL blocked by security policy: ${url}`)
+      return
+    }
+
     try {
       const response = await fetch(url, {
         method,
@@ -943,8 +948,8 @@ export class WorkflowEngine extends EventEmitter {
           'warn',
           `SLA escalated for lead ${esc.leadId} — action: ${timer.escalationAction}`
         )
-       this.emit('sla:escalated', { leadId: esc.leadId, slaTimerId, timer })
-       eventBus.publish('workflow:sla:escalated', { leadId: esc.leadId, slaTimerId, timer })
+      this.emit('sla:escalated', { leadId: esc.leadId, slaTimerId, timer })
+      eventBus.publish('workflow:sla:escalated', { leadId: esc.leadId, slaTimerId, timer })
     }
   }
 

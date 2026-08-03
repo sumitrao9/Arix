@@ -104,7 +104,7 @@ export function createABTest(options: {
 export async function saveABTest(test: ABTest): Promise<boolean> {
   try {
     const tests = getABTests()
-    const existingIndex = tests.findIndex(t => t.id === test.id)
+    const existingIndex = tests.findIndex((t) => t.id === test.id)
     if (existingIndex >= 0) tests[existingIndex] = test
     else tests.push(test)
     store.set('abTests.tests', tests)
@@ -120,12 +120,12 @@ export function getABTests(): ABTest[] {
 }
 
 export function getABTest(testId: string): ABTest | undefined {
-  return getABTests().find(t => t.id === testId)
+  return getABTests().find((t) => t.id === testId)
 }
 
 export async function deleteABTest(testId: string): Promise<boolean> {
   try {
-    const tests = getABTests().filter(t => t.id !== testId)
+    const tests = getABTests().filter((t) => t.id !== testId)
     store.set('abTests.tests', tests)
     return true
   } catch {
@@ -173,19 +173,33 @@ export async function completeABTest(testId: string): Promise<boolean> {
   return true
 }
 
-export function recordABTestEvent(testId: string, variantId: string, event: 'sent' | 'open' | 'click' | 'reply' | 'conversion'): void {
+export function recordABTestEvent(
+  testId: string,
+  variantId: string,
+  event: 'sent' | 'open' | 'click' | 'reply' | 'conversion'
+): void {
   const test = getABTest(testId)
   if (!test || test.status !== 'running') return
 
-  const variant = test.variants.find(v => v.id === variantId)
+  const variant = test.variants.find((v) => v.id === variantId)
   if (!variant) return
 
   switch (event) {
-    case 'sent': variant.sentCount++; break
-    case 'open': variant.openCount++; break
-    case 'click': variant.clickCount++; break
-    case 'reply': variant.replyCount++; break
-    case 'conversion': variant.conversionCount++; break
+    case 'sent':
+      variant.sentCount++
+      break
+    case 'open':
+      variant.openCount++
+      break
+    case 'click':
+      variant.clickCount++
+      break
+    case 'reply':
+      variant.replyCount++
+      break
+    case 'conversion':
+      variant.conversionCount++
+      break
   }
 
   test.updatedAt = Date.now()
@@ -213,14 +227,23 @@ export function getABTestResults(testId: string): ABTestResult[] {
     const openRate = variant.sentCount > 0 ? (variant.openCount / variant.sentCount) * 100 : 0
     const clickRate = variant.openCount > 0 ? (variant.clickCount / variant.openCount) * 100 : 0
     const replyRate = variant.sentCount > 0 ? (variant.replyCount / variant.sentCount) * 100 : 0
-    const conversionRate = variant.sentCount > 0 ? (variant.conversionCount / variant.sentCount) * 100 : 0
+    const conversionRate =
+      variant.sentCount > 0 ? (variant.conversionCount / variant.sentCount) * 100 : 0
 
     let metricValue = 0
     switch (test.winningMetric) {
-      case 'open_rate': metricValue = openRate; break
-      case 'click_rate': metricValue = clickRate; break
-      case 'reply_rate': metricValue = replyRate; break
-      case 'conversion_rate': metricValue = conversionRate; break
+      case 'open_rate':
+        metricValue = openRate
+        break
+      case 'click_rate':
+        metricValue = clickRate
+        break
+      case 'reply_rate':
+        metricValue = replyRate
+        break
+      case 'conversion_rate':
+        metricValue = conversionRate
+        break
     }
 
     results.push({
@@ -242,28 +265,43 @@ export function getABTestResults(testId: string): ABTestResult[] {
   }
 
   if (test.winnerId && test.status === 'completed') {
-    const winner = results.find(r => r.variantId === test.winnerId)
-    const otherVariants = results.filter(r => r.variantId !== test.winnerId && r.sentCount > 0)
+    const winner = results.find((r) => r.variantId === test.winnerId)
+    const otherVariants = results.filter((r) => r.variantId !== test.winnerId && r.sentCount > 0)
     if (winner && otherVariants.length > 0) {
-      const avgOther = otherVariants.reduce((sum, v) => {
-        switch (test.winningMetric) {
-          case 'open_rate': return sum + v.openRate
-          case 'click_rate': return sum + v.clickRate
-          case 'reply_rate': return sum + v.replyRate
-          case 'conversion_rate': return sum + v.conversionRate
-          default: return sum + v.openRate
-        }
-      }, 0) / otherVariants.length
+      const avgOther =
+        otherVariants.reduce((sum, v) => {
+          switch (test.winningMetric) {
+            case 'open_rate':
+              return sum + v.openRate
+            case 'click_rate':
+              return sum + v.clickRate
+            case 'reply_rate':
+              return sum + v.replyRate
+            case 'conversion_rate':
+              return sum + v.conversionRate
+            default:
+              return sum + v.openRate
+          }
+        }, 0) / otherVariants.length
 
       let winnerMetric = 0
       switch (test.winningMetric) {
-        case 'open_rate': winnerMetric = winner.openRate; break
-        case 'click_rate': winnerMetric = winner.clickRate; break
-        case 'reply_rate': winnerMetric = winner.replyRate; break
-        case 'conversion_rate': winnerMetric = winner.conversionRate; break
+        case 'open_rate':
+          winnerMetric = winner.openRate
+          break
+        case 'click_rate':
+          winnerMetric = winner.clickRate
+          break
+        case 'reply_rate':
+          winnerMetric = winner.replyRate
+          break
+        case 'conversion_rate':
+          winnerMetric = winner.conversionRate
+          break
       }
 
-      winner.improvement = avgOther > 0 ? Math.round(((winnerMetric - avgOther) / avgOther) * 100) : 0
+      winner.improvement =
+        avgOther > 0 ? Math.round(((winnerMetric - avgOther) / avgOther) * 100) : 0
     }
   }
 
@@ -286,10 +324,18 @@ export function selectWinner(test: ABTest): ABTestVariant | undefined {
 
     let metricValue = 0
     switch (test.winningMetric) {
-      case 'open_rate': metricValue = variant.openCount / variant.sentCount; break
-      case 'click_rate': metricValue = variant.openCount > 0 ? variant.clickCount / variant.openCount : 0; break
-      case 'reply_rate': metricValue = variant.replyCount / variant.sentCount; break
-      case 'conversion_rate': metricValue = variant.conversionCount / variant.sentCount; break
+      case 'open_rate':
+        metricValue = variant.openCount / variant.sentCount
+        break
+      case 'click_rate':
+        metricValue = variant.openCount > 0 ? variant.clickCount / variant.openCount : 0
+        break
+      case 'reply_rate':
+        metricValue = variant.replyCount / variant.sentCount
+        break
+      case 'conversion_rate':
+        metricValue = variant.conversionCount / variant.sentCount
+        break
     }
 
     if (metricValue > bestMetric) {
@@ -301,7 +347,11 @@ export function selectWinner(test: ABTest): ABTestVariant | undefined {
   return bestVariant
 }
 
-export function calculateConfidence(variant: ABTestVariant, totalSent: number, confidenceLevel: number): number {
+export function calculateConfidence(
+  variant: ABTestVariant,
+  totalSent: number,
+  confidenceLevel: number
+): number {
   if (variant.sentCount < 10) return 0
   if (totalSent < 100) return 50
 
@@ -335,8 +385,8 @@ export function getNextVariant(test: ABTest): ABTestVariant | undefined {
 
 export async function getABTestStats(): Promise<ABTestStats> {
   const tests = getABTests()
-  const running = tests.filter(t => t.status === 'running').length
-  const completed = tests.filter(t => t.status === 'completed').length
+  const running = tests.filter((t) => t.status === 'running').length
+  const completed = tests.filter((t) => t.status === 'completed').length
 
   let totalSent = 0
   let totalOpened = 0
@@ -354,13 +404,16 @@ export async function getABTestStats(): Promise<ABTestStats> {
   }
 
   const topPerforming = allResults
-    .filter(r => r.isWinner && r.improvement !== undefined)
+    .filter((r) => r.isWinner && r.improvement !== undefined)
     .sort((a, b) => (b.improvement || 0) - (a.improvement || 0))
     .slice(0, 10)
 
-  const avgImprovement = topPerforming.length > 0
-    ? Math.round(topPerforming.reduce((sum, r) => sum + (r.improvement || 0), 0) / topPerforming.length)
-    : 0
+  const avgImprovement =
+    topPerforming.length > 0
+      ? Math.round(
+          topPerforming.reduce((sum, r) => sum + (r.improvement || 0), 0) / topPerforming.length
+        )
+      : 0
 
   return {
     totalTests: tests.length,

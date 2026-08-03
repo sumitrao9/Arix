@@ -44,7 +44,15 @@ export interface AssignmentRule {
 export interface ActivityFeedItem {
   id: string
   leadId: string
-  type: 'assigned' | 'reassigned' | 'note_added' | 'status_changed' | 'handed_off' | 'reminder_set' | 'email_sent' | 'call_logged'
+  type:
+    | 'assigned'
+    | 'reassigned'
+    | 'note_added'
+    | 'status_changed'
+    | 'handed_off'
+    | 'reminder_set'
+    | 'email_sent'
+    | 'call_logged'
   actor: string
   actorRole: string
   target?: string
@@ -73,13 +81,15 @@ export interface HandoffRequest {
   to: string
   reason: string
   context: Record<string, any>
-  status: 'pending' | 'accepted' | 'rejected' | 'cancelled'
+  status: 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'completed'
   requestedAt: number
   respondedAt?: number
   completedAt?: number
 }
 
-export function createTeamMember(options: Omit<TeamMember, 'id' | 'currentLoad' | 'joinedAt'>): TeamMember {
+export function createTeamMember(
+  options: Omit<TeamMember, 'id' | 'currentLoad' | 'joinedAt'>
+): TeamMember {
   return {
     id: `member-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     ...options,
@@ -91,7 +101,7 @@ export function createTeamMember(options: Omit<TeamMember, 'id' | 'currentLoad' 
 export async function saveTeamMember(member: TeamMember): Promise<boolean> {
   try {
     const members = getTeamMembers()
-    const idx = members.findIndex(m => m.id === member.id)
+    const idx = members.findIndex((m) => m.id === member.id)
     if (idx >= 0) members[idx] = member
     else members.push(member)
     store.set('team.members', members)
@@ -106,19 +116,24 @@ export function getTeamMembers(): TeamMember[] {
 }
 
 export function getTeamMember(memberId: string): TeamMember | undefined {
-  return getTeamMembers().find(m => m.id === memberId)
+  return getTeamMembers().find((m) => m.id === memberId)
 }
 
 export async function deleteTeamMember(memberId: string): Promise<boolean> {
   try {
-    store.set('team.members', getTeamMembers().filter(m => m.id !== memberId))
+    store.set(
+      'team.members',
+      getTeamMembers().filter((m) => m.id !== memberId)
+    )
     return true
   } catch {
     return false
   }
 }
 
-export function createAssignmentRule(options: Omit<AssignmentRule, 'id' | 'createdAt' | 'updatedAt'>): AssignmentRule {
+export function createAssignmentRule(
+  options: Omit<AssignmentRule, 'id' | 'createdAt' | 'updatedAt'>
+): AssignmentRule {
   return {
     id: `rule-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     ...options,
@@ -130,7 +145,7 @@ export function createAssignmentRule(options: Omit<AssignmentRule, 'id' | 'creat
 export async function saveAssignmentRule(rule: AssignmentRule): Promise<boolean> {
   try {
     const rules = getAssignmentRules()
-    const idx = rules.findIndex(r => r.id === rule.id)
+    const idx = rules.findIndex((r) => r.id === rule.id)
     if (idx >= 0) rules[idx] = rule
     else rules.push(rule)
     store.set('team.rules', rules)
@@ -145,12 +160,15 @@ export function getAssignmentRules(): AssignmentRule[] {
 }
 
 export function getAssignmentRule(ruleId: string): AssignmentRule | undefined {
-  return getAssignmentRules().find(r => r.id === ruleId)
+  return getAssignmentRules().find((r) => r.id === ruleId)
 }
 
 export async function deleteAssignmentRule(ruleId: string): Promise<boolean> {
   try {
-    store.set('team.rules', getAssignmentRules().filter(r => r.id !== ruleId))
+    store.set(
+      'team.rules',
+      getAssignmentRules().filter((r) => r.id !== ruleId)
+    )
     return true
   } catch {
     return false
@@ -193,17 +211,29 @@ export async function assignLead(
   }
 }
 
-export async function autoAssignLead(leadId: string, strategy?: AssignmentRule['strategy']): Promise<string | null> {
-  const lead = await db.select().from(leads).where(eq(leads.id, leadId)).then(r => r[0])
+export async function autoAssignLead(
+  leadId: string,
+  strategy?: AssignmentRule['strategy']
+): Promise<string | null> {
+  const lead = await db
+    .select()
+    .from(leads)
+    .where(eq(leads.id, leadId))
+    .then((r) => r[0])
   if (!lead) return null
 
-  const rules = getAssignmentRules().filter(r => r.active).sort((a, b) => b.priority - a.priority)
+  const rules = getAssignmentRules()
+    .filter((r) => r.active)
+    .sort((a, b) => b.priority - a.priority)
   for (const rule of rules) {
     if (rule.strategy !== strategy && strategy) continue
     if (matchesRule(lead, rule)) {
       const assignee = selectAssignee(rule, lead)
       if (assignee) {
-        await assignLead(leadId, assignee, 'system', rule.id, { strategy: rule.strategy, ruleName: rule.name })
+        await assignLead(leadId, assignee, 'system', rule.id, {
+          strategy: rule.strategy,
+          ruleName: rule.name
+        })
         return assignee
       }
     }
@@ -211,8 +241,18 @@ export async function autoAssignLead(leadId: string, strategy?: AssignmentRule['
   return null
 }
 
-export async function reassignLead(leadId: string, newAssignee: string, reassignedBy: string, reason?: string): Promise<boolean> {
-  const existing = await db.select().from(leadAssignments).where(eq(leadAssignments.leadId, leadId)).orderBy(desc(leadAssignments.assignedAt)).then(r => r[0])
+export async function reassignLead(
+  leadId: string,
+  newAssignee: string,
+  reassignedBy: string,
+  reason?: string
+): Promise<boolean> {
+  const existing = await db
+    .select()
+    .from(leadAssignments)
+    .where(eq(leadAssignments.leadId, leadId))
+    .orderBy(desc(leadAssignments.assignedAt))
+    .then((r) => r[0])
   if (!existing) return await assignLead(leadId, newAssignee, reassignedBy)
 
   await addActivityItem({
@@ -225,10 +265,19 @@ export async function reassignLead(leadId: string, newAssignee: string, reassign
     metadata: { previousAssignee: existing.assignee, reason }
   })
 
-  return await assignLead(leadId, newAssignee, reassignedBy, undefined, { previousAssignee: existing.assignee, reason })
+  return await assignLead(leadId, newAssignee, reassignedBy, undefined, {
+    previousAssignee: existing.assignee,
+    reason
+  })
 }
 
-export async function requestHandoff(options: { leadId: string; from: string; to: string; reason: string; context?: Record<string, any> }): Promise<HandoffRequest> {
+export async function requestHandoff(options: {
+  leadId: string
+  from: string
+  to: string
+  reason: string
+  context?: Record<string, any>
+}): Promise<HandoffRequest> {
   const request: HandoffRequest = {
     id: `handoff-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     leadId: options.leadId,
@@ -257,9 +306,13 @@ export async function requestHandoff(options: { leadId: string; from: string; to
   return request
 }
 
-export async function respondToHandoff(handoffId: string, accepted: boolean, respondedBy: string): Promise<boolean> {
+export async function respondToHandoff(
+  handoffId: string,
+  accepted: boolean,
+  respondedBy: string
+): Promise<boolean> {
   const handoffs = getHandoffRequests()
-  const idx = handoffs.findIndex(h => h.id === handoffId)
+  const idx = handoffs.findIndex((h) => h.id === handoffId)
   if (idx < 0) return false
 
   handoffs[idx].status = accepted ? 'accepted' : 'rejected'
@@ -276,7 +329,14 @@ export async function respondToHandoff(handoffId: string, accepted: boolean, res
   return true
 }
 
-export async function addInternalNote(options: { leadId: string; author: string; authorRole: string; content: string; priority?: InternalNote['priority']; mentions?: string[] }): Promise<InternalNote> {
+export async function addInternalNote(options: {
+  leadId: string
+  author: string
+  authorRole: string
+  content: string
+  priority?: InternalNote['priority']
+  mentions?: string[]
+}): Promise<InternalNote> {
   const note: InternalNote = {
     id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     leadId: options.leadId,
@@ -307,18 +367,19 @@ export async function addInternalNote(options: { leadId: string; author: string;
 }
 
 export function getInternalNotes(leadId?: string): InternalNote[] {
-  const notes = store.get('team.notes') as InternalNote[] || []
-  if (leadId) return notes.filter(n => n.leadId === leadId).sort((a, b) => b.createdAt - a.createdAt)
+  const notes = (store.get('team.notes') as InternalNote[]) || []
+  if (leadId)
+    return notes.filter((n) => n.leadId === leadId).sort((a, b) => b.createdAt - a.createdAt)
   return notes.sort((a, b) => b.createdAt - a.createdAt)
 }
 
 export function getPinnedNotes(leadId: string): InternalNote[] {
-  return getInternalNotes(leadId).filter(n => n.isPinned)
+  return getInternalNotes(leadId).filter((n) => n.isPinned)
 }
 
 export async function pinNote(noteId: string): Promise<boolean> {
   const notes = getInternalNotes()
-  const idx = notes.findIndex(n => n.id === noteId)
+  const idx = notes.findIndex((n) => n.id === noteId)
   if (idx < 0) return false
   notes[idx].isPinned = !notes[idx].isPinned
   notes[idx].updatedAt = Date.now()
@@ -326,7 +387,9 @@ export async function pinNote(noteId: string): Promise<boolean> {
   return true
 }
 
-export async function addActivityItem(item: Omit<ActivityFeedItem, 'id' | 'createdAt'>): Promise<ActivityFeedItem> {
+export async function addActivityItem(
+  item: Omit<ActivityFeedItem, 'id' | 'createdAt'>
+): Promise<ActivityFeedItem> {
   const activity: ActivityFeedItem = {
     id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     ...item,
@@ -342,20 +405,21 @@ export async function addActivityItem(item: Omit<ActivityFeedItem, 'id' | 'creat
 }
 
 export function getActivityFeed(leadId?: string, limit = 50): ActivityFeedItem[] {
-  const feed = store.get('team.activity') as ActivityFeedItem[] || []
+  const feed = (store.get('team.activity') as ActivityFeedItem[]) || []
   let filtered = feed
-  if (leadId) filtered = filtered.filter(a => a.leadId === leadId)
+  if (leadId) filtered = filtered.filter((a) => a.leadId === leadId)
   return filtered.sort((a, b) => b.createdAt - a.createdAt).slice(0, limit)
 }
 
 export function getHandoffRequests(leadId?: string): HandoffRequest[] {
-  const handoffs = store.get('team.handoffs') as HandoffRequest[] || []
-  if (leadId) return handoffs.filter(h => h.leadId === leadId).sort((a, b) => b.requestedAt - a.requestedAt)
+  const handoffs = (store.get('team.handoffs') as HandoffRequest[]) || []
+  if (leadId)
+    return handoffs.filter((h) => h.leadId === leadId).sort((a, b) => b.requestedAt - a.requestedAt)
   return handoffs.sort((a, b) => b.requestedAt - a.requestedAt)
 }
 
 export function getPendingHandoffs(): HandoffRequest[] {
-  return getHandoffRequests().filter(h => h.status === 'pending')
+  return getHandoffRequests().filter((h) => h.status === 'pending')
 }
 
 export async function getAssignmentStats(): Promise<{
@@ -374,14 +438,19 @@ export async function getAssignmentStats(): Promise<{
   const pendingHandoffs = getPendingHandoffs().length
 
   const byRole: Record<string, number> = {}
-  members.forEach(m => { byRole[m.role] = (byRole[m.role] || 0) + 1 })
+  members.forEach((m) => {
+    byRole[m.role] = (byRole[m.role] || 0) + 1
+  })
 
-  const overloaded = members.filter(m => m.currentLoad > m.capacity * 0.9)
-  const avgLoad = members.length > 0 ? Math.round(members.reduce((sum, m) => sum + m.currentLoad, 0) / members.length) : 0
+  const overloaded = members.filter((m) => m.currentLoad > m.capacity * 0.9)
+  const avgLoad =
+    members.length > 0
+      ? Math.round(members.reduce((sum, m) => sum + m.currentLoad, 0) / members.length)
+      : 0
 
   return {
     totalMembers: members.length,
-    activeMembers: members.filter(m => m.active).length,
+    activeMembers: members.filter((m) => m.active).length,
     totalAssignments: assignments.length,
     avgLoad,
     overloadedMembers: overloaded,
@@ -396,7 +465,7 @@ export async function updateMemberLoads(): Promise<void> {
   const assignments = await db.select().from(leadAssignments).all()
 
   const loadByAssignee = new Map<string, number>()
-  assignments.forEach(a => {
+  assignments.forEach((a) => {
     loadByAssignee.set(a.assignee, (loadByAssignee.get(a.assignee) || 0) + 1)
   })
 
@@ -407,16 +476,34 @@ export async function updateMemberLoads(): Promise<void> {
 }
 
 export async function getLeadAssignmentHistory(leadId: string): Promise<any[]> {
-  return db.select().from(leadAssignments).where(eq(leadAssignments.leadId, leadId)).orderBy(desc(leadAssignments.assignedAt)).all()
+  return db
+    .select()
+    .from(leadAssignments)
+    .where(eq(leadAssignments.leadId, leadId))
+    .orderBy(desc(leadAssignments.assignedAt))
+    .all()
 }
 
-export async function getMemberWorkload(memberId: string): Promise<{ member: TeamMember; leads: any[]; assignments: any[] }> {
+export async function getMemberWorkload(
+  memberId: string
+): Promise<{ member: TeamMember; leads: any[]; assignments: any[] }> {
   const member = getTeamMember(memberId)
   if (!member) throw new Error('Member not found')
 
-  const assignments = await db.select().from(leadAssignments).where(eq(leadAssignments.assignee, member.name)).all()
-  const leadIds = assignments.map(a => a.leadId)
-  const memberLeads = leadIds.length > 0 ? await db.select().from(leads).where(sql`${leads.id} IN ${leadIds}`).all() : []
+  const assignments = await db
+    .select()
+    .from(leadAssignments)
+    .where(eq(leadAssignments.assignee, member.name))
+    .all()
+  const leadIds = assignments.map((a) => a.leadId)
+  const memberLeads =
+    leadIds.length > 0
+      ? await db
+          .select()
+          .from(leads)
+          .where(sql`${leads.id} IN ${leadIds}`)
+          .all()
+      : []
 
   return { member, leads: memberLeads, assignments }
 }
@@ -427,21 +514,27 @@ function selectAssignee(rule: AssignmentRule, lead: any): string | null {
 
   switch (rule.strategy) {
     case 'round_robin': {
-      const members = getTeamMembers().filter(m => assignees.includes(m.id) || assignees.includes(m.name))
+      const members = getTeamMembers().filter(
+        (m) => assignees.includes(m.id) || assignees.includes(m.name)
+      )
       if (members.length === 0) return assignees[0]
       const lastAssignment = store.get(`team.lastAssignment.${rule.id}`) as string | undefined
-      const idx = members.findIndex(m => (m.id || m.name) === lastAssignment)
+      const idx = members.findIndex((m) => (m.id || m.name) === lastAssignment)
       const next = members[(idx + 1) % members.length]
       store.set(`team.lastAssignment.${rule.id}`, next.id || next.name)
       return next.id || next.name
     }
     case 'least_loaded': {
-      const members = getTeamMembers().filter(m => assignees.includes(m.id) || assignees.includes(m.name))
+      const members = getTeamMembers().filter(
+        (m) => assignees.includes(m.id) || assignees.includes(m.name)
+      )
       if (members.length === 0) return assignees[0]
       return members.sort((a, b) => a.currentLoad - b.currentLoad)[0].id || members[0].name
     }
     case 'weighted': {
-      const members = getTeamMembers().filter(m => assignees.includes(m.id) || assignees.includes(m.name))
+      const members = getTeamMembers().filter(
+        (m) => assignees.includes(m.id) || assignees.includes(m.name)
+      )
       if (members.length === 0) return assignees[0]
       const totalWeight = members.reduce((sum, m) => sum + (m.capacity || 1), 0)
       const rand = Math.random() * totalWeight
@@ -455,15 +548,21 @@ function selectAssignee(rule: AssignmentRule, lead: any): string | null {
     case 'skill_match': {
       const leadCategory = lead.category || ''
       const leadSource = lead.leadSource || ''
-      const members = getTeamMembers().filter(m => assignees.includes(m.id) || assignees.includes(m.name))
-      const best = members.find(m => m.specializations.some(s => leadCategory.includes(s) || leadSource.includes(s)))
-      return best ? (best.id || best.name) : assignees[0]
+      const members = getTeamMembers().filter(
+        (m) => assignees.includes(m.id) || assignees.includes(m.name)
+      )
+      const best = members.find((m) =>
+        m.specializations.some((s) => leadCategory.includes(s) || leadSource.includes(s))
+      )
+      return best ? best.id || best.name : assignees[0]
     }
     case 'territory': {
       const leadTerritory = lead.category || lead.leadSource || ''
-      const members = getTeamMembers().filter(m => assignees.includes(m.id) || assignees.includes(m.name))
-      const best = members.find(m => m.territories.some(t => leadTerritory.includes(t)))
-      return best ? (best.id || best.name) : assignees[0]
+      const members = getTeamMembers().filter(
+        (m) => assignees.includes(m.id) || assignees.includes(m.name)
+      )
+      const best = members.find((m) => m.territories.some((t) => leadTerritory.includes(t)))
+      return best ? best.id || best.name : assignees[0]
     }
     default:
       return assignees[0]
@@ -477,17 +576,27 @@ function matchesRule(lead: any, rule: AssignmentRule): boolean {
   const ruleVal = String(condition.value).toLowerCase()
 
   switch (condition.operator) {
-    case 'eq': return fieldVal === ruleVal
-    case 'contains': return fieldVal.includes(ruleVal)
-    case 'gte': return Number(lead[condition.field]) >= Number(condition.value)
-    case 'lt': return Number(lead[condition.field]) < Number(condition.value)
-    case 'in': return ruleVal.split(',').map(s => s.trim()).includes(fieldVal)
-    case 'starts_with': return fieldVal.startsWith(ruleVal)
-    default: return false
+    case 'eq':
+      return fieldVal === ruleVal
+    case 'contains':
+      return fieldVal.includes(ruleVal)
+    case 'gte':
+      return Number(lead[condition.field]) >= Number(condition.value)
+    case 'lt':
+      return Number(lead[condition.field]) < Number(condition.value)
+    case 'in':
+      return ruleVal
+        .split(',')
+        .map((s) => s.trim())
+        .includes(fieldVal)
+    case 'starts_with':
+      return fieldVal.startsWith(ruleVal)
+    default:
+      return false
   }
 }
 
 function extractMentions(content: string): string[] {
   const mentions = content.match(/@(\w+)/g) || []
-  return mentions.map(m => m.slice(1))
+  return mentions.map((m) => m.slice(1))
 }

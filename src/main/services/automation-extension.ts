@@ -1,6 +1,14 @@
 import { db } from '../db/client'
-import { leads, emailAccounts, jobQueue, emailSequences, crmSyncQueue, replies, workflows } from '../db/schema'
-import { eq, and, gte, lt, desc, count } from 'drizzle-orm'
+import {
+  leads,
+  emailAccounts,
+  jobQueue,
+  emailSequences,
+  crmSyncQueue,
+  replies,
+  workflows
+} from '../db/schema'
+import { eq, and, gte, lt, desc, count, sql } from 'drizzle-orm'
 import { CampaignService } from './campaign'
 import Store from 'electron-store'
 
@@ -53,7 +61,7 @@ export async function scrapeLinkedInProfile(
       headline: person.headline || '',
       company: person.company || '',
       email: person.email || '',
-      linkedinUrl: personUrl || profileUrl,
+      linkedinUrl: profileUrl,
       industry: person.industry || '',
       experience: person.experience || []
     }
@@ -94,30 +102,32 @@ interface SenderHealth {
 
 export async function rotateEmailAccount(preferredAccountId?: string): Promise<string | null> {
   const yesterday = Date.now() - 24 * 60 * 60 * 1000
-  const allAccounts = await db.select().from(emailAccounts).where(eq(emailAccounts.status, 'active'))
+  const allAccounts = await db
+    .select()
+    .from(emailAccounts)
+    .where(eq(emailAccounts.status, 'active'))
 
   const now = Date.now()
 
   const healthyAccounts: SenderHealth[] = []
 
   for (const account of allAccounts) {
-    const sentToday = await db
+    const sentToday = (await db
       .select({ count: count() })
-      .from(jobQueue)
+      .from(jobQueue as any)
       .where(
-        and(eq(jobQueue.accountId, account.id), gte(jobQueue.runAt, yesterday))
-      )
+        and(
+          sql`json_extract(payload, '$.accountId') = ${account.id}`,
+          gte(jobQueue.runAt, yesterday) as any
+        )
+      )) as any
+
+    const sentTodayCount = sentToday[0]?.count || 0
 
     const lastFailure = await db
       .select()
       .from(jobQueue)
-      .where(
-        and(
-          eq(jobQueue.accountId, account.id),
-          eq(jobQueue.status, 'failed'),
-          gte(jobQueue.runAt, yesterday)
-        )
-      )
+      .where(and(eq(jobQueue.status, 'failed'), gte(jobQueue.runAt, yesterday)))
       .orderBy(desc(jobQueue.runAt))
       .limit(1)
 
@@ -174,7 +184,7 @@ export async function checkReplySentiments(): Promise<ReplyDetectionResult[]> {
   const recentReplies = await db
     .select()
     .from(replies)
-    .where(eq(replies.processed, 0))
+    .where(eq(replies.processed, false))
     .orderBy(desc(replies.createdAt))
     .limit(50)
 
@@ -191,14 +201,20 @@ export async function checkReplySentiments(): Promise<ReplyDetectionResult[]> {
     })
 
     // Mark as processed
-    await db.update(replies).set({ processed: 1, sentiment }).where(eq(replies.id, reply.id))
+    await db
+      .update(replies)
+      .set({ processed: true, sentiment: sentiment })
+      .where(eq(replies.id, reply.id))
 
     // Update lead status based on sentiment
     const statusUpdate =
-      sentiment === 'interested' ? 'Interested' :
-      sentiment === 'positive' ? 'Replied' :
-      sentiment === 'not_interested' ? 'Not Interested' :
-      'Replied'
+      sentiment === 'interested'
+        ? 'Interested'
+        : sentiment === 'positive'
+          ? 'Replied'
+          : sentiment === 'not_interested'
+            ? 'Not Interested'
+            : 'Replied'
 
     await db
       .update(leads)
@@ -211,9 +227,35 @@ export async function checkReplySentiments(): Promise<ReplyDetectionResult[]> {
 
 function analyzeReplySentiment(text: string): ReplyDetection['sentiment'] {
   const lower = text.toLowerCase()
-  const positiveWords = ['yes', 'interested', 'great', 'perfect', 'sounds good', 'let', 'love', 'amazing', 'excited']
-  const negativeWords = ['no', 'not interested', 'stop', 'unsubscribe', 'busy', 'not right', 'no thanks']
-  const interestedPhrases = ['tell me more', 'when can', 'schedule', 'calendar', 'meeting', 'call', 'yes I']
+  const positiveWords = [
+    'yes',
+    'interested',
+    'great',
+    'perfect',
+    'sounds good',
+    'let',
+    'love',
+    'amazing',
+    'excited'
+  ]
+  const negativeWords = [
+    'no',
+    'not interested',
+    'stop',
+    'unsubscribe',
+    'busy',
+    'not right',
+    'no thanks'
+  ]
+  const interestedPhrases = [
+    'tell me more',
+    'when can',
+    'schedule',
+    'calendar',
+    'meeting',
+    'call',
+    'yes I'
+  ]
 
   let score = 0
   let interestedScore = 0
@@ -280,14 +322,17 @@ export async function scheduleMeeting(
       attendees: [{ email: lead.email }]
     }
 
-    const response = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(event)
-    })
+    const response = await fetch(
+      'https://www.googleapis.com/calendar/v3/calendars/primary/events',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(event)
+      }
+    )
 
     if (!response.ok) {
       return { success: false, error: `Calendar API error: ${response.status}` }
@@ -318,92 +363,12 @@ export async function syncLeadToCRM(
   try {
     if (crmType === 'none') return { success: false, error: 'No CRM configured' }
 
-    const lead = (await db.select().from(leads).where(eq(leads.id, leadId)))[0]
-    if (!lead) return { success: false, error: 'Lead not found' }
-
-    const config = store.get('crm_config') as CRMSyncConfig
-
-    switch (crmType) {
-      case 'hubspot':
-        return await syncToHubspot(lead, config)
-      case 'salesforce':
-        return await syncToSalesforce(lead, config)
-      case 'pipedrive':
-        return await syncToPipedrive(lead, config)
-      default:
-        return { success: false, error: 'Unsupported CRM type' }
-    }
+    const { CrmSyncService } = await import('./crm-sync-service')
+    const service = new CrmSyncService()
+    return await service.syncLeadToCrm(crmType, leadId)
   } catch (err: any) {
     return { success: false, error: err.message }
   }
-}
-
-async function syncToHubspot(lead: any, config: CRMSyncConfig): Promise<any> {
-  const response = await fetch('https://api.hsforms.com/contacts/v1/contact/', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${config.apiKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      properties: [
-        { prop: 'email', value: lead.email },
-        { prop: 'firstname', value: lead.firstName || '' },
-        { prop: 'lastname', value: lead.lastName || '' },
-        { prop: 'company', value: lead.businessName || '' },
-        { prop: 'website', value: lead.website || '' },
-        { prop: 'lead_status', value: lead.status || 'New' },
-        { prop: 'hs_lead_score', value: lead.enrichmentScore?.toString() || '0' }
-      ]
-    })
-  })
-
-  if (!response.ok) return { success: false, error: `HubSpot API error: ${response.status}` }
-  const result = await response.json()
-  return { success: true, crmId: result.vid.toString() }
-}
-
-async function syncToSalesforce(lead: any, config: CRMSyncConfig): Promise<any> {
-  const baseUrl = config.baseUrl || 'https://your-instance.salesforce.com'
-  const response = await fetch(`${baseUrl}/services/data/v58.0/sobjects/Lead/`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${config.apiKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      Email: lead.email,
-      FirstName: lead.firstName || '',
-      LastName: lead.lastName || '',
-      Company: lead.businessName || '',
-      Website: lead.website || '',
-      Status: lead.status || 'New',
-      Lead_Score__c: lead.enrichmentScore || 0
-    })
-  })
-
-  if (!response.ok) return { success: false, error: `Salesforce API error: ${response.status}` }
-  const result = await response.json()
-  return { success: true, crmId: result.id }
-}
-
-async function syncToPipedrive(lead: any, config: CRMSyncConfig): Promise<any> {
-  const response = await fetch('https://api.pipedrive.com/v1/persons', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      name: lead.businessName || '',
-      email: lead.email || '',
-      phone: lead.phone || '',
-      company_id: lead.businessName || ''
-    })
-  })
-
-  if (!response.ok) return { success: false, error: `Pipedrive API error: ${response.status}` }
-  const result = await response.json()
-  return { success: true, crmId: result.data.id.toString() }
 }
 
 // ─── Capability 6: Email Warm-Up Sequence ─────────────────────────────────────
@@ -438,16 +403,18 @@ export async function startWarmUpSequence(accountId: string, config?: WarmUpConf
       payload: JSON.stringify({ accountId, dailyLimit, day }),
       status: 'queued',
       runAt,
-      accountId,
-      priority: 5,
-      maxRetries: 3,
+      maxAttempts: 3,
       createdAt: now,
       updatedAt: now
     })
   }
 }
 
-export async function processWarmUpSend(payload: { accountId: string; dailyLimit: number; day: number }): Promise<void> {
+export async function processWarmUpSend(payload: {
+  accountId: string
+  dailyLimit: number
+  day: number
+}): Promise<void> {
   const { accountId, dailyLimit, day } = payload
   const account = (await db.select().from(emailAccounts).where(eq(emailAccounts.id, accountId)))[0]
 
@@ -478,7 +445,7 @@ function getWarmUpEmail(day: number, cfg: WarmUpConfig): { subject: string; body
   const templates = [
     { subject: 'Quick hello', body: 'Hi there,\n\nJust checking in.' },
     { subject: 'Quick follow up', body: 'Hi,\n\nFollowing up on my previous email.' },
-    { subject: 'Touching base', body: 'Hope you\'re doing well!' },
+    { subject: 'Touching base', body: "Hope you're doing well!" },
     { subject: 'Quick question', body: 'Hi,\n\nDo you have 2 minutes?' },
     { subject: 'Checking in', body: 'Just seeing if you had any questions.' }
   ]
@@ -517,7 +484,7 @@ export async function checkDomainReputation(domain: string): Promise<DomainReput
       `https://mxtoolbox.com/api/v1/Lookup?Command=blacklist&argument=${domain}`,
       {
         headers: {
-          'Authorization': `Bearer ${store.get('mxtoolbox_api_key') || ''}`
+          Authorization: `Bearer ${store.get('mxtoolbox_api_key') || ''}`
         }
       }
     )
@@ -606,7 +573,7 @@ export interface ReplyAction {
 }
 
 export async function processAutoReply(leadId: string, replyText: string): Promise<ReplyAction> {
-  const sentiment = analyzeSentinment(replyText)
+  const sentiment = analyzeSentiment(replyText)
 
   switch (sentiment) {
     case 'interested':
@@ -644,11 +611,29 @@ export async function processAutoReply(leadId: string, replyText: string): Promi
   }
 }
 
-function analyzeSentimiment(text: string): 'interested' | 'positive' | 'negative' | 'neutral' {
+function analyzeSentiment(text: string): 'interested' | 'positive' | 'negative' | 'neutral' {
   const lower = text.toLowerCase()
-  const interestedPhrases = ['tell me more', 'when can', 'schedule', 'calendar', 'meeting', 'yes i', 'sounds great', 'let\'s talk']
+  const interestedPhrases = [
+    'tell me more',
+    'when can',
+    'schedule',
+    'calendar',
+    'meeting',
+    'yes i',
+    'sounds great',
+    "let's talk"
+  ]
   const positiveWords = ['yes', 'interested', 'great', 'perfect', 'love', 'excited', 'sounds good']
-  const negativeWords = ['no', 'not interested', 'stop', 'unsubscribe', 'busy', 'not right', 'no thanks', 'spam']
+  const negativeWords = [
+    'no',
+    'not interested',
+    'stop',
+    'unsubscribe',
+    'busy',
+    'not right',
+    'no thanks',
+    'spam'
+  ]
 
   let score = 0
   let interestedScore = 0
@@ -840,7 +825,8 @@ export function getLocalizedTemplate(
   businessName: string,
   category: string
 ): { subject: string; body: string } {
-  const langTemplate = LANGUAGE_TEMPLATES.find((t) => t.code === languageCode) || LANGUAGE_TEMPLATES[0]
+  const langTemplate =
+    LANGUAGE_TEMPLATES.find((t) => t.code === languageCode) || LANGUAGE_TEMPLATES[0]
   const template = langTemplate.touches[touchIndex] || langTemplate.touches[2]
 
   return {
@@ -903,7 +889,7 @@ export async function generateCampaignAnalytics(campaignId?: string): Promise<Ca
 
   const replyRate = allLeads.length > 0 ? (replied / allLeads.length) * 100 : 0
   const conversionRate = allLeads.length > 0 ? (won / allLeads.length) * 100 : 0
-  const estRevenue = won * (store.get('avgDealValue') as number || 5000)
+  const estRevenue = won * ((store.get('avgDealValue') as number) || 5000)
 
   // Campaign breakdown
   const campaignGroups = new Map<string, any[]>()
@@ -917,7 +903,7 @@ export async function generateCampaignAnalytics(campaignId?: string): Promise<Ca
     const sent = leads.filter((l) => l.status === 'Contacted').length
     const replies = leads.filter((l) => l.status === 'Replied' || l.status === 'Interested').length
     const conversions = leads.filter((l) => l.status === 'Won').length
-    const revenue = conversions * (store.get('avgDealValue') as number || 5000)
+    const revenue = conversions * ((store.get('avgDealValue') as number) || 5000)
     const score = sent > 0 ? (conversions / sent) * 100 : 0
 
     return {
@@ -925,7 +911,7 @@ export async function generateCampaignAnalytics(campaignId?: string): Promise<Ca
       totalSent: sent,
       totalReplies: replies,
       totalConversions: conversions,
-      revenue,
+      revenue: revenue,
       performanceScore: Math.round(score)
     }
   })
@@ -976,7 +962,8 @@ export async function generateCampaignAnalytics(campaignId?: string): Promise<Ca
     .sort((a, b) => b.replyRate - a.replyRate)[0] || { hour: 9, replyRate: 0 }
 
   // Weekly trend (last 4 weeks)
-  const weeklyTrend: Array<{ date: string; sends: number; replies: number; conversions: number }> = []
+  const weeklyTrend: Array<{ date: string; sends: number; replies: number; conversions: number }> =
+    []
   for (let week = 3; week >= 0; week--) {
     const weekStart = Date.now() - (week + 1) * 7 * 24 * 60 * 60 * 1000
     const weekEnd = Date.now() - week * 7 * 24 * 60 * 60 * 1000
@@ -996,6 +983,7 @@ export async function generateCampaignAnalytics(campaignId?: string): Promise<Ca
   }
 
   // Non-AI generated summary (deterministic rule-based analysis)
+  const revenue = won * ((store.get('avgDealValue') as number) || 5000)
   const aiBrief = generateAnalyticsSummary({
     totalLeads: allLeads.length,
     contacted,
@@ -1005,7 +993,7 @@ export async function generateCampaignAnalytics(campaignId?: string): Promise<Ca
     lost,
     replyRate,
     conversionRate,
-    revenue,
+    revenue: revenue,
     bestHour
   })
 
@@ -1059,7 +1047,6 @@ function generateAnalyticsSummary(data: {
 // ─── Integration: Schedule automation monitoring tasks ─────────────────────────
 
 export async function scheduleAutomationMonitoring(queue: any): Promise<void> {
-  // Schedule reply checking every 15 minutes
   const now = Date.now()
   for (let i = 1; i <= 96; i++) {
     await db.insert(jobQueue).values({
@@ -1068,14 +1055,12 @@ export async function scheduleAutomationMonitoring(queue: any): Promise<void> {
       payload: JSON.stringify({}),
       status: 'queued',
       runAt: now + i * 15 * 60 * 1000,
-      priority: 2,
-      maxRetries: 3,
+      maxAttempts: 3,
       createdAt: now,
       updatedAt: now
     })
   }
 
-  // Schedule CRM sync daily at 9 AM
   for (let day = 0; day < 30; day++) {
     const runAt = now + day * 24 * 60 * 60 * 1000 + 9 * 60 * 60 * 1000
     await db.insert(jobQueue).values({
@@ -1084,8 +1069,7 @@ export async function scheduleAutomationMonitoring(queue: any): Promise<void> {
       payload: JSON.stringify({}),
       status: 'queued',
       runAt,
-      priority: 1,
-      maxRetries: 3,
+      maxAttempts: 3,
       createdAt: now,
       updatedAt: now
     })
@@ -1100,22 +1084,11 @@ export async function scheduleAutomationMonitoring(queue: any): Promise<void> {
       payload: JSON.stringify({}),
       status: 'queued',
       runAt,
-      priority: 1,
-      maxRetries: 3,
+      maxAttempts: 3,
       createdAt: now,
       updatedAt: now
     })
   }
 }
 
-export type {
-  LinkedInProfile,
-  SenderHealth,
-  ReplyDetectionResult,
-  ReplyAction,
-  CalendarEvent,
-  CRMSyncConfig,
-  WarmUpConfig,
-  DomainReputation,
-  CampaignAnalytics
-}
+export type { LinkedInProfile, SenderHealth, CalendarEvent }

@@ -29,10 +29,18 @@ export class SentimentAnalyzer {
     this.openAiKey = process.env.OPENAI_API_KEY || null
 
     if (encryptedRouterKey) {
-      try { this.openRouterKey = EncryptionService.decrypt(encryptedRouterKey) } catch {}
+      try {
+        this.openRouterKey = EncryptionService.decrypt(encryptedRouterKey)
+      } catch (e) {
+        console.error('[SentimentAnalyzer] Failed to decrypt OpenRouter key:', e)
+      }
     }
     if (encryptedOpenAiKey) {
-      try { this.openAiKey = EncryptionService.decrypt(encryptedOpenAiKey) } catch {}
+      try {
+        this.openAiKey = EncryptionService.decrypt(encryptedOpenAiKey)
+      } catch (e) {
+        console.error('[SentimentAnalyzer] Failed to decrypt OpenAI key:', e)
+      }
     }
     this.baseUrl = process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1'
     this.model =

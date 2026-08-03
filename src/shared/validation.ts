@@ -100,7 +100,8 @@ export const vaultSetSchema = z.object({
 
 export const workspaceSaveSchema = z.object({
   name: z.string().min(1, 'Name is required'),
-  layout: z.record(z.string(), z.any())
+  layout: z.record(z.string(), z.any()),
+  tabs: z.any().optional()
 })
 
 export const tabCreateSchema = z.object({

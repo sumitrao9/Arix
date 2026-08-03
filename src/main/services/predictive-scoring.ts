@@ -44,8 +44,12 @@ export function calculatePredictiveScore(leadId: string): PredictiveScore | null
   if (!lead) return null
 
   const patterns = getConversionPatterns()
-  const leadPattern = patterns.find(p => p.source === lead.leadSource) || patterns[0]
-  const trackingEvents = db.select().from(emailTrackingEvents).where(eq(emailTrackingEvents.leadId, leadId)).all()
+  const leadPattern = patterns.find((p) => p.source === lead.leadSource) || patterns[0]
+  const trackingEvents = db
+    .select()
+    .from(emailTrackingEvents)
+    .where(eq(emailTrackingEvents.leadId, leadId))
+    .all()
 
   let score = 0
   const factors: Array<{ factor: string; weight: number; contribution: number }> = []
@@ -61,9 +65,9 @@ export function calculatePredictiveScore(leadId: string): PredictiveScore | null
     factors.push({ factor: 'Enrichment Score', weight: 0.2, contribution: enrichmentContribution })
   }
 
-  const openEvents = trackingEvents.filter(e => e.eventType === 'open').length
-  const clickEvents = trackingEvents.filter(e => e.eventType === 'click').length
-  const replyEvents = trackingEvents.filter(e => e.eventType === 'reply').length
+  const openEvents = trackingEvents.filter((e) => e.eventType === 'open').length
+  const clickEvents = trackingEvents.filter((e) => e.eventType === 'click').length
+  const replyEvents = trackingEvents.filter((e) => e.eventType === 'reply').length
 
   const engagementContribution = Math.min(20, openEvents * 5 + clickEvents * 8 + replyEvents * 15)
   score += engagementContribution
@@ -122,7 +126,9 @@ export function calculatePredictiveScore(leadId: string): PredictiveScore | null
   }
 }
 
-export async function batchCalculatePredictiveScores(leadIds: string[]): Promise<PredictiveScore[]> {
+export async function batchCalculatePredictiveScores(
+  leadIds: string[]
+): Promise<PredictiveScore[]> {
   const scores: PredictiveScore[] = []
   for (const leadId of leadIds) {
     const score = calculatePredictiveScore(leadId)
@@ -133,21 +139,21 @@ export async function batchCalculatePredictiveScores(leadIds: string[]): Promise
 
 export async function getHotLeads(threshold: number = 70): Promise<PredictiveScore[]> {
   const allLeads = await db.select().from(leads).all()
-  const scores = await batchCalculatePredictiveScores(allLeads.map(l => l.id))
-  return scores.filter(s => s.score >= threshold)
+  const scores = await batchCalculatePredictiveScores(allLeads.map((l) => l.id))
+  return scores.filter((s) => s.score >= threshold)
 }
 
 export async function getLeadsToNurture(): Promise<PredictiveScore[]> {
   const allLeads = await db.select().from(leads).all()
-  const scores = await batchCalculatePredictiveScores(allLeads.map(l => l.id))
-  return scores.filter(s => s.recommendation === 'nurture' || s.recommendation === 'pause')
+  const scores = await batchCalculatePredictiveScores(allLeads.map((l) => l.id))
+  return scores.filter((s) => s.recommendation === 'nurture' || s.recommendation === 'pause')
 }
 
 export function getConversionPatterns(): ConversionPattern[] {
   const allLeads = db.select().from(leads).all()
   const patterns = new Map<string, any[]>()
 
-  allLeads.forEach(lead => {
+  allLeads.forEach((lead) => {
     const source = lead.leadSource || 'unknown'
     if (!patterns.has(source)) patterns.set(source, [])
     patterns.get(source)!.push(lead)
@@ -155,9 +161,9 @@ export function getConversionPatterns(): ConversionPattern[] {
 
   const conversionPatterns: ConversionPattern[] = []
   for (const [source, sourceLeads] of patterns.entries()) {
-    const conversions = sourceLeads.filter(l => l.status === 'Won').length
+    const conversions = sourceLeads.filter((l) => l.status === 'Won').length
     const conversionRate = sourceLeads.length > 0 ? conversions / sourceLeads.length : 0
-    const avgDealValue = (store.get('avgDealValue') as number || 5000)
+    const avgDealValue = (store.get('avgDealValue') as number) || 5000
 
     conversionPatterns.push({
       source,
@@ -173,14 +179,18 @@ export function getConversionPatterns(): ConversionPattern[] {
 }
 
 export async function getPredictionAccuracy(): Promise<ScoreAccuracy[]> {
-  const accuracyRecords = store.get('predictive.accuracy') as ScoreAccuracy[] || []
+  const accuracyRecords = (store.get('predictive.accuracy') as ScoreAccuracy[]) || []
   return accuracyRecords.slice(-30)
 }
 
-export async function recordPredictionAccuracy(leadId: string, predictedScore: number, actualStatus: string): Promise<void> {
+export async function recordPredictionAccuracy(
+  leadId: string,
+  predictedScore: number,
+  actualStatus: string
+): Promise<void> {
   const today = new Date().toISOString().split('T')[0]
-  const accuracyRecords = store.get('predictive.accuracy') as ScoreAccuracy[] || []
-  const existingIndex = accuracyRecords.findIndex(r => r.date === today)
+  const accuracyRecords = (store.get('predictive.accuracy') as ScoreAccuracy[]) || []
+  const existingIndex = accuracyRecords.findIndex((r) => r.date === today)
 
   const prediction = { leadId, predictedScore, actualStatus }
 
@@ -189,7 +199,11 @@ export async function recordPredictionAccuracy(leadId: string, predictedScore: n
     accuracyRecords[existingIndex].totalPredictions++
     const correct = actualStatus === 'Won' || actualStatus === 'Replied'
     if (correct) accuracyRecords[existingIndex].correctPredictions++
-    accuracyRecords[existingIndex].accuracy = Math.round((accuracyRecords[existingIndex].correctPredictions / accuracyRecords[existingIndex].totalPredictions) * 100)
+    accuracyRecords[existingIndex].accuracy = Math.round(
+      (accuracyRecords[existingIndex].correctPredictions /
+        accuracyRecords[existingIndex].totalPredictions) *
+        100
+    )
   } else {
     const correct = actualStatus === 'Won' || actualStatus === 'Replied'
     accuracyRecords.push({
@@ -206,31 +220,42 @@ export async function recordPredictionAccuracy(leadId: string, predictedScore: n
 
 export async function getTopConversionSources(): Promise<ConversionPattern[]> {
   const patterns = getConversionPatterns()
-  return patterns.filter(p => p.totalLeads >= 5).sort((a, b) => b.conversionRate - a.conversionRate).slice(0, 10)
+  return patterns
+    .filter((p) => p.totalLeads >= 5)
+    .sort((a, b) => b.conversionRate - a.conversionRate)
+    .slice(0, 10)
 }
 
 export async function getWorstConversionSources(): Promise<ConversionPattern[]> {
   const patterns = getConversionPatterns()
-  return patterns.filter(p => p.totalLeads >= 3).sort((a, b) => a.conversionRate - b.conversionRate).slice(0, 10)
+  return patterns
+    .filter((p) => p.totalLeads >= 3)
+    .sort((a, b) => a.conversionRate - b.conversionRate)
+    .slice(0, 10)
 }
 
-export async function getLeadScoringTrend(days: number = 30): Promise<Array<{ date: string; avgScore: number; hotLeads: number; conversions: number }>> {
+export async function getLeadScoringTrend(
+  days: number = 30
+): Promise<Array<{ date: string; avgScore: number; hotLeads: number; conversions: number }>> {
   const startDate = Date.now() - days * 24 * 60 * 60 * 1000
   const allLeads = await db.select().from(leads).where(gte(leads.createdAt, startDate)).all()
   const trend: Array<{ date: string; avgScore: number; hotLeads: number; conversions: number }> = []
 
   const dayMap = new Map<string, any[]>()
-  allLeads.forEach(lead => {
+  allLeads.forEach((lead) => {
     const date = new Date(lead.createdAt).toISOString().split('T')[0]
     if (!dayMap.has(date)) dayMap.set(date, [])
     dayMap.get(date)!.push(lead)
   })
 
   for (const [date, dayLeads] of dayMap.entries()) {
-    const scores = batchCalculatePredictiveScores(dayLeads.map(l => l.id))
-    const avgScore = scores.length > 0 ? Math.round(scores.reduce((sum, s) => sum + s.score, 0) / scores.length) : 0
-    const hotLeads = scores.filter(s => s.score >= 70).length
-    const conversions = dayLeads.filter(l => l.status === 'Won').length
+    const scores = await batchCalculatePredictiveScores(dayLeads.map((l) => l.id))
+    const avgScore =
+      scores.length > 0
+        ? Math.round(scores.reduce((sum, s) => sum + s.score, 0) / scores.length)
+        : 0
+    const hotLeads = scores.filter((s) => s.score >= 70).length
+    const conversions = dayLeads.filter((l) => l.status === 'Won').length
     trend.push({ date, avgScore, hotLeads, conversions })
   }
 
@@ -259,7 +284,7 @@ function getRecommendation(score: number, probability: number): PredictiveScore[
 }
 
 function calculateEstimatedDealValue(lead: any, leadPattern: any): number {
-  const baseValue = leadPattern?.avgDealValue || (store.get('avgDealValue') as number || 5000)
+  const baseValue = leadPattern?.avgDealValue || (store.get('avgDealValue') as number) || 5000
   const scoreMultiplier = (lead.enrichmentScore || 50) / 100
   return Math.round(baseValue * (0.5 + scoreMultiplier))
 }
@@ -272,11 +297,15 @@ function calculateExpectedCloseDate(lead: any, leadPattern: any): number {
 }
 
 function findSimilarLeads(leadId: string, lead: any): PredictiveScore['similarLeads'] {
-  const allLeads = db.select().from(leads).where(eq(leads.leadSource, lead.leadSource || '')).all()
+  const allLeads = db
+    .select()
+    .from(leads)
+    .where(eq(leads.leadSource, lead.leadSource || ''))
+    .all()
   const similar = allLeads
-    .filter(l => l.id !== leadId && (l.status === 'Won' || l.status === 'Replied'))
+    .filter((l) => l.id !== leadId && (l.status === 'Won' || l.status === 'Replied'))
     .slice(0, 5)
-    .map(l => ({
+    .map((l) => ({
       leadId: l.id,
       businessName: l.businessName,
       status: l.status || 'New',
@@ -286,7 +315,7 @@ function findSimilarLeads(leadId: string, lead: any): PredictiveScore['similarLe
 }
 
 function getHistoricalAccuracy(): number {
-  const accuracyRecords = store.get('predictive.accuracy') as ScoreAccuracy[] || []
+  const accuracyRecords = (store.get('predictive.accuracy') as ScoreAccuracy[]) || []
   if (accuracyRecords.length === 0) return 0
   const recent = accuracyRecords.slice(-10)
   const avgAccuracy = recent.reduce((sum, r) => sum + r.accuracy, 0) / recent.length

@@ -71,7 +71,12 @@ export interface ProposalStats {
   acceptanceRate: number
   avgResponseTime: number
   byStatus: Record<string, number>
-  byTemplate: Array<{ templateId: string; templateName: string; count: number; acceptanceRate: number }>
+  byTemplate: Array<{
+    templateId: string
+    templateName: string
+    count: number
+    acceptanceRate: number
+  }>
 }
 
 export function createProposalTemplate(options: {
@@ -105,7 +110,7 @@ export function createProposalTemplate(options: {
 export async function saveProposalTemplate(template: ProposalTemplate): Promise<boolean> {
   try {
     const templates = getProposalTemplates()
-    const idx = templates.findIndex(t => t.id === template.id)
+    const idx = templates.findIndex((t) => t.id === template.id)
     if (idx >= 0) templates[idx] = template
     else templates.push(template)
     store.set('proposals.templates', templates)
@@ -120,12 +125,15 @@ export function getProposalTemplates(): ProposalTemplate[] {
 }
 
 export function getProposalTemplate(templateId: string): ProposalTemplate | undefined {
-  return getProposalTemplates().find(t => t.id === templateId)
+  return getProposalTemplates().find((t) => t.id === templateId)
 }
 
 export async function deleteProposalTemplate(templateId: string): Promise<boolean> {
   try {
-    store.set('proposals.templates', getProposalTemplates().filter(t => t.id !== templateId))
+    store.set(
+      'proposals.templates',
+      getProposalTemplates().filter((t) => t.id !== templateId)
+    )
     return true
   } catch {
     return false
@@ -147,13 +155,13 @@ export function createProposal(options: {
   if (!lead) throw new Error('Lead not found')
 
   const now = Date.now()
-  const subtotal = options.pricing.reduce((sum, item) => sum + (item.quantity * item.unitPrice), 0)
+  const subtotal = options.pricing.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
   const discount = options.discount || 0
   const taxRate = options.tax || 0
   const tax = (subtotal - discount) * (taxRate / 100)
   const total = subtotal - discount + tax
 
-  const pricing: ProposalPricing[] = options.pricing.map(item => ({
+  const pricing: ProposalPricing[] = options.pricing.map((item) => ({
     id: `pricing-${now}-${Math.random().toString(36).slice(2, 9)}`,
     item: item.item,
     description: item.description,
@@ -195,7 +203,7 @@ export function createProposal(options: {
 export async function saveProposal(proposal: Proposal): Promise<boolean> {
   try {
     const proposals = getProposals()
-    const idx = proposals.findIndex(p => p.id === proposal.id)
+    const idx = proposals.findIndex((p) => p.id === proposal.id)
     if (idx >= 0) proposals[idx] = proposal
     else proposals.push(proposal)
     store.set('proposals.proposals', proposals)
@@ -206,16 +214,19 @@ export async function saveProposal(proposal: Proposal): Promise<boolean> {
 }
 
 export function getProposals(leadId?: string): Proposal[] {
-  const proposals = store.get('proposals.proposals') as Proposal[] || []
-  if (leadId) return proposals.filter(p => p.leadId === leadId)
+  const proposals = (store.get('proposals.proposals') as Proposal[]) || []
+  if (leadId) return proposals.filter((p) => p.leadId === leadId)
   return proposals.sort((a, b) => b.createdAt - a.createdAt)
 }
 
 export function getProposal(proposalId: string): Proposal | undefined {
-  return getProposals().find(p => p.id === proposalId)
+  return getProposals().find((p) => p.id === proposalId)
 }
 
-export async function updateProposalStatus(proposalId: string, status: Proposal['status']): Promise<boolean> {
+export async function updateProposalStatus(
+  proposalId: string,
+  status: Proposal['status']
+): Promise<boolean> {
   const proposal = getProposal(proposalId)
   if (!proposal) return false
   proposal.status = status
@@ -229,7 +240,10 @@ export async function updateProposalStatus(proposalId: string, status: Proposal[
 
 export async function deleteProposal(proposalId: string): Promise<boolean> {
   try {
-    store.set('proposals.proposals', getProposals().filter(p => p.id !== proposalId))
+    store.set(
+      'proposals.proposals',
+      getProposals().filter((p) => p.id !== proposalId)
+    )
     return true
   } catch {
     return false
@@ -239,32 +253,45 @@ export async function deleteProposal(proposalId: string): Promise<boolean> {
 export async function getProposalStats(): Promise<ProposalStats> {
   const proposals = getProposals()
   const templates = getProposalTemplates()
-  const sent = proposals.filter(p => p.status === 'sent' || p.status === 'viewed')
-  const accepted = proposals.filter(p => p.status === 'accepted')
-  const rejected = proposals.filter(p => p.status === 'rejected')
+  const sent = proposals.filter((p) => p.status === 'sent' || p.status === 'viewed')
+  const accepted = proposals.filter((p) => p.status === 'accepted')
+  const rejected = proposals.filter((p) => p.status === 'rejected')
 
-  const avgValue = proposals.length > 0 ? Math.round(proposals.reduce((sum, p) => sum + p.total, 0) / proposals.length) : 0
+  const avgValue =
+    proposals.length > 0
+      ? Math.round(proposals.reduce((sum, p) => sum + p.total, 0) / proposals.length)
+      : 0
   const acceptanceRate = sent.length > 0 ? Math.round((accepted.length / sent.length) * 100) : 0
 
   const responseTimes = accepted
-    .filter(p => p.sentAt && p.respondedAt)
-    .map(p => p.respondedAt! - p.sentAt!)
-  const avgResponseTime = responseTimes.length > 0 ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length) : 0
+    .filter((p) => p.sentAt && p.respondedAt)
+    .map((p) => p.respondedAt! - p.sentAt!)
+  const avgResponseTime =
+    responseTimes.length > 0
+      ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length)
+      : 0
 
-  const templateStats = templates.map(t => {
-    const templateProposals = proposals.filter(p => p.templateId === t.id)
-    const templateAccepted = templateProposals.filter(p => p.status === 'accepted').length
-    const templateSent = templateProposals.filter(p => p.status === 'sent' || p.status === 'viewed')
-    return {
-      templateId: t.id,
-      templateName: t.name,
-      count: templateProposals.length,
-      acceptanceRate: templateSent.length > 0 ? Math.round((templateAccepted / templateSent.length) * 100) : 0
-    }
-  }).filter(t => t.count > 0)
+  const templateStats = templates
+    .map((t) => {
+      const templateProposals = proposals.filter((p) => p.templateId === t.id)
+      const templateAccepted = templateProposals.filter((p) => p.status === 'accepted').length
+      const templateSent = templateProposals.filter(
+        (p) => p.status === 'sent' || p.status === 'viewed'
+      )
+      return {
+        templateId: t.id,
+        templateName: t.name,
+        count: templateProposals.length,
+        acceptanceRate:
+          templateSent.length > 0 ? Math.round((templateAccepted / templateSent.length) * 100) : 0
+      }
+    })
+    .filter((t) => t.count > 0)
 
   const byStatus: Record<string, number> = {}
-  proposals.forEach(p => { byStatus[p.status] = (byStatus[p.status] || 0) + 1 })
+  proposals.forEach((p) => {
+    byStatus[p.status] = (byStatus[p.status] || 0) + 1
+  })
 
   return {
     totalProposals: proposals.length,
@@ -300,7 +327,7 @@ Thank you for your interest in our services. We are pleased to present the follo
 [Add your services description here]
 
 ## Pricing
-Total: ${{total}}
+Total: \${{total}}
 
 ## Terms
 - Valid until: {{date}}
@@ -335,7 +362,7 @@ Following our demo, here is a tailored proposal for {{company}}.
 [Add recommended solution here]
 
 ## Investment
-Total: ${{total}}
+Total: \${{total}}
 
 ## Next Steps
 1. Review and sign proposal
@@ -369,7 +396,7 @@ We are pleased to present this enterprise proposal for {{company}}.
 [Add detailed scope]
 
 ## Investment Breakdown
-Total Investment: ${{total}}
+Total Investment: \${{total}}
 
 ## SLA & Support
 - 99.9% uptime guarantee
@@ -391,7 +418,11 @@ Best regards
   ]
 }
 
-export async function calculateProposalPricing(basePrice: number, rules: PricingRule[], quantity: number = 1): number {
+export async function calculateProposalPricing(
+  basePrice: number,
+  rules: PricingRule[],
+  quantity: number = 1
+): Promise<number> {
   let total = basePrice * quantity
 
   for (const rule of rules) {
@@ -408,7 +439,11 @@ export async function calculateProposalPricing(basePrice: number, rules: Pricing
   return Math.round(total * 100) / 100
 }
 
-export function applyDiscount(amount: number, discountType: 'fixed' | 'percentage', discountValue: number): number {
+export function applyDiscount(
+  amount: number,
+  discountType: 'fixed' | 'percentage',
+  discountValue: number
+): number {
   if (discountType === 'fixed') {
     return Math.max(0, amount - discountValue)
   } else {

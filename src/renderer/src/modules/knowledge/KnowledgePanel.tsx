@@ -12,7 +12,13 @@ interface Article {
 
 const STORAGE_KEY = 'arix-knowledge-base'
 
-const CATEGORIES = ['Objection Handling', 'Call Scripts', 'Guided Selling', 'Product Info', 'Competitors']
+const CATEGORIES = [
+  'Objection Handling',
+  'Call Scripts',
+  'Guided Selling',
+  'Product Info',
+  'Competitors'
+]
 
 export const KnowledgePanel: React.FC = () => {
   const [articles, setArticles] = useState<Article[]>([])
@@ -44,7 +50,10 @@ export const KnowledgePanel: React.FC = () => {
       title: title.trim(),
       category: selectedCategory,
       content: content.trim(),
-      tags: tags.split(',').map((t) => t.trim()).filter(Boolean),
+      tags: tags
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
       createdAt: Date.now()
     }
     persist([article, ...articles])

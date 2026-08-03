@@ -1,11 +1,7 @@
 import { ipcMain } from 'electron'
 import Store from 'electron-store'
 import { db } from '../db/client'
-import {
-  threads,
-  messages,
-  emailAccounts
-} from '../db/schema'
+import { threads, messages, emailAccounts } from '../db/schema'
 import { eq as eqDrizzle } from 'drizzle-orm'
 import { EmailAccountManager } from '../services/email-account-manager'
 import { MailEngine } from '../services/mail-engine'
@@ -13,9 +9,28 @@ import { verifyEmail } from '../services/email-verification'
 import { runGoogleOAuthFlow } from '../services/oauth/google'
 import { runOutlookOAuthFlow } from '../services/oauth/outlook'
 import { EncryptionService } from '../services/encryption'
+import { z } from 'zod'
 
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
+
+const emailAccountSchema = z.object({
+  email: z.string().email(),
+  provider: z.string(),
+  authType: z.string(),
+  credentials: z.string(),
+  smtpHost: z.string().optional(),
+  smtpPort: z.number().optional(),
+  imapHost: z.string().optional(),
+  imapPort: z.number().optional()
+})
+
+const sendEmailSchema = z.object({
+  to: z.string().email(),
+  subject: z.string().min(1),
+  body: z.string().min(1),
+  leadId: z.string().optional()
+})
 
 export function setupEmailHandlers(container: any, db: any, store: any) {
   const ALL_CHANNELS = [
@@ -28,6 +43,7 @@ export function setupEmailHandlers(container: any, db: any, store: any) {
     'email:oauth:outlook',
     'email:verify',
     'email:send',
+    'imap:syncAll',
     'email:tracking:stats',
     'email:tracking:byThread',
     'email:tracking:recordOpen',
@@ -248,4 +264,16 @@ export function setupEmailHandlers(container: any, db: any, store: any) {
       }
     }
   )
+
+  // IMAP sync
+  ipcMain.handle('imap:syncAll', async () => {
+    const mailEngine = (global as any).mailEngine
+    if (!mailEngine) return { success: false, error: 'Mail engine not initialized' }
+    try {
+      const result = await mailEngine.syncAll()
+      return { success: true, ...result }
+    } catch (e: any) {
+      return { success: false, error: e.message }
+    }
+  })
 }

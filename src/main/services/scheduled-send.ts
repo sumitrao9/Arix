@@ -139,6 +139,8 @@ export function getTimezoneOffset(timezone: string): number {
         return sign * (parseInt(match[2]) * 60 + parseInt(match[3]))
       }
     }
-  } catch {}
+  } catch (e) {
+    console.error('[ScheduledSend] Failed to parse timezone offset:', e)
+  }
   return 0
 }

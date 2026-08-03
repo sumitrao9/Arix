@@ -53,7 +53,16 @@ export function advancedSearch(options: SearchOptions): SearchResult[] {
 
     if (query.trim()) {
       const fuse = new Fuse(filtered, {
-        keys: ['businessName', 'email', 'firstName', 'lastName', 'phone', 'website', 'notes', 'category'],
+        keys: [
+          'businessName',
+          'email',
+          'firstName',
+          'lastName',
+          'phone',
+          'website',
+          'notes',
+          'category'
+        ],
         threshold: fuzzy ? 0.3 : 0,
         includeScore: true,
         includeMatches: true
@@ -67,7 +76,7 @@ export function advancedSearch(options: SearchOptions): SearchResult[] {
           subtitle: match.item.email || match.item.phone || '',
           data: match.item,
           score: 1 - (match.score || 0),
-          matchHighlights: match.matches?.map(m => `${m.key}: ${m.value?.slice(0, 100)}`) || []
+          matchHighlights: match.matches?.map((m) => `${m.key}: ${m.value?.slice(0, 100)}`) || []
         })
       }
     } else {
@@ -104,7 +113,7 @@ export function advancedSearch(options: SearchOptions): SearchResult[] {
           subtitle: match.item.snippet || '',
           data: match.item,
           score: 1 - (match.score || 0),
-          matchHighlights: match.matches?.map(m => `${m.key}: ${m.value?.slice(0, 100)}`) || []
+          matchHighlights: match.matches?.map((m) => `${m.key}: ${m.value?.slice(0, 100)}`) || []
         })
       }
     }
@@ -128,7 +137,7 @@ export function advancedSearch(options: SearchOptions): SearchResult[] {
           subtitle: '',
           data: match.item,
           score: 1 - (match.score || 0),
-          matchHighlights: match.matches?.map(m => `${m.key}: ${m.value?.slice(0, 100)}`) || []
+          matchHighlights: match.matches?.map((m) => `${m.key}: ${m.value?.slice(0, 100)}`) || []
         })
       }
     }
@@ -137,7 +146,10 @@ export function advancedSearch(options: SearchOptions): SearchResult[] {
   return results.sort((a, b) => b.score - a.score).slice(0, limit)
 }
 
-export function fullTextSearch(query: string, options?: { entityTypes?: SearchResult['type'][]; limit?: number; fuzzy?: boolean }): SearchResult[] {
+export function fullTextSearch(
+  query: string,
+  options?: { entityTypes?: SearchResult['type'][]; limit?: number; fuzzy?: boolean }
+): SearchResult[] {
   return advancedSearch({
     query,
     entityTypes: options?.entityTypes || ['lead'],
@@ -146,7 +158,9 @@ export function fullTextSearch(query: string, options?: { entityTypes?: SearchRe
   })
 }
 
-export function saveFilter(filter: Omit<SavedFilter, 'id' | 'createdAt' | 'updatedAt'>): SavedFilter {
+export function saveFilter(
+  filter: Omit<SavedFilter, 'id' | 'createdAt' | 'updatedAt'>
+): SavedFilter {
   const savedFilter: SavedFilter = {
     ...filter,
     id: `filter-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -163,20 +177,23 @@ export function saveFilter(filter: Omit<SavedFilter, 'id' | 'createdAt' | 'updat
 }
 
 export function getSavedFilters(entityType?: string, isPublic?: boolean): SavedFilter[] {
-  const filters = store.get('search.savedFilters') as SavedFilter[] || []
+  const filters = (store.get('search.savedFilters') as SavedFilter[]) || []
   let filtered = filters
-  if (entityType) filtered = filtered.filter(f => f.entityType === entityType)
-  if (isPublic !== undefined) filtered = filtered.filter(f => f.isPublic === isPublic)
+  if (entityType) filtered = filtered.filter((f) => f.entityType === entityType)
+  if (isPublic !== undefined) filtered = filtered.filter((f) => f.isPublic === isPublic)
   return filtered.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
 export function getSavedFilter(filterId: string): SavedFilter | undefined {
-  return getSavedFilters().find(f => f.id === filterId)
+  return getSavedFilters().find((f) => f.id === filterId)
 }
 
 export async function deleteFilter(filterId: string): Promise<boolean> {
   try {
-    store.set('search.savedFilters', getSavedFilters().filter(f => f.id !== filterId))
+    store.set(
+      'search.savedFilters',
+      getSavedFilters().filter((f) => f.id !== filterId)
+    )
     return true
   } catch {
     return false
@@ -185,7 +202,7 @@ export async function deleteFilter(filterId: string): Promise<boolean> {
 
 export async function useFilter(filterId: string): Promise<SavedFilter | null> {
   const filters = getSavedFilters()
-  const idx = filters.findIndex(f => f.id === filterId)
+  const idx = filters.findIndex((f) => f.id === filterId)
   if (idx < 0) return null
   filters[idx].usageCount++
   filters[idx].updatedAt = Date.now()
@@ -208,7 +225,13 @@ export function buildQuery(filters: Record<string, any>): string {
   return conditions.join(' AND ')
 }
 
-export async function saveView(view: { name: string; entityType: string; filters: Record<string, any>; columns: string[]; sort?: { field: string; direction: 'asc' | 'desc' } }): Promise<string> {
+export async function saveView(view: {
+  name: string
+  entityType: string
+  filters: Record<string, any>
+  columns: string[]
+  sort?: { field: string; direction: 'asc' | 'desc' }
+}): Promise<string> {
   const viewId = `view-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   await db.insert(savedViews).values({
     id: viewId,
@@ -224,8 +247,11 @@ export async function saveView(view: { name: string; entityType: string; filters
 export async function getViews(entityType?: string): Promise<any[]> {
   const result = await db.select().from(savedViews).all()
   let filtered = result
-  if (entityType) filtered = result.filter(v => (v.filtersJson ? JSON.parse(v.filtersJson).entityType === entityType : false))
-  return filtered.map(v => ({
+  if (entityType)
+    filtered = result.filter((v) =>
+      v.filtersJson ? JSON.parse(v.filtersJson).entityType === entityType : false
+    )
+  return filtered.map((v) => ({
     id: v.id,
     name: v.name,
     filters: JSON.parse(v.filtersJson),
@@ -287,7 +313,7 @@ export function getDefaultFilters(): SavedFilter[] {
 }
 
 function applyFilters(items: any[], filters: Record<string, any>): any[] {
-  return items.filter(item => {
+  return items.filter((item) => {
     for (const [key, condition] of Object.entries(filters)) {
       if (!item[key] && !(key in item)) return false
       if (typeof condition === 'object' && condition !== null && !Array.isArray(condition)) {
@@ -300,7 +326,13 @@ function applyFilters(items: any[], filters: Record<string, any>): any[] {
         if (inList && !inList.includes(val)) return false
         if (nin && nin.includes(val)) return false
         if (eqVal !== undefined && val !== eqVal) return false
-        if (contains && !String(val || '').toLowerCase().includes(contains.toLowerCase())) return false
+        if (
+          contains &&
+          !String(val || '')
+            .toLowerCase()
+            .includes(contains.toLowerCase())
+        )
+          return false
       } else {
         if (Array.isArray(condition)) {
           if (!condition.includes(item[key])) return false
@@ -321,7 +353,7 @@ export async function getSearchStats(): Promise<{
 }> {
   const filters = getSavedFilters()
   const views = await getViews()
-  const recentSearches = store.get('search.recent') as string[] || []
+  const recentSearches = (store.get('search.recent') as string[]) || []
   const mostUsed = filters.sort((a, b) => b.usageCount - a.usageCount)[0]
 
   return {
@@ -333,7 +365,7 @@ export async function getSearchStats(): Promise<{
 }
 
 export function recordSearch(query: string): void {
-  const recent = store.get('search.recent') as string[] || []
+  const recent = (store.get('search.recent') as string[]) || []
   if (recent.includes(query)) return
   recent.unshift(query)
   store.set('search.recent', recent.slice(0, 50))

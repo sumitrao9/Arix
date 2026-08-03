@@ -13,7 +13,13 @@ export interface DomainHealthReport {
   mxRecords: boolean
   spf: { found: boolean; record?: string; valid: boolean; includesAll: boolean; issues: string[] }
   dkim: { found: boolean; selectors: string[]; valid: boolean; issues: string[] }
-  dmarc: { found: boolean; record?: string; policy: 'none' | 'quarantine' | 'reject' | 'unknown'; valid: boolean; issues: string[] }
+  dmarc: {
+    found: boolean
+    record?: string
+    policy: 'none' | 'quarantine' | 'reject' | 'unknown'
+    valid: boolean
+    issues: string[]
+  }
   overallScore: number
   grade: 'A' | 'B' | 'C' | 'D' | 'F'
   recommendations: string[]
@@ -25,9 +31,11 @@ export async function checkDomainHealth(domain: string): Promise<DomainHealthRep
   const mxRecords = await checkMxRecords(domain)
   const txtRecords = await checkTxtRecords(domain)
 
-  const spfRecord = txtRecords.find(r => r.includes('v=spf1'))
-  const dkimRecords = txtRecords.filter(r => r.includes('google._domainkey') || r.includes(' selectors:'))
-  const dmarcRecord = txtRecords.find(r => r.includes('v=DMARC1'))
+  const spfRecord = txtRecords.find((r) => r.includes('v=spf1'))
+  const dkimRecords = txtRecords.filter(
+    (r) => r.includes('google._domainkey') || r.includes(' selectors:')
+  )
+  const dmarcRecord = txtRecords.find((r) => r.includes('v=DMARC1'))
 
   const spf = evaluateSPF(spfRecord)
   const dkim = evaluateDKIM(dkimRecords)
@@ -57,9 +65,21 @@ export async function checkDomainHealth(domain: string): Promise<DomainHealthRep
   return {
     domain,
     mxRecords,
-    spf: { found: spf.found, record: spf.record, valid: spf.valid, includesAll: spf.includesAll, issues: spf.issues },
+    spf: {
+      found: spf.found,
+      record: spf.record,
+      valid: spf.valid,
+      includesAll: spf.includesAll,
+      issues: spf.issues
+    },
     dkim: { found: dkim.found, selectors: dkim.selectors, valid: dkim.valid, issues: dkim.issues },
-    dmarc: { found: dmarc.found, record: dmarc.record, policy: dmarc.policy, valid: dmarc.valid, issues: dmarc.issues },
+    dmarc: {
+      found: dmarc.found,
+      record: dmarc.record,
+      policy: dmarc.policy,
+      valid: dmarc.valid,
+      issues: dmarc.issues
+    },
     overallScore: score,
     grade,
     recommendations,
@@ -112,7 +132,7 @@ function evaluateSPF(record?: string) {
 
 function evaluateDKIM(records: string[]) {
   const found = records.length > 0
-  const selectors = records.map(r => {
+  const selectors = records.map((r) => {
     const match = r.match(/google\._domainkey\.([^.]+)/)
     return match ? match[1] : 'default'
   })
@@ -158,8 +178,10 @@ function generateRecommendations(spf: any, dkim: any, dmarc: any, mxRecords: boo
   else if (!spf.valid) recommendations.push('Fix SPF record syntax')
   if (!dkim.found) recommendations.push('Set up DKIM signing for your domain')
   if (!dmarc.found) recommendations.push('Add a DMARC record to protect against spoofing')
-  else if (dmarc.policy === 'none') recommendations.push('Upgrade DMARC policy from none to quarantine or reject')
-  if (spf.found && spf.record && spf.record.includes('+all')) recommendations.push('Remove +all from SPF record - it allows anyone to send as your domain')
+  else if (dmarc.policy === 'none')
+    recommendations.push('Upgrade DMARC policy from none to quarantine or reject')
+  if (spf.found && spf.record && spf.record.includes('+all'))
+    recommendations.push('Remove +all from SPF record - it allows anyone to send as your domain')
   if (recommendations.length === 0) recommendations.push('Domain looks healthy - all checks passed')
   return recommendations
 }
@@ -188,12 +210,18 @@ export async function getSendingDomains(): Promise<string[]> {
   return Array.from(domains)
 }
 
-export async function runDomainHealthCheck(): Promise<{ checked: number; healthy: number; warnings: number; critical: number; reports: DomainHealthReport[] }> {
+export async function runDomainHealthCheck(): Promise<{
+  checked: number
+  healthy: number
+  warnings: number
+  critical: number
+  reports: DomainHealthReport[]
+}> {
   const domains = await getSendingDomains()
   const reports = await checkMultipleDomains(domains)
-  const healthy = reports.filter(r => r.grade === 'A' || r.grade === 'B').length
-  const warnings = reports.filter(r => r.grade === 'C').length
-  const critical = reports.filter(r => r.grade === 'D' || r.grade === 'F').length
+  const healthy = reports.filter((r) => r.grade === 'A' || r.grade === 'B').length
+  const warnings = reports.filter((r) => r.grade === 'C').length
+  const critical = reports.filter((r) => r.grade === 'D' || r.grade === 'F').length
   return { checked: reports.length, healthy, warnings, critical, reports }
 }
 
@@ -204,8 +232,12 @@ export function getHealthConfig(): { checkIntervalHours: number; alertOnGradeBel
   }
 }
 
-export function setHealthConfig(config: { checkIntervalHours?: number; alertOnGradeBelow?: string }): void {
-  if (config.checkIntervalHours !== undefined) store.set('domainHealth.checkIntervalHours', config.checkIntervalHours)
-  if (config.alertOnGradeBelow !== undefined) store.set('domainHealth.alertOnGradeBelow', config.alertOnGradeBelow)
+export function setHealthConfig(config: {
+  checkIntervalHours?: number
+  alertOnGradeBelow?: string
+}): void {
+  if (config.checkIntervalHours !== undefined)
+    store.set('domainHealth.checkIntervalHours', config.checkIntervalHours)
+  if (config.alertOnGradeBelow !== undefined)
+    store.set('domainHealth.alertOnGradeBelow', config.alertOnGradeBelow)
 }
-</content>

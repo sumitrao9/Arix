@@ -2,12 +2,16 @@ node_modules
 dist
 out
 build
+release
+.electron4
+*.asar
 .DS_Store
-.eslintcache
+Thumbs.db
 *.log*
 coverage/
 test-results/
 playwright-report/
+.nyc_output/
 .husky/_
 *.tsbuildinfo
 *.db
@@ -28,6 +32,9 @@ fix-booleans.js
 add-missing-tables.js
 setup-temp-db.js
 check-icons.js
+temp/
+*.tmp
+*.temp
 .kilo/
 .vscode/
 .idea/

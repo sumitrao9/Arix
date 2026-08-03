@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { ipc } from '../../lib/ipc'
 import { useUIStore } from '../../stores/ui.store'
 import { Folder, File, ArrowLeft, HardDrive } from 'lucide-react'
+import { HoverPreview } from '../feedback/HoverPreview'
+import { EmptyState } from '../../components/shared/EmptyState'
 
 export const FilesPanel: React.FC = () => {
   const openFile = useUIStore((s) => s.openFile)
@@ -125,20 +127,27 @@ export const FilesPanel: React.FC = () => {
                 ) : (
                   <File size={16} color="var(--arix-text-secondary)" />
                 )}
-                <span style={{ fontSize: 13, fontWeight: 500 }}>{entry.name}</span>
+                <span style={{ fontSize: 13, fontWeight: 500 }}>
+                  {entry.isDirectory ? (
+                    entry.name
+                  ) : (
+                    <HoverPreview
+                      filePath={entry.path}
+                      fileName={entry.name}
+                      mimeType={entry.mimeType || 'application/octet-stream'}
+                    >
+                      {entry.name}
+                    </HoverPreview>
+                  )}
+                </span>
               </div>
             ))
           ) : (
-            <div
-              style={{
-                padding: 24,
-                textAlign: 'center',
-                color: 'var(--arix-text-secondary)',
-                fontSize: 13
-              }}
-            >
-              This directory is empty
-            </div>
+            <EmptyState
+              title="This directory is empty"
+              description="No files or folders found here."
+              icon={<HardDrive size={32} />}
+            />
           )}
         </div>
       </div>

@@ -28,7 +28,15 @@ export interface FollowUpRule {
   name: string
   description: string
   trigger: {
-    event: 'lead.created' | 'email.sent' | 'email.opened' | 'email.clicked' | 'email.replied' | 'lead.status_changed' | 'time_elapsed' | 'no_reply'
+    event:
+      | 'lead.created'
+      | 'email.sent'
+      | 'email.opened'
+      | 'email.clicked'
+      | 'email.replied'
+      | 'lead.status_changed'
+      | 'time_elapsed'
+      | 'no_reply'
     conditions: Record<string, any>
   }
   action: {
@@ -50,7 +58,12 @@ export async function generateFollowUpSuggestions(leadId: string): Promise<Follo
   if (!lead) return []
 
   const trackingRows = db.select().from(emailTracking).where(eq(emailTracking.leadId, leadId)).all()
-  const trackingEvents = db.select().from(emailTrackingEvents).where(eq(emailTrackingEvents.leadId, leadId)).orderBy(desc(emailTrackingEvents.createdAt)).all()
+  const trackingEvents = db
+    .select()
+    .from(emailTrackingEvents)
+    .where(eq(emailTrackingEvents.leadId, leadId))
+    .orderBy(desc(emailTrackingEvents.createdAt))
+    .all()
   const sequences = db.select().from(emailSequences).where(eq(emailSequences.leadId, leadId)).all()
 
   const suggestions: FollowUpSuggestion[] = []
@@ -229,7 +242,8 @@ export async function generateFollowUpSuggestions(leadId: string): Promise<Follo
       reason: 'No tracking data available',
       description: 'Enrich lead with more data',
       suggestedAction: 'Run lead enrichment to gather more data',
-      suggestedContent: 'Run website scrape and social enrichment to gather more data about this lead.',
+      suggestedContent:
+        'Run website scrape and social enrichment to gather more data about this lead.',
       bestTimeToSend: now,
       confidence: 50,
       createdAt: now,
@@ -291,8 +305,8 @@ export async function generateFollowUpRules(): Promise<FollowUpRule[]> {
         type: 'meeting',
         priority: 'high',
         descriptionTemplate: 'Schedule meeting with {{company}}',
-        subjectTemplate: 'Let\'s schedule a time to discuss',
-        contentTemplate: 'Hi,\n\nI see you\'re interested...',
+        subjectTemplate: "Let's schedule a time to discuss",
+        contentTemplate: "Hi,\n\nI see you're interested...",
         delayMinutes: 30
       },
       active: true,
@@ -345,7 +359,7 @@ export async function generateFollowUpRules(): Promise<FollowUpRule[]> {
         priority: 'low',
         descriptionTemplate: 'Send final email to {{company}}',
         subjectTemplate: 'Last note for {{company}}',
-        contentTemplate: 'Hi,\n\nI\'ll keep this brief...',
+        contentTemplate: "Hi,\n\nI'll keep this brief...",
         delayMinutes: 60 * 24 * 7
       },
       active: true,
@@ -365,12 +379,12 @@ export async function getTopSuggestedActions(limit: number = 20): Promise<Follow
   const allSuggestions: FollowUpSuggestion[] = []
 
   for (const lead of allLeads) {
-    const suggestions = generateFollowUpSuggestions(lead.id)
+    const suggestions = await generateFollowUpSuggestions(lead.id)
     allSuggestions.push(...suggestions)
   }
 
   return allSuggestions
-    .filter(s => !s.completed)
+    .filter((s) => !s.completed)
     .sort((a, b) => {
       const priorityOrder = { high: 0, medium: 1, low: 2 }
       return priorityOrder[a.priority] - priorityOrder[b.priority]
@@ -380,8 +394,8 @@ export async function getTopSuggestedActions(limit: number = 20): Promise<Follow
 
 export async function markSuggestionCompleted(suggestionId: string): Promise<boolean> {
   try {
-    const suggestions = store.get('followUp.suggestions') as FollowUpSuggestion[] || []
-    const index = suggestions.findIndex(s => s.id === suggestionId)
+    const suggestions = (store.get('followUp.suggestions') as FollowUpSuggestion[]) || []
+    const index = suggestions.findIndex((s) => s.id === suggestionId)
     if (index >= 0) {
       suggestions[index].completed = true
       suggestions[index].completedAt = Date.now()
@@ -402,15 +416,15 @@ export async function getFollowUpStats(): Promise<{
   byPriority: Record<string, number>
   avgConfidence: number
 }> {
-  const allSuggestions = store.get('followUp.suggestions') as FollowUpSuggestion[] || []
-  const pending = allSuggestions.filter(s => !s.completed)
-  const completed = allSuggestions.filter(s => s.completed)
+  const allSuggestions = (store.get('followUp.suggestions') as FollowUpSuggestion[]) || []
+  const pending = allSuggestions.filter((s) => !s.completed)
+  const completed = allSuggestions.filter((s) => s.completed)
 
   const byType: Record<string, number> = {}
   const byPriority: Record<string, number> = {}
   let totalConfidence = 0
 
-  pending.forEach(s => {
+  pending.forEach((s) => {
     byType[s.type] = (byType[s.type] || 0) + 1
     byPriority[s.priority] = (byPriority[s.priority] || 0) + 1
     totalConfidence += s.confidence
@@ -426,6 +440,6 @@ export async function getFollowUpStats(): Promise<{
   }
 }
 
-export function getFollowUpRules(): FollowUpRule[] {
-  return generateFollowUpRules()
+export async function getFollowUpRules(): Promise<FollowUpRule[]> {
+  return await generateFollowUpRules()
 }

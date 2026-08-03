@@ -229,9 +229,24 @@ export const CampaignsAnalyticsPanel: React.FC = () => {
       >
         {[
           { label: 'Total Sent', value: totalSent, icon: <Mail size={14} />, color: '#3b82f6' },
-          { label: 'Open Rate', value: `${openRate.toFixed(1)}%`, icon: <Eye size={14} />, color: '#22c55e' },
-          { label: 'Click Rate', value: `${clickRate.toFixed(1)}%`, icon: <MousePointer size={14} />, color: '#f59e0b' },
-          { label: 'ROI', value: `${roi.toFixed(1)}%`, icon: <DollarSign size={14} />, color: '#a855f7' }
+          {
+            label: 'Open Rate',
+            value: `${openRate.toFixed(1)}%`,
+            icon: <Eye size={14} />,
+            color: '#22c55e'
+          },
+          {
+            label: 'Click Rate',
+            value: `${clickRate.toFixed(1)}%`,
+            icon: <MousePointer size={14} />,
+            color: '#f59e0b'
+          },
+          {
+            label: 'ROI',
+            value: `${roi.toFixed(1)}%`,
+            icon: <DollarSign size={14} />,
+            color: '#a855f7'
+          }
         ].map((stat) => (
           <div
             key={stat.label}
@@ -247,7 +262,9 @@ export const CampaignsAnalyticsPanel: React.FC = () => {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: stat.color }}>
               {stat.icon}
-              <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>{stat.label}</span>
+              <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                {stat.label}
+              </span>
             </div>
             <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
               {stat.value}

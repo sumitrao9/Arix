@@ -19,6 +19,7 @@ import { eq as eqDrizzle, count, sql, desc } from 'drizzle-orm'
 import { loadUnpackedExtension } from '../extension-loader'
 import { planDomainCrawl } from '../services/crawler'
 import { ScreenshotService } from '../services/screenshot'
+import { downloadManager } from '../services/download-manager'
 import { randomUUID } from 'crypto'
 import { isSafePath } from '../security'
 import {
@@ -29,7 +30,10 @@ import {
   workspaceSaveSchema
 } from '../../shared/validation'
 
-function validateInput<T>(schema: z.ZodSchema<T>, input: unknown): { success: true; data: T } | { success: false; error: string } {
+function validateInput<T>(
+  schema: z.ZodSchema<T>,
+  input: unknown
+): { success: true; data: T } | { success: false; error: string } {
   const result = schema.safeParse(input)
   if (result.success) {
     return { success: true, data: result.data }
@@ -41,6 +45,10 @@ function validateInput<T>(schema: z.ZodSchema<T>, input: unknown): { success: tr
 export function setupSystemHandlers(container: any, db: any, store: any) {
   const ALL_CHANNELS = [
     'downloads:list',
+    'downloads:pause',
+    'downloads:resume',
+    'downloads:retry',
+    'downloads:cancel',
     'automations:load',
     'automations:save',
     'tab:create',
@@ -62,10 +70,12 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
     'db:vacuum',
     'db:backup',
     'db:restore',
+    'db:migrate',
     'extension:load',
     'fs:listDirectory',
     'fs:readFile',
     'fs:writeFile',
+    'fs:openFolder',
     'scoring:getRules',
     'scoring:saveRules',
     'blacklist:list',
@@ -102,7 +112,27 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
 
   // --- Downloads ---
   ipcMain.handle('downloads:list', () => {
-    return store.get('downloads', [])
+    return downloadManager.list()
+  })
+
+  ipcMain.handle('downloads:pause', async (_, { id }) => {
+    await downloadManager.pause(id)
+    return { success: true }
+  })
+
+  ipcMain.handle('downloads:resume', async (_, { id }) => {
+    await downloadManager.resume(id)
+    return { success: true }
+  })
+
+  ipcMain.handle('downloads:retry', async (_, { id }) => {
+    await downloadManager.retry(id)
+    return { success: true }
+  })
+
+  ipcMain.handle('downloads:cancel', async (_, { id }) => {
+    await downloadManager.cancel(id)
+    return { success: true }
   })
 
   // --- Automations ---
@@ -182,9 +212,14 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
   ipcMain.handle('workspace:save', (_, input) => {
     const validation = validateInput(workspaceSaveSchema, input)
     if (!validation.success) return { success: false, error: validation.error }
-    const { name, layout } = validation.data
+    const { name, layout, tabs } = validation.data
     const id = `ws-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
-    return workspaceManager.saveWorkspace(id, name, JSON.stringify(layout), '')
+    return workspaceManager.saveWorkspace(
+      id,
+      name,
+      JSON.stringify(layout),
+      JSON.stringify(tabs ?? [])
+    )
   })
 
   ipcMain.handle('workspace:load', (_, { id }) => workspaceManager.loadWorkspace(id))
@@ -250,62 +285,62 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
   })
 
   // --- Database ---
-  ipcMain.handle(
-    'db:get-aggregates',
-    async (_, input) => {
-      const validation = validateInput(dbAggregatesSchema, input)
-      if (!validation.success) return { success: false, error: validation.error }
-      const { table, groupBy, aggregate } = validation.data
-      try {
-        const allowedTables: Record<string, any> = {
-          leads: leads,
-          messages: messages,
-          email_accounts: emailAccounts,
-          execution_logs: executionLogs
-        }
-
-        const schema = allowedTables[table]
-        if (!schema) {
-          return { success: false, error: 'Invalid table' }
-        }
-
-        const groupCol = groupBy ? (schema as any)[groupBy] : null
-        if (groupBy && !groupCol) {
-          return { success: false, error: 'Invalid group by column' }
-        }
-
-        let selectObj: any
-        if (aggregate === 'count') {
-          selectObj = { group_value: groupCol ? groupCol : sql`1`, value: count() }
-        } else {
-          const allowedAggregates: Record<string, () => any> = {
-            count: () => count(),
-            sum: () => sql<number>`SUM(${groupCol || '*'})`,
-            avg: () => sql<number>`AVG(${groupCol || '*'})`,
-            min: () => sql<number>`MIN(${groupCol || '*'})`,
-            max: () => sql<number>`MAX(${groupCol || '*'})`
-          }
-          const aggregateFn = allowedAggregates[aggregate]
-          if (!aggregateFn) {
-            return { success: false, error: 'Invalid aggregate function. Allowed: count, sum, avg, min, max' }
-          }
-          selectObj = { group_value: groupCol ? groupCol : sql`1`, value: aggregateFn() }
-        }
-
-        const query = db.select(selectObj).from(schema as any)
-
-        if (groupBy) {
-          query.groupBy(groupCol as any)
-        }
-
-        const rows = await query.limit(100).all()
-        return { success: true, rows }
-      } catch (e: any) {
-        console.error('db:get-aggregates error', e)
-        return { success: false, error: e.message }
+  ipcMain.handle('db:get-aggregates', async (_, input) => {
+    const validation = validateInput(dbAggregatesSchema, input)
+    if (!validation.success) return { success: false, error: validation.error }
+    const { table, groupBy, aggregate } = validation.data
+    try {
+      const allowedTables: Record<string, any> = {
+        leads: leads,
+        messages: messages,
+        email_accounts: emailAccounts,
+        execution_logs: executionLogs
       }
+
+      const schema = allowedTables[table]
+      if (!schema) {
+        return { success: false, error: 'Invalid table' }
+      }
+
+      const groupCol = groupBy ? (schema as any)[groupBy] : null
+      if (groupBy && !groupCol) {
+        return { success: false, error: 'Invalid group by column' }
+      }
+
+      let selectObj: any
+      if (aggregate === 'count') {
+        selectObj = { group_value: groupCol ? groupCol : sql`1`, value: count() }
+      } else {
+        const allowedAggregates: Record<string, () => any> = {
+          count: () => count(),
+          sum: () => sql<number>`SUM(${groupCol || '*'})`,
+          avg: () => sql<number>`AVG(${groupCol || '*'})`,
+          min: () => sql<number>`MIN(${groupCol || '*'})`,
+          max: () => sql<number>`MAX(${groupCol || '*'})`
+        }
+        const aggregateFn = allowedAggregates[aggregate]
+        if (!aggregateFn) {
+          return {
+            success: false,
+            error: 'Invalid aggregate function. Allowed: count, sum, avg, min, max'
+          }
+        }
+        selectObj = { group_value: groupCol ? groupCol : sql`1`, value: aggregateFn() }
+      }
+
+      const query = db.select(selectObj).from(schema as any)
+
+      if (groupBy) {
+        query.groupBy(groupCol as any)
+      }
+
+      const rows = await query.limit(100).all()
+      return { success: true, rows }
+    } catch (e: any) {
+      console.error('db:get-aggregates error', e)
+      return { success: false, error: e.message }
     }
-  )
+  })
 
   ipcMain.handle('db:vacuum', async () => {
     try {
@@ -340,6 +375,24 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
       }
       return { success: false, error: 'Backup file not found.' }
     } catch (e: any) {
+      return { success: false, error: e.message }
+    }
+  })
+
+  ipcMain.handle('db:migrate', async () => {
+    try {
+      const { migrate } = await import('drizzle-orm/better-sqlite3/migrator')
+      let migrationsFolder = path.join(__dirname, '../../../drizzle')
+      if (!fs.existsSync(migrationsFolder)) {
+        migrationsFolder = path.join(app.getAppPath(), 'drizzle')
+      }
+      if (fs.existsSync(migrationsFolder)) {
+        await migrate(db, { migrationsFolder })
+        return { success: true, message: 'Migrations applied successfully.' }
+      }
+      return { success: false, error: 'Migrations folder not found.' }
+    } catch (e: any) {
+      console.error('db:migrate error:', e)
       return { success: false, error: e.message }
     }
   })
@@ -398,7 +451,10 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
   })
 
   ipcMain.handle('fs:writeFile', async (_, input) => {
-    const validation = validateInput(z.object({ path: z.string().min(1), content: z.string() }), input)
+    const validation = validateInput(
+      z.object({ path: z.string().min(1), content: z.string() }),
+      input
+    )
     if (!validation.success) return { success: false, error: validation.error }
     const { path: filePath, content } = validation.data
     try {
@@ -413,18 +469,74 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
     }
   })
 
+  ipcMain.handle('fs:openFolder', async (_, { path: folderPath }) => {
+    try {
+      if (!isSafePath(folderPath)) {
+        return { success: false, error: 'Access Denied: Path escapes security boundaries.' }
+      }
+      const { shell } = await import('electron')
+      await shell.openPath(folderPath)
+      return { success: true }
+    } catch (err: any) {
+      console.error('fs:openFolder error:', err)
+      return { success: false, error: err.message }
+    }
+  })
+
   // --- Scoring ---
   ipcMain.handle('scoring:getRules', async () => {
     let list = await db.select().from(scoringRules)
 
     if (list.length === 0) {
       const defaults = [
-        { id: 'rule-1', conditionType: 'has_website', value: '', tag: 'Has Website', priority: 'B', points: 15 },
-        { id: 'rule-2', conditionType: 'phone_missing', value: '', tag: 'No Phone', priority: 'B', points: 10 },
-        { id: 'rule-3', conditionType: 'reviews_less', value: '20', tag: 'Low Reviews', priority: 'A', points: 15 },
-        { id: 'rule-4', conditionType: 'reviews_high', value: '150', tag: 'High Reviews', priority: 'B', points: 10 },
-        { id: 'rule-5', conditionType: 'no_email', value: '', tag: 'No Email Found', priority: 'C', points: 20 },
-        { id: 'rule-6', conditionType: 'no_ssl', value: '', tag: 'No SSL', priority: 'A', points: 12 }
+        {
+          id: 'rule-1',
+          conditionType: 'has_website',
+          value: '',
+          tag: 'Has Website',
+          priority: 'B',
+          points: 15
+        },
+        {
+          id: 'rule-2',
+          conditionType: 'phone_missing',
+          value: '',
+          tag: 'No Phone',
+          priority: 'B',
+          points: 10
+        },
+        {
+          id: 'rule-3',
+          conditionType: 'reviews_less',
+          value: '20',
+          tag: 'Low Reviews',
+          priority: 'A',
+          points: 15
+        },
+        {
+          id: 'rule-4',
+          conditionType: 'reviews_high',
+          value: '150',
+          tag: 'High Reviews',
+          priority: 'B',
+          points: 10
+        },
+        {
+          id: 'rule-5',
+          conditionType: 'no_email',
+          value: '',
+          tag: 'No Email Found',
+          priority: 'C',
+          points: 20
+        },
+        {
+          id: 'rule-6',
+          conditionType: 'no_ssl',
+          value: '',
+          tag: 'No SSL',
+          priority: 'A',
+          points: 12
+        }
       ]
       for (const d of defaults) {
         await db.insert(scoringRules).values(d)
@@ -514,6 +626,19 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
     return { success: true }
   })
 
+  ipcMain.handle('jobs:run', async (_, { type, payload = {} }: { type: string; payload?: any }) => {
+    const queue = (global as any).jobQueue
+    if (!queue || typeof queue.enqueue !== 'function') {
+      return { success: false, error: 'Job queue unavailable' }
+    }
+    try {
+      const id = await queue.enqueue({ type, payload })
+      return { success: true, id }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
   // --- Crawler ---
   ipcMain.handle('crawler:plan', async (_, { domain }) => {
     return await planDomainCrawl(domain)
@@ -572,7 +697,9 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
       fs.mkdirSync(notesDir, { recursive: true })
     }
     const cleanFilename = filename.endsWith('.md') ? filename : `${filename}.md`
-    fs.writeFileSync(path.join(notesDir, cleanFilename), content, 'utf-8')
+    const filePath = path.join(notesDir, cleanFilename)
+    if (!isSafePath(filePath)) return { success: false, error: 'Invalid filename' }
+    fs.writeFileSync(filePath, content, 'utf-8')
     return { success: true }
   })
 
@@ -580,6 +707,7 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
     const notesDir = path.join(app.getPath('userData'), 'notes')
     const cleanFilename = filename.endsWith('.md') ? filename : `${filename}.md`
     const filePath = path.join(notesDir, cleanFilename)
+    if (!isSafePath(filePath)) return ''
     if (fs.existsSync(filePath)) {
       return fs.readFileSync(filePath, 'utf-8')
     }
@@ -590,6 +718,7 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
     const notesDir = path.join(app.getPath('userData'), 'notes')
     const cleanFilename = filename.endsWith('.md') ? filename : `${filename}.md`
     const filePath = path.join(notesDir, cleanFilename)
+    if (!isSafePath(filePath)) return { success: false, error: 'Invalid filename' }
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath)
     }
@@ -634,12 +763,14 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
     }
     const buffer = Buffer.from(contentBase64, 'base64')
     const filePath = path.join(assetsDir, name)
+    if (!isSafePath(filePath)) return { success: false, error: 'Invalid filename' }
     fs.writeFileSync(filePath, buffer)
     return { success: true }
   })
 
   ipcMain.handle('assets:delete', async (_, { name }) => {
     const filePath = path.join(app.getPath('userData'), 'assets', name)
+    if (!isSafePath(filePath)) return { success: false, error: 'Invalid filename' }
     if (fs.existsSync(filePath)) {
       fs.unlinkSync(filePath)
     }

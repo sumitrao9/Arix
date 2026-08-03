@@ -111,9 +111,7 @@ export class WebhookServer extends EventEmitter {
         await db!
           .select()
           .from(webhookEndpoints)
-          .where(
-            and(eq(webhookEndpoints.eventType, payload.event), eq(webhookEndpoints.active, 1))
-          )
+          .where(and(eq(webhookEndpoints.eventType, payload.event), eq(webhookEndpoints.active, 1)))
       )[0]
     }
     if (!endpointMatch && workflowId && db) {

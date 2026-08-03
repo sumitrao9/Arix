@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from 'react'
+import { useUIStore } from '../../stores/ui.store'
+import { SHORTCUTS, comboLabel } from '../../lib/shortcuts'
 
 export const KeyboardShortcutsModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false)
+  const customShortcuts = useUIStore((s) => s.customShortcuts) as Record<string, string>
 
   useEffect(() => {
     const handleToggle = () => {
@@ -14,24 +17,10 @@ export const KeyboardShortcutsModal: React.FC = () => {
 
   if (!isOpen) return null
 
-  const shortcuts = [
-    { keys: 'Ctrl + K', action: 'Toggle Global Command Palette search' },
-    { keys: '?', action: 'Toggle keyboard shortcuts help modal (this view)' },
-    { keys: 'Ctrl + 1', action: 'Go to Dashboard / Workspace Home' },
-    { keys: 'Ctrl + 2', action: 'Go to Outreach Email Inbox' },
-    { keys: 'Ctrl + 3', action: 'Go to Leads & CRM list' },
-    { keys: 'Ctrl + 4', action: 'Go to Outreach Campaigns' },
-    { keys: 'Ctrl + 5', action: 'Go to Lead Discovery Google Maps crawler' },
-    { keys: 'Ctrl + 6', action: 'Go to Lead Enrichment Engine panel' },
-    { keys: 'Ctrl + 7', action: 'Go to Workflow Automation visual whiteboard' },
-    { keys: 'Ctrl + 8', action: 'Go to Background Job Queue monitor' },
-    { keys: 'Ctrl + 9', action: 'Go to Isolated Web Browser' },
-    { keys: 'Ctrl + Shift + S', action: 'Force sync all connected IMAP accounts' },
-    { keys: 'Ctrl + D', action: 'Bookmark current page in browser' },
-    { keys: 'Ctrl + R', action: 'Reload active tab webpage in browser' },
-    { keys: 'Ctrl + PageDown / PageUp', action: 'Switch to next or previous browser tab' },
-    { keys: 'F12 / Ctrl+Shift+I', action: 'Toggle Chromium Inspector DevTools' }
-  ]
+  const shortcuts = SHORTCUTS.map((def) => ({
+    keys: comboLabel(customShortcuts?.[def.id] || def.defaultCombo),
+    action: def.label
+  }))
 
   const handleClose = () => {
     localStorage.setItem('arix-shortcuts-modal', 'false')

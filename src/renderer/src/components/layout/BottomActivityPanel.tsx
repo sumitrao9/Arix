@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react'
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import {
   X,
   GripVertical,
@@ -36,6 +36,8 @@ import { ImportProgressTracker } from '../shared/ImportProgressTracker'
 import { LeadInteractionTimeline } from '../shared/LeadInteractionTimeline'
 import { QuickBulkTagManager } from '../shared/QuickBulkTagManager'
 import { LeadSourceAttribution } from '../shared/LeadSourceAttribution'
+import { EmptyState } from '../../components/shared/EmptyState'
+import { BackgroundTaskTray } from '../../modules/feedback/BackgroundTaskTray'
 
 type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'retrying'
 
@@ -72,14 +74,37 @@ const STATUS_CONFIG: Record<
 }
 
 // Core tabs shown as tab buttons — the rest are in "More" dropdown
-const CORE_TABS = [
+// Made context-aware: 3 base tabs + up to 4 module-specific tabs (max 7)
+const BASE_TABS = [
   { id: 'activity', label: 'Activity', icon: Activity },
   { id: 'terminal', label: 'Terminal', icon: Terminal },
-  { id: 'notes', label: 'Notes', icon: FileText },
-  { id: 'whiteboard', label: 'Whiteboard', icon: Square },
-  { id: 'editor', label: 'Editor', icon: Edit },
-  { id: 'quickActions', label: 'Quick Actions', icon: Zap }
+  { id: 'notes', label: 'Notes', icon: FileText }
 ] as const
+
+// Module-specific tabs added on top of the base set (contextual disclosure)
+const CONTEXT_TABS: Record<string, { id: string; label: string; icon: any }[]> = {
+  editor: [{ id: 'editor', label: 'Editor', icon: Edit }],
+  terminal: [{ id: 'editor', label: 'Editor', icon: Edit }],
+  git: [{ id: 'editor', label: 'Editor', icon: Edit }],
+  projects: [
+    { id: 'editor', label: 'Editor', icon: Edit },
+    { id: 'whiteboard', label: 'Whiteboard', icon: Square }
+  ],
+  files: [
+    { id: 'editor', label: 'Editor', icon: Edit },
+    { id: 'whiteboard', label: 'Whiteboard', icon: Square }
+  ],
+  whiteboard: [
+    { id: 'editor', label: 'Editor', icon: Edit },
+    { id: 'whiteboard', label: 'Whiteboard', icon: Square }
+  ],
+  leads: [{ id: 'quickActions', label: 'Quick Actions', icon: Zap }],
+  campaigns: [{ id: 'quickActions', label: 'Quick Actions', icon: Zap }],
+  'email-accounts': [{ id: 'quickActions', label: 'Quick Actions', icon: Zap }],
+  quotes: [{ id: 'quickActions', label: 'Quick Actions', icon: Zap }],
+  contracts: [{ id: 'quickActions', label: 'Quick Actions', icon: Zap }],
+  reports: [{ id: 'performance', label: 'Performance', icon: Activity }]
+}
 
 // Advanced tabs hidden in "More" dropdown
 const ADVANCED_TABS = [
@@ -101,7 +126,14 @@ const ADVANCED_TABS = [
   { id: 'leadSourceAttribution', label: 'Lead Sources' }
 ] as const
 
-type TabId = typeof CORE_TABS[number]['id'] | (typeof ADVANCED_TABS)[number]['id']
+type TabId =
+  | 'activity'
+  | 'terminal'
+  | 'notes'
+  | 'whiteboard'
+  | 'editor'
+  | 'quickActions'
+  | (typeof ADVANCED_TABS)[number]['id']
 
 const tabStyle: React.CSSProperties = {
   padding: '10px 12px',
@@ -138,20 +170,11 @@ const TabContent: React.FC<TabContentProps> = ({ activeTab, jobs, formatTimeAgo 
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {jobs.length === 0 ? (
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '24px 0',
-                color: 'var(--arix-text-secondary)',
-                gap: 8
-              }}
-            >
-              <AlertCircle size={20} style={{ opacity: 0.6 }} />
-              <span style={{ fontSize: 12 }}>No background jobs running currently.</span>
-            </div>
+            <EmptyState
+              title="No background jobs running"
+              description="Background tasks (scraping, syncs, sends) will appear here when active."
+              icon={<Activity size={24} />}
+            />
           ) : (
             jobs.map((job) => (
               <div
@@ -236,12 +259,32 @@ const TabContent: React.FC<TabContentProps> = ({ activeTab, jobs, formatTimeAgo 
   }
 }
 
-export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClose, onResize }) => {
+export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({
+  onClose,
+  onResize,
+  activeModule
+}) => {
   const [activeTab, setActiveTab] = useState<TabId>('activity')
   const [jobs, setJobs] = useState<Job[]>([])
   const [showMoreDropdown, setShowMoreDropdown] = useState(false)
   const isMountedRef = useRef(true)
   const dropdownRef = useRef<HTMLDivElement>(null)
+
+  // Context-aware tab bar: 3 base tabs + up to 4 module-specific (max 7)
+  const visibleTabs = useMemo(() => {
+    const ctx = CONTEXT_TABS[activeModule || ''] || []
+    // Deduplicate by id, cap at 7 total tabs
+    const merged = [...BASE_TABS, ...ctx]
+    const seen = new Set<string>()
+    const result: { id: string; label: string; icon: any }[] = []
+    for (const t of merged) {
+      if (seen.has(t.id)) continue
+      seen.add(t.id)
+      result.push(t)
+      if (result.length >= 7) break
+    }
+    return result
+  }, [activeModule])
 
   useEffect(() => {
     isMountedRef.current = true
@@ -360,13 +403,13 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClos
         }}
       >
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-          {CORE_TABS.map((tab) => {
+          {visibleTabs.map((tab) => {
             const Icon = tab.icon
             const isActive = activeTab === tab.id
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => setActiveTab(tab.id as TabId)}
                 style={isActive ? activeTabStyle : tabStyle}
               >
                 <Icon size={12} />
@@ -427,7 +470,8 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClos
                       padding: '6px 12px',
                       background: 'transparent',
                       border: 'none',
-                      color: activeTab === tab.id ? 'var(--arix-accent)' : 'var(--arix-text-secondary)',
+                      color:
+                        activeTab === tab.id ? 'var(--arix-accent)' : 'var(--arix-text-secondary)',
                       fontSize: 12,
                       textAlign: 'left',
                       cursor: 'pointer',
@@ -464,6 +508,24 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClos
       <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px' }}>
         <TabContent activeTab={activeTab} jobs={jobs} formatTimeAgo={formatTimeAgo} />
       </div>
+
+      {/* Floating BackgroundTaskTray — companion view when panel is collapsed or as overlay */}
+      {jobs.some((j) => j.status === 'running' || j.status === 'queued') && (
+        <BackgroundTaskTray
+          tasks={jobs
+            .filter((j) => j.status === 'running' || j.status === 'queued' || j.status === 'failed')
+            .slice(0, 10)
+            .map((j) => ({
+              id: j.id,
+              name: j.type,
+              status: j.status === 'retrying' ? 'queued' : j.status,
+              progress: j.progress,
+              details: j.message,
+              startedAt: j.timestamp.toISOString()
+            }))}
+          expanded={false}
+        />
+      )}
     </div>
   )
 }

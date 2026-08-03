@@ -36,6 +36,50 @@ export class ImapSmtpProvider extends ProviderBase {
     this.creds = creds
   }
 
+  /**
+   * Resolve SMTP host/port for an account without instantiating the full
+   * provider. Shared so EmailService can reuse one source of truth for
+   * SMTP host resolution instead of duplicating the gmail/outlook logic.
+   */
+  static resolveSmtpHost(account: {
+    provider?: string
+    smtpHost?: string | null
+    smtpPort?: number | null
+  }): { host: string; port: number; secure: boolean } | null {
+    if (account.smtpHost) {
+      const port = account.smtpPort || DEFAULT_SMTP_PORT
+      return { host: account.smtpHost, port, secure: port === 465 }
+    }
+    const provider = account.provider
+    if (provider === 'gmail') return { host: 'smtp.gmail.com', port: 465, secure: true }
+    if (provider === 'outlook' || provider === 'hotmail') {
+      return { host: 'smtp.office365.com', port: 587, secure: false }
+    }
+    return null
+  }
+
+  /**
+   * Resolve IMAP host/port for an account without instantiating the full
+   * provider. Shared so EmailService.fetchUnreadMessages can reuse one
+   * source of truth.
+   */
+  static resolveImapHost(account: {
+    provider?: string
+    imapHost?: string | null
+    imapPort?: number | null
+  }): { host: string; port: number; secure: boolean } | null {
+    if (account.imapHost) {
+      const port = account.imapPort || DEFAULT_IMAP_PORT
+      return { host: account.imapHost, port, secure: true }
+    }
+    const provider = account.provider
+    if (provider === 'gmail') return { host: 'imap.gmail.com', port: 993, secure: true }
+    if (provider === 'outlook' || provider === 'hotmail') {
+      return { host: 'outlook.office365.com', port: 993, secure: true }
+    }
+    return null
+  }
+
   private _smtpConfig() {
     const { email, password, smtpHost, smtpPort } = this.creds
     if (!smtpHost && this.account && this.account.provider === 'gmail') {
@@ -174,7 +218,9 @@ export class ImapSmtpProvider extends ProviderBase {
             const raw = await streamToString(content, 20000)
             bodyText = stripHtml(raw)
             bodyHtml = raw
-          } catch {}
+          } catch (e) {
+            console.error(`[ImapSmtpProvider] Failed to download message ${msg.uid}:`, e)
+          }
 
           const toEnvelope = msg.envelope && msg.envelope.to && msg.envelope.to[0]
           messages.push({
@@ -203,7 +249,9 @@ export class ImapSmtpProvider extends ProviderBase {
     } finally {
       try {
         await client.logout()
-      } catch {}
+      } catch (e) {
+        console.error('[ImapSmtpProvider] Logout failed:', e)
+      }
     }
 
     return { messages, highestUid }

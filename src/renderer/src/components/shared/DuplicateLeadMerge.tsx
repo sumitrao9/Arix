@@ -211,7 +211,7 @@ export const DuplicateLeadMerge: React.FC<DuplicateLeadMergeProps> = ({ leads, o
           cursor: 'pointer',
           fontSize: 12,
           fontWeight: 600,
-          opacity: (!selectedKeep || selectedDrop.size === 0) ? 0.5 : 1
+          opacity: !selectedKeep || selectedDrop.size === 0 ? 0.5 : 1
         }}
       >
         <GitMerge size={14} style={{ marginRight: 6 }} />

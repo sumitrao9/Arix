@@ -85,7 +85,9 @@ function extractBusinessData(html: string, domain: string): ScrapedLead[] {
   const h1Name = h1Match ? h1Match[1].trim() : null
 
   // Extract meta description
-  const metaDescMatch = html.match(/<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i)
+  const metaDescMatch = html.match(
+    /<meta[^>]*name=["']description["'][^>]*content=["']([^"']+)["']/i
+  )
   const description = metaDescMatch ? metaDescMatch[1] : ''
 
   // Extract contact page links
@@ -98,16 +100,16 @@ function extractBusinessData(html: string, domain: string): ScrapedLead[] {
 
   // Determine category from content keywords
   const categoryKeywords = {
-    'technology': ['software', 'tech', 'saas', 'cloud', 'ai', 'machine learning', 'api', 'developer'],
-    'healthcare': ['health', 'medical', 'clinic', 'hospital', 'pharmacy', 'wellness', 'care'],
-    'finance': ['finance', 'financial', 'bank', 'investment', 'insurance', 'accounting', 'tax'],
-    'legal': ['law', 'legal', 'attorney', 'lawyer', 'justice', 'court'],
+    technology: ['software', 'tech', 'saas', 'cloud', 'ai', 'machine learning', 'api', 'developer'],
+    healthcare: ['health', 'medical', 'clinic', 'hospital', 'pharmacy', 'wellness', 'care'],
+    finance: ['finance', 'financial', 'bank', 'investment', 'insurance', 'accounting', 'tax'],
+    legal: ['law', 'legal', 'attorney', 'lawyer', 'justice', 'court'],
     'real estate': ['real estate', 'property', 'housing', 'mortgage', 'realtor', 'land'],
-    'retail': ['shop', 'store', 'retail', 'e-commerce', 'buy', 'sale', 'market'],
-    'restaurant': ['restaurant', 'food', 'cafe', 'kitchen', 'dining', 'menu', 'chef'],
-    'construction': ['construction', 'building', 'contracting', 'renovation', 'architecture'],
-    'marketing': ['marketing', 'advertising', 'agency', 'brand', 'seo', 'digital', 'campaign'],
-    'consulting': ['consulting', 'consultant', 'advisory', 'strategy', 'professional services']
+    retail: ['shop', 'store', 'retail', 'e-commerce', 'buy', 'sale', 'market'],
+    restaurant: ['restaurant', 'food', 'cafe', 'kitchen', 'dining', 'menu', 'chef'],
+    construction: ['construction', 'building', 'contracting', 'renovation', 'architecture'],
+    marketing: ['marketing', 'advertising', 'agency', 'brand', 'seo', 'digital', 'campaign'],
+    consulting: ['consulting', 'consultant', 'advisory', 'strategy', 'professional services']
   }
 
   let category = 'general'
@@ -174,7 +176,9 @@ export async function executeDomainCrawl(domain: string): Promise<CrawlResult> {
 
     if (urls.length === 0) {
       const base = `https://${cleanDomain}`
-      urls = ['/', '/about', '/services', '/products', '/contact', '/team', '/careers'].map((p) => base + p)
+      urls = ['/', '/about', '/services', '/products', '/contact', '/team', '/careers'].map(
+        (p) => base + p
+      )
     }
 
     // Filter by robots.txt

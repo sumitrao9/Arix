@@ -140,12 +140,12 @@ export const KeyboardMacroPlayground: React.FC = () => {
                 cursor: 'pointer',
                 fontSize: 11,
                 fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6
-            }}
-          >
-            <Mic size={12} /> Record
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6
+              }}
+            >
+              <Mic size={12} /> Record
             </button>
           ) : (
             <button

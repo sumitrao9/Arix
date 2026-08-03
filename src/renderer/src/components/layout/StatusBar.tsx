@@ -131,7 +131,9 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         return (
           <div
             style={{ ...itemStyle, color: '#22c55e' }}
-            title={lastSyncAt ? `Last synced: ${new Date(lastSyncAt).toLocaleTimeString()}` : 'Synced'}
+            title={
+              lastSyncAt ? `Last synced: ${new Date(lastSyncAt).toLocaleTimeString()}` : 'Synced'
+            }
             onClick={triggerSync}
           >
             <Cloud size={12} />
@@ -203,7 +205,10 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           >
             <ChevronUp
               size={12}
-              style={{ transform: showDetails ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}
+              style={{
+                transform: showDetails ? 'rotate(180deg)' : 'rotate(0deg)',
+                transition: 'transform 0.2s'
+              }}
             />
           </button>
         </div>
@@ -215,7 +220,9 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             onClick={onToggleRightPanel}
             onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
             onMouseOut={(e) =>
-              (e.currentTarget.style.background = rightPanelOpen ? 'rgba(255,255,255,0.1)' : 'transparent')
+              (e.currentTarget.style.background = rightPanelOpen
+                ? 'rgba(255,255,255,0.1)'
+                : 'transparent')
             }
             title="Toggle right panel"
           >
@@ -226,7 +233,9 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             onClick={onToggleBottomPanel}
             onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
             onMouseOut={(e) =>
-              (e.currentTarget.style.background = bottomPanelOpen ? 'rgba(255,255,255,0.1)' : 'transparent')
+              (e.currentTarget.style.background = bottomPanelOpen
+                ? 'rgba(255,255,255,0.1)'
+                : 'transparent')
             }
             title="Toggle bottom panel"
           >

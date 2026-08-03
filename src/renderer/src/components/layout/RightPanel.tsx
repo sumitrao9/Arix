@@ -221,9 +221,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
       case 'projects':
         return (
           <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Projects
-            </h3>
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>Projects</h3>
             <SmartNavigation onNavigate={() => {}} />
           </PanelCard>
         )
@@ -232,9 +230,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
       case 'files':
         return (
           <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Explorer
-            </h3>
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>Explorer</h3>
             <SmartNavigation onNavigate={() => {}} />
           </PanelCard>
         )
@@ -262,9 +258,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
       case 'snippets':
         return (
           <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Snippets
-            </h3>
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>Snippets</h3>
             <RecentFiles onSelect={() => {}} />
           </PanelCard>
         )
@@ -272,9 +266,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
       case 'widgets':
         return (
           <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Widgets
-            </h3>
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>Widgets</h3>
             <Recommendations items={[]} onAccept={() => {}} onDismiss={() => {}} />
           </PanelCard>
         )
@@ -303,7 +295,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
             </h3>
             <PanelSection>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-secondary)' }}>
-                Open the {activeModule.replace('-', ' ')} module to access full tools and dashboards.
+                Open the {activeModule.replace('-', ' ')} module to access full tools and
+                dashboards.
               </p>
             </PanelSection>
           </PanelCard>
@@ -388,7 +381,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
           <h2
             style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--arix-text-primary)' }}
           >
-            {activeModule === 'home' ? 'Operations Control' : activeModule.charAt(0).toUpperCase() + activeModule.slice(1)}
+            {activeModule === 'home'
+              ? 'Operations Control'
+              : activeModule.charAt(0).toUpperCase() + activeModule.slice(1)}
           </h2>
           <button
             onClick={onClose}

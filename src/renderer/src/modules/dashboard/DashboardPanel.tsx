@@ -12,6 +12,7 @@ import {
   File,
   ArrowRight,
   Activity,
+  Info,
   Globe,
   Users as UsersIcon,
   Search as SearchIcon,
@@ -50,6 +51,11 @@ import {
   Tooltip as ChartTooltip,
   Legend
 } from 'chart.js'
+import { ProgressOverlay } from '../../modules/feedback/ProgressOverlay'
+import { DiscoveryTips } from '../../modules/feedback/DiscoveryTips'
+import { EmptyState } from '../../components/shared/EmptyState'
+import { LiveProgressBar } from '../../modules/feedback/LiveProgressBar'
+import { ContextTooltip } from '../../modules/feedback/ContextTooltip'
 
 export const SystemMonitor: React.FC = () => {
   const [stats, setStats] = useState<any>(null)
@@ -83,7 +89,14 @@ export const SystemMonitor: React.FC = () => {
   }
 
   if (!stats)
-    return <div style={{ padding: 8, color: '#8b5cf6', fontSize: 11 }}>Loading diagnostics...</div>
+    return (
+      <div style={{ padding: 8, color: '#8b5cf6', fontSize: 11 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span style={{ animation: 'arix-spin 0.8s linear infinite' }}>⏳</span>
+          Loading diagnostics...
+        </div>
+      </div>
+    )
 
   const usedMem = stats.totalMem - stats.freeMem
   const memPercent = Math.round((usedMem / stats.totalMem) * 100)
@@ -105,22 +118,12 @@ export const SystemMonitor: React.FC = () => {
             <span style={{ color: '#e2e0ed' }}>CPU Usage</span>
             <span style={{ color: '#a09cbb' }}>{stats.loadAvg?.[0]?.toFixed(1) || '0'}%</span>
           </div>
-          <div
-            style={{
-              height: 4,
-              background: 'rgba(255,255,255,0.08)',
-              borderRadius: 2,
-              overflow: 'hidden'
-            }}
-          >
-            <div
-              style={{
-                height: '100%',
-                width: `${Math.min((stats.loadAvg?.[0] || 0) * 10, 100)}%`,
-                background: '#f59e0b'
-              }}
-            />
-          </div>
+          <LiveProgressBar
+            value={Math.min((stats.loadAvg?.[0] || 0) * 10, 100)}
+            color="#f59e0b"
+            height={4}
+            showValue={false}
+          />
         </div>
       </div>
 
@@ -138,16 +141,7 @@ export const SystemMonitor: React.FC = () => {
             <span style={{ color: '#e2e0ed' }}>Memory (RAM)</span>
             <span style={{ color: '#a09cbb' }}>{memPercent}%</span>
           </div>
-          <div
-            style={{
-              height: 4,
-              background: 'rgba(255,255,255,0.08)',
-              borderRadius: 2,
-              overflow: 'hidden'
-            }}
-          >
-            <div style={{ height: '100%', width: `${memPercent}%`, background: '#8b5cf6' }} />
-          </div>
+          <LiveProgressBar value={memPercent} color="#8b5cf6" height={4} showValue={false} />
         </div>
       </div>
     </div>
@@ -330,7 +324,7 @@ export const DashboardPanel: React.FC = () => {
       setNotes(savedNotes)
     }
 
-   const loadStats = async () => {
+    const loadStats = async () => {
       try {
         // @ts-ignore
         const leadsList = (await window.electron?.ipcRenderer.invoke('leads:list')) || []
@@ -339,7 +333,10 @@ export const DashboardPanel: React.FC = () => {
         // @ts-ignore
         const jobsList = (await window.electron?.ipcRenderer.invoke('jobs:list')) || []
         // @ts-ignore
-        const automationStats = (await window.electron?.ipcRenderer.invoke('automation:stats')) || { success: false, stats: {} }
+        const automationStats = (await window.electron?.ipcRenderer.invoke('automation:stats')) || {
+          success: false,
+          stats: {}
+        }
 
         setSystemStats({
           totalLeads: leadsList.length,
@@ -351,7 +348,9 @@ export const DashboardPanel: React.FC = () => {
 
         const qualified = leadsList.filter((l: any) => l.status === 'Qualified').length
         const replied = leadsList.filter((l: any) => l.status === 'Replied').length
-        const contacted = leadsList.filter((l: any) => l.status === 'Sent' || l.status === 'Contacted').length
+        const contacted = leadsList.filter(
+          (l: any) => l.status === 'Sent' || l.status === 'Contacted'
+        ).length
         setLeadsCount({
           total: leadsList.length,
           qualified,
@@ -472,17 +471,17 @@ export const DashboardPanel: React.FC = () => {
         ],
         backgroundColor: [
           getAlphaColor(accentColor, 0.85),
-          getAlphaColor(accentColor, 0.70),
+          getAlphaColor(accentColor, 0.7),
           getAlphaColor(accentColor, 0.55),
-          getAlphaColor(accentColor, 0.40),
+          getAlphaColor(accentColor, 0.4),
           getAlphaColor(accentColor, 0.25)
         ],
         borderColor: [
           getAlphaColor(accentColor, 1.0),
           getAlphaColor(accentColor, 0.85),
-          getAlphaColor(accentColor, 0.70),
+          getAlphaColor(accentColor, 0.7),
           getAlphaColor(accentColor, 0.55),
-          getAlphaColor(accentColor, 0.40)
+          getAlphaColor(accentColor, 0.4)
         ],
         borderWidth: 1.5,
         borderRadius: 4
@@ -538,19 +537,24 @@ export const DashboardPanel: React.FC = () => {
         }}
       >
         <div>
-          <h1
-            style={{
-              fontSize: '30px',
-              fontWeight: 800,
-              margin: 0,
-              letterSpacing: '-1px',
-              background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent'
-            }}
-          >
-            Operations Workspace
-          </h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <h1
+              style={{
+                fontSize: '30px',
+                fontWeight: 800,
+                margin: 0,
+                letterSpacing: '-1px',
+                background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent'
+              }}
+            >
+              Operations Workspace
+            </h1>
+            <ContextTooltip content="Central command, diagnostics, and workspace widgets for Arix">
+              <Info size={14} color="#a09cbb" style={{ cursor: 'help' }} />
+            </ContextTooltip>
+          </div>
           <span style={{ fontSize: '12px', color: '#a09cbb' }}>
             Central command, diagnostics, and workspace widgets for Arix
           </span>
@@ -682,6 +686,36 @@ export const DashboardPanel: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* DISCOVERY TIPS - shown when no jobs running */}
+      {systemStats.runningJobs === 0 && (
+        <div style={{ width: '100%', maxWidth: '1280px', marginBottom: '16px' }}>
+          <DiscoveryTips
+            tips={[
+              {
+                id: '1',
+                title: 'Quick Actions',
+                description: 'Click any quick action card below to jump directly to that module.',
+                icon: <Zap size={16} />
+              },
+              {
+                id: '2',
+                title: 'Keyboard Shortcuts',
+                description:
+                  'Press Ctrl/Cmd+K anytime to open the command palette for quick navigation.',
+                icon: <Command size={16} />
+              },
+              {
+                id: '3',
+                title: 'Pin Widgets',
+                description:
+                  'Click the pin icon on any widget to keep it at the top of your dashboard.'
+              }
+            ]}
+            interval={8000}
+          />
+        </div>
+      )}
 
       {/* 2-COLUMN DESKTOP DASHBOARD GRID LAYOUT */}
       <div
@@ -943,16 +977,11 @@ export const DashboardPanel: React.FC = () => {
                   {widget.id === 'runningJobs' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       {runningJobsList.length === 0 ? (
-                        <div
-                          style={{
-                            color: '#a09cbb',
-                            fontSize: '11px',
-                            textAlign: 'center',
-                            padding: '8px'
-                          }}
-                        >
-                          Queue is currently empty.
-                        </div>
+                        <EmptyState
+                          title="Queue is empty"
+                          description="No background jobs currently running."
+                          icon={<Activity size={24} />}
+                        />
                       ) : (
                         runningJobsList.slice(0, 3).map((job) => (
                           <div
@@ -1338,33 +1367,33 @@ export const DashboardPanel: React.FC = () => {
                   {widget.id === 'systemHealth' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       <SystemMonitor />
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: '11px',
-                  color: '#a09cbb',
-                  borderTop: '1px solid rgba(255, 255, 255, 0.05)',
-                  paddingTop: '6px',
-                  marginTop: 4
-                }}
-              >
-                <span>Database: Connected</span>
-                <span style={{ color: '#10b981', fontWeight: 600 }}>Active</span>
-              </div>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  fontSize: '11px',
-                  color: '#a09cbb',
-                  paddingTop: '4px'
-                }}
-              >
-                <span>Automation Engine</span>
-                <span style={{ color: '#10b981', fontWeight: 600 }}>Running</span>
-              </div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontSize: '11px',
+                          color: '#a09cbb',
+                          borderTop: '1px solid rgba(255, 255, 255, 0.05)',
+                          paddingTop: '6px',
+                          marginTop: 4
+                        }}
+                      >
+                        <span>Database: Connected</span>
+                        <span style={{ color: '#10b981', fontWeight: 600 }}>Active</span>
                       </div>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontSize: '11px',
+                          color: '#a09cbb',
+                          paddingTop: '4px'
+                        }}
+                      >
+                        <span>Automation Engine</span>
+                        <span style={{ color: '#10b981', fontWeight: 600 }}>Running</span>
+                      </div>
+                    </div>
                   )}
                 </div>
               )}

@@ -1,19 +1,20 @@
 import { ipcMain } from 'electron'
 import Store from 'electron-store'
 import { db } from '../db/client'
-import {
-  leads,
-  savedViews,
-  leadReminders,
-  blacklist,
-  jobQueue
-} from '../db/schema'
+import { leads, savedViews, leadReminders, blacklist, jobQueue } from '../db/schema'
 import { eq as eqDrizzle, count, sql, and, desc } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 import { enrichLeadData } from '../services/enricher'
 import { AutomationService } from '../services/automation'
 import { JobQueue } from '../job-queue'
-import { mergeLeads, computeSimilarity, extractDomain, extractEmailDomain } from '../services/dedupe'
+import { z } from 'zod'
+import {
+  mergeLeads,
+  findDuplicateGroups,
+  computeSimilarity,
+  extractDomain,
+  extractEmailDomain
+} from '../services/dedupe'
 import { DedupeWorkerPool } from '../services/dedupe-pool'
 import { leadSchema } from '../../shared/validation'
 import { ScreenshotService } from '../services/screenshot'
@@ -21,6 +22,33 @@ import { ScreenshotService } from '../services/screenshot'
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 
 export function setupLeadsHandlers(container: any, db: any, store: any) {
+  const leadCreateSchema = z.object({
+    businessName: z.string().min(1),
+    email: z.string().email().optional(),
+    phone: z.string().optional(),
+    website: z.string().url().optional(),
+    category: z.string().optional(),
+    leadSource: z.string().optional(),
+    priority: z.string().optional(),
+    tags: z.array(z.string()).optional(),
+    notes: z.string().optional(),
+    owner: z.string().optional()
+  })
+
+  const leadUpdateSchema = z.object({
+    businessName: z.string().optional(),
+    email: z.string().email().optional(),
+    phone: z.string().optional(),
+    status: z.string().optional(),
+    priority: z.string().optional(),
+    tags: z.array(z.string()).optional(),
+    notes: z.string().optional(),
+    owner: z.string().optional()
+  })
+
+  const leadIdSchema = z.object({
+    id: z.string().min(1)
+  })
   const ALL_CHANNELS = [
     'leads:list',
     'leads:add',
@@ -452,5 +480,66 @@ export function setupLeadsHandlers(container: any, db: any, store: any) {
         .where(eqDrizzle(leads.id, leadId))
     }
     return res
+  })
+
+  // --- Deduplication ---
+  ipcMain.handle('leads:listDuplicates', async () => {
+    const allLeads = await db.select().from(leads)
+    const groups = findDuplicateGroups(allLeads)
+    return { success: true, groups }
+  })
+
+  ipcMain.handle('leads:dedupe', async (_, { threshold = 0.8 }) => {
+    const allLeads = await db.select().from(leads)
+    const groups = findDuplicateGroups(allLeads, threshold)
+    const merged = groups.map(mergeLeads).filter(Boolean)
+    return { success: true, groups, merged: merged.length }
+  })
+
+  // --- Lead Merge ---
+  ipcMain.handle('leads:merge', async (_, { lead1Id, lead2Id }) => {
+    try {
+      const lead1 = (await db.select().from(leads).where(eqDrizzle(leads.id, lead1Id)).limit(1))[0]
+      const lead2 = (await db.select().from(leads).where(eqDrizzle(leads.id, lead2Id)).limit(1))[0]
+
+      if (!lead1 || !lead2) return { success: false, error: 'One or both leads not found' }
+
+      const merged = mergeLeads([lead1, lead2])
+
+      await db.update(leads).set(merged).where(eqDrizzle(leads.id, lead1.id))
+
+      await db.delete(leads).where(eqDrizzle(leads.id, lead2.id))
+
+      const queue = (global as any).jobQueue || new JobQueue()
+      await AutomationService.handleNewLead(lead1.id, queue)
+
+      return { success: true, mergedId: lead1.id, deletedId: lead2.id }
+    } catch (e: any) {
+      console.error('leads:merge error:', e)
+      return { success: false, error: String(e.message || e) }
+    }
+  })
+
+  // --- Email Validation ---
+  ipcMain.handle('leads:validateEmails', async (_, { leadIds }) => {
+    try {
+      const { verifyEmail } = await import('../services/email-verification')
+      const allLeads = await db.select().from(leads)
+      const targetLeads = leadIds?.length
+        ? allLeads.filter((l) => leadIds.includes(l.id))
+        : allLeads.filter((l) => l.email)
+
+      const results: Array<{ leadId: string; email: string; valid: boolean; reason: string }> = []
+      for (const lead of targetLeads) {
+        if (!lead.email) continue
+        const res = await verifyEmail(lead.email)
+        results.push({ leadId: lead.id, email: lead.email, valid: res.valid, reason: res.reason })
+      }
+
+      return { success: true, results }
+    } catch (e: any) {
+      console.error('leads:validateEmails error:', e)
+      return { success: false, error: String(e.message || e) }
+    }
   })
 }

@@ -1,13 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import {
-  Calendar,
-  Clock,
-  Globe,
-  Plus,
-  Trash2,
-  CheckCircle2,
-  Link as LinkIcon
-} from 'lucide-react'
+import { Calendar, Clock, Globe, Plus, Trash2, CheckCircle2, Link as LinkIcon } from 'lucide-react'
 
 interface AvailabilitySlot {
   id: string
@@ -28,7 +20,15 @@ interface Booking {
 }
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
-const TIMEZONES = ['UTC', 'America/New_York', 'America/Los_Angeles', 'Europe/London', 'Europe/Berlin', 'Asia/Dubai', 'Asia/Singapore']
+const TIMEZONES = [
+  'UTC',
+  'America/New_York',
+  'America/Los_Angeles',
+  'Europe/London',
+  'Europe/Berlin',
+  'Asia/Dubai',
+  'Asia/Singapore'
+]
 
 const SLOTS_KEY = 'arix-calendar-slots'
 const BOOKINGS_KEY = 'arix-calendar-bookings'
@@ -79,7 +79,8 @@ export const CalendarPanel: React.FC = () => {
   }
 
   const createBooking = () => {
-    if (!bookingForm.leadName || !bookingForm.email || !bookingForm.date || !bookingForm.time) return
+    if (!bookingForm.leadName || !bookingForm.email || !bookingForm.date || !bookingForm.time)
+      return
     const booking: Booking = {
       id: `book-${Date.now()}`,
       leadName: bookingForm.leadName,

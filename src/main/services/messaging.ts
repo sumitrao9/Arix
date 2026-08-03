@@ -69,7 +69,7 @@ function getSmsConfig(): SmsConfig {
 }
 
 function getWhatsAppConfig(): WhatsAppConfig {
-  return (store.get('messaging.whatsapp') as WhatsAppConfig || { provider: 'none', enabled: false })
+  return (store.get('messaging.whatsapp') as WhatsAppConfig) || { provider: 'none', enabled: false }
 }
 
 export function createTemplate(options: {
@@ -96,7 +96,7 @@ export function createTemplate(options: {
 
 export function extractVariables(text: string): string[] {
   const matches = text.match(/\{\{(\w+)\}\}/g) || []
-  return [...new Set(matches.map(m => m.replace(/[{}]/g, '')))]
+  return [...new Set(matches.map((m) => m.replace(/[{}]/g, '')))]
 }
 
 export function interpolateTemplate(template: string, data: Record<string, any>): string {
@@ -106,7 +106,7 @@ export function interpolateTemplate(template: string, data: Record<string, any>)
 export async function saveTemplate(template: MessageTemplate): Promise<boolean> {
   try {
     const templates = getTemplates()
-    const existingIndex = templates.findIndex(t => t.id === template.id)
+    const existingIndex = templates.findIndex((t) => t.id === template.id)
     if (existingIndex >= 0) templates[existingIndex] = template
     else templates.push(template)
     store.set('messaging.templates', templates)
@@ -122,16 +122,16 @@ export function getTemplates(): MessageTemplate[] {
 }
 
 export function getTemplate(templateId: string): MessageTemplate | undefined {
-  return getTemplates().find(t => t.id === templateId)
+  return getTemplates().find((t) => t.id === templateId)
 }
 
 export function getTemplatesByChannel(channel: MessageChannel): MessageTemplate[] {
-  return getTemplates().filter(t => t.channel === channel && t.active)
+  return getTemplates().filter((t) => t.channel === channel && t.active)
 }
 
 export async function deleteTemplate(templateId: string): Promise<boolean> {
   try {
-    const templates = getTemplates().filter(t => t.id !== templateId)
+    const templates = getTemplates().filter((t) => t.id !== templateId)
     store.set('messaging.templates', templates)
     return true
   } catch {
@@ -170,11 +170,22 @@ export async function sendSms(
 
   try {
     if (config.provider === 'twilio') {
-      const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${config.accountSid}/Messages.json`, {
-        method: 'POST',
-        headers: { Authorization: 'Basic ' + Buffer.from(`${config.accountSid}:${config.authToken}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ To: to, From: options.from || config.phoneNumber || '', Body: body })
-      })
+      const response = await fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${config.accountSid}/Messages.json`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization:
+              'Basic ' + Buffer.from(`${config.accountSid}:${config.authToken}`).toString('base64'),
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          body: new URLSearchParams({
+            To: to,
+            From: options.from || config.phoneNumber || '',
+            Body: body
+          })
+        }
+      )
 
       if (response.ok) {
         const result = await response.json()
@@ -227,11 +238,22 @@ export async function sendWhatsApp(
 
   try {
     if (config.provider === 'twilio') {
-      const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${config.accountSid}/Messages.json`, {
-        method: 'POST',
-        headers: { Authorization: 'Basic ' + Buffer.from(`${config.accountSid}:${config.authToken}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({ To: `whatsapp:${to}`, From: `whatsapp:${options.from || config.phoneNumber || ''}`, Body: body })
-      })
+      const response = await fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${config.accountSid}/Messages.json`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization:
+              'Basic ' + Buffer.from(`${config.accountSid}:${config.authToken}`).toString('base64'),
+            'Content-Type': 'application/x-www-form-urlencoded'
+          },
+          body: new URLSearchParams({
+            To: `whatsapp:${to}`,
+            From: `whatsapp:${options.from || config.phoneNumber || ''}`,
+            Body: body
+          })
+        }
+      )
 
       if (response.ok) {
         const result = await response.json()
@@ -263,7 +285,12 @@ export async function sendMessage(
   return sendSms(to, body, options)
 }
 
-export async function optIn(phone: string, channel: MessageChannel, source: string, ipAddress?: string): Promise<OptInStatus> {
+export async function optIn(
+  phone: string,
+  channel: MessageChannel,
+  source: string,
+  ipAddress?: string
+): Promise<OptInStatus> {
   const status: OptInStatus = {
     phone,
     channel,
@@ -276,7 +303,11 @@ export async function optIn(phone: string, channel: MessageChannel, source: stri
   return status
 }
 
-export async function optOut(phone: string, channel: MessageChannel, reason?: string): Promise<OptInStatus> {
+export async function optOut(
+  phone: string,
+  channel: MessageChannel,
+  reason?: string
+): Promise<OptInStatus> {
   const existing = store.get(`optin:${phone}:${channel}`) as OptInStatus | undefined
   const status: OptInStatus = {
     phone,
@@ -368,19 +399,24 @@ export async function getMessagingStats(): Promise<{
     }
   }
 
-  const totalSent = messages.filter(m => m.status === 'sent' || m.status === 'delivered' || m.status === 'read').length
-  const totalDelivered = messages.filter(m => m.status === 'delivered' || m.status === 'read').length
-  const totalRead = messages.filter(m => m.status === 'read').length
-  const totalFailed = messages.filter(m => m.status === 'failed').length
-  const totalOptedOut = messages.filter(m => m.optedOut).length
+  const totalSent = messages.filter(
+    (m) => m.status === 'sent' || m.status === 'delivered' || m.status === 'read'
+  ).length
+  const totalDelivered = messages.filter(
+    (m) => m.status === 'delivered' || m.status === 'read'
+  ).length
+  const totalRead = messages.filter((m) => m.status === 'read').length
+  const totalFailed = messages.filter((m) => m.status === 'failed').length
+  const totalOptedOut = messages.filter((m) => m.optedOut).length
 
   const byChannel = {
     sms: { sent: 0, delivered: 0, failed: 0 },
     whatsapp: { sent: 0, delivered: 0, failed: 0 }
   } as Record<MessageChannel, { sent: number; delivered: number; failed: number }>
 
-  messages.forEach(m => {
-    if (m.status === 'sent' || m.status === 'delivered' || m.status === 'read') byChannel[m.channel].sent++
+  messages.forEach((m) => {
+    if (m.status === 'sent' || m.status === 'delivered' || m.status === 'read')
+      byChannel[m.channel].sent++
     if (m.status === 'delivered' || m.status === 'read') byChannel[m.channel].delivered++
     if (m.status === 'failed') byChannel[m.channel].failed++
   })
@@ -400,7 +436,10 @@ export async function getMessagingStats(): Promise<{
   }
 }
 
-export async function getOptInStatus(phone: string, channel: MessageChannel): Promise<OptInStatus | null> {
+export async function getOptInStatus(
+  phone: string,
+  channel: MessageChannel
+): Promise<OptInStatus | null> {
   try {
     return (store.get(`optin:${phone}:${channel}`) as OptInStatus) || null
   } catch {

@@ -146,10 +146,30 @@ export const ContractsPanel: React.FC = () => {
         }}
       >
         {[
-          { label: 'MRR', value: `$${metrics.mrr.toFixed(0)}`, icon: <DollarSign size={14} />, color: '#22c55e' },
-          { label: 'ARR', value: `$${metrics.arr.toFixed(0)}`, icon: <TrendingUp size={14} />, color: '#3b82f6' },
-          { label: 'Churn Rate', value: `${metrics.churnRate.toFixed(1)}%`, icon: <AlertTriangle size={14} />, color: '#f59e0b' },
-          { label: 'Expansion', value: `$${metrics.expansionRevenue.toFixed(0)}`, icon: <TrendingUp size={14} />, color: '#a855f7' }
+          {
+            label: 'MRR',
+            value: `$${metrics.mrr.toFixed(0)}`,
+            icon: <DollarSign size={14} />,
+            color: '#22c55e'
+          },
+          {
+            label: 'ARR',
+            value: `$${metrics.arr.toFixed(0)}`,
+            icon: <TrendingUp size={14} />,
+            color: '#3b82f6'
+          },
+          {
+            label: 'Churn Rate',
+            value: `${metrics.churnRate.toFixed(1)}%`,
+            icon: <AlertTriangle size={14} />,
+            color: '#f59e0b'
+          },
+          {
+            label: 'Expansion',
+            value: `$${metrics.expansionRevenue.toFixed(0)}`,
+            icon: <TrendingUp size={14} />,
+            color: '#a855f7'
+          }
         ].map((stat) => (
           <div
             key={stat.label}
@@ -165,7 +185,9 @@ export const ContractsPanel: React.FC = () => {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: stat.color }}>
               {stat.icon}
-              <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>{stat.label}</span>
+              <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                {stat.label}
+              </span>
             </div>
             <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
               {stat.value}

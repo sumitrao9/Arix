@@ -152,7 +152,9 @@ export class HeadlessBrowserManager {
     if (!tab) return
     try {
       ;(tab.webContents as any).destroy()
-    } catch {}
+    } catch (e) {
+      console.error(`[HeadlessMode] Failed to destroy tab ${tabId}:`, e)
+    }
     this.tabs.delete(tabId)
   }
 

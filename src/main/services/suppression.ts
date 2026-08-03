@@ -32,24 +32,34 @@ export async function addToSuppressionList(entry: SuppressionEntry): Promise<Sup
   const createdAt = Date.now()
   const id = `supp-${createdAt}-${Math.random().toString(36).substring(2, 9)}`
 
-  const result = await db.insert(suppressionList).values({
-    id,
-    email: entry.email,
-    phone: entry.phone,
-    domain: entry.domain,
-    reason: entry.reason,
-    createdAt,
-    expiresAt: entry.expiresAt,
-    notes: entry.notes,
-    addedBy: entry.addedBy
-  }).returning()
+  const result = await db
+    .insert(suppressionList)
+    .values({
+      id,
+      email: entry.email,
+      phone: entry.phone,
+      domain: entry.domain,
+      reason: entry.reason,
+      createdAt,
+      expiresAt: entry.expiresAt,
+      notes: entry.notes,
+      addedBy: entry.addedBy
+    })
+    .returning()
 
-  return result[0]
+  return (result[0] ?? {
+    id: '',
+    email: undefined,
+    phone: undefined,
+    domain: undefined,
+    reason: 'spam',
+    createdAt: 0
+  }) as SuppressionResult
 }
 
 export async function removeFromSuppressionList(id: string): Promise<boolean> {
-  const result = await db.delete(suppressionList).where(eq(suppressionList.id, id))
-  return result.length > 0
+  const result = (await db.delete(suppressionList).where(eq(suppressionList.id, id))) as any
+  return (result as any).changes > 0
 }
 
 export async function checkSuppression(
@@ -65,19 +75,24 @@ export async function checkSuppression(
   if (conditions.length === 0) return []
 
   const now = Date.now()
-  const results = await db.select().from(suppressionList).where(and(...conditions))
+  const results = await db
+    .select()
+    .from(suppressionList)
+    .where(and(...conditions))
 
-  const activeResults = results.filter(r => !r.expiresAt || r.expiresAt > now)
+  const activeResults = results.filter((r) => !r.expiresAt || r.expiresAt > now)
 
-  return activeResults.map(r => ({
+  return activeResults.map((r) => ({
     suppressed: true,
-    reason: r.reason,
-    expiresAt: r.expiresAt,
+    reason: r.reason as any,
+    expiresAt: r.expiresAt ?? undefined,
     id: r.id
-  }))
+  })) as any
 }
 
-export async function bulkAddSuppression(entries: SuppressionEntry[]): Promise<SuppressionResult[]> {
+export async function bulkAddSuppression(
+  entries: SuppressionEntry[]
+): Promise<SuppressionResult[]> {
   const results: SuppressionResult[] = []
   for (const entry of entries) {
     const result = await addToSuppressionList(entry)
@@ -94,7 +109,9 @@ export async function bulkRemoveSuppression(ids: string[]): Promise<boolean> {
   return true
 }
 
-export async function getSuppressionStats(): Promise<{ total: number; byReason: Record<string, number>; expiringSoon: number }[]> {
+export async function getSuppressionStats(): Promise<
+  { total: number; byReason: Record<string, number>; expiringSoon: number }[]
+> {
   const allEntries = await db.select().from(suppressionList)
   const now = Date.now()
   const thirtyDaysFromNow = now + 30 * 24 * 60 * 60 * 1000
@@ -115,13 +132,13 @@ export async function getSuppressionStats(): Promise<{ total: number; byReason: 
 }
 
 export function importSuppressionFromCSV(csvContent: string): SuppressionEntry[] {
-  const lines = csvContent.split('\n').filter(l => l.trim())
-  const headers = lines[0].split(',').map(h => h.trim())
+  const lines = csvContent.split('\n').filter((l) => l.trim())
+  const headers = lines[0].split(',').map((h) => h.trim())
   const entries: SuppressionEntry[] = []
 
   for (let i = 1; i < lines.length; i++) {
     if (!lines[i]) continue
-    const values = lines[i].split(',').map(v => v.trim())
+    const values = lines[i].split(',').map((v) => v.trim())
 
     const entry: SuppressionEntry = {
       reason: (values[3] as any) || 'user_request',
@@ -142,9 +159,20 @@ export function importSuppressionFromCSV(csvContent: string): SuppressionEntry[]
 }
 
 export function exportSuppressionCSV(): string {
-  const headers = ['email', 'phone', 'domain', 'reason', 'created_at', 'expires_at', 'notes', 'added_by']
+  const headers = [
+    'email',
+    'phone',
+    'domain',
+    'reason',
+    'created_at',
+    'expires_at',
+    'notes',
+    'added_by'
+  ]
   const rows = [headers.join(',')]
-  rows.push('example@example.com,temp,example.com,user_request,1722518400000,,test user,test@test.com')
+  rows.push(
+    'example@example.com,temp,example.com,user_request,1722518400000,,test user,test@test.com'
+  )
   rows.push('spam@spam.com,,spammonitor.com,spam,1722518400000,,automated,system')
   return rows.join('\n')
 }
@@ -154,5 +182,5 @@ export async function cleanupExpiredSuppressions(): Promise<number> {
   const expired = await db
     .delete(suppressionList)
     .where(and(eq(suppressionList.expiresAt, 0), eq(suppressionList.expiresAt, now)))
-  return expired.length
+  return expired.changes
 }

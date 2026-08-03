@@ -9,7 +9,8 @@ const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
 
 export type DocumentStatus = 'draft' | 'generated' | 'sent' | 'signed' | 'expired' | 'cancelled'
-export type DocFieldType = 'text' | 'number' | 'date' | 'currency' | 'select' | 'multiselect' | 'boolean' | 'html'
+export type DocFieldType =
+  'text' | 'number' | 'date' | 'currency' | 'select' | 'multiselect' | 'boolean' | 'html'
 
 export interface DocumentTemplate {
   id: string
@@ -102,7 +103,7 @@ export function createDocumentTemplate(options: {
 export async function saveDocumentTemplate(template: DocumentTemplate): Promise<boolean> {
   try {
     const templates = getDocumentTemplates()
-    const idx = templates.findIndex(t => t.id === template.id)
+    const idx = templates.findIndex((t) => t.id === template.id)
     if (idx >= 0) templates[idx] = template
     else templates.push(template)
     store.set('documents.templates', templates)
@@ -113,30 +114,41 @@ export async function saveDocumentTemplate(template: DocumentTemplate): Promise<
 }
 
 export function getDocumentTemplates(category?: string): DocumentTemplate[] {
-  const templates = store.get('documents.templates') as DocumentTemplate[] || []
+  const templates = (store.get('documents.templates') as DocumentTemplate[]) || []
   let filtered = templates
-  if (category) filtered = filtered.filter(t => t.category === category)
+  if (category) filtered = filtered.filter((t) => t.category === category)
   return filtered.sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
 export function getDocumentTemplate(templateId: string): DocumentTemplate | undefined {
-  return getDocumentTemplates().find(t => t.id === templateId)
+  return getDocumentTemplates().find((t) => t.id === templateId)
 }
 
 export async function deleteDocumentTemplate(templateId: string): Promise<boolean> {
   try {
-    store.set('documents.templates', getDocumentTemplates().filter(t => t.id !== templateId))
+    store.set(
+      'documents.templates',
+      getDocumentTemplates().filter((t) => t.id !== templateId)
+    )
     return true
   } catch {
     return false
   }
 }
 
-export async function generateDocument(templateId: string, leadId: string, options?: { variableOverrides?: Record<string, any>; fileName?: string; status?: DocumentStatus }): Promise<Document> {
+export async function generateDocument(
+  templateId: string,
+  leadId: string,
+  options?: { variableOverrides?: Record<string, any>; fileName?: string; status?: DocumentStatus }
+): Promise<Document> {
   const template = getDocumentTemplate(templateId)
   if (!template) throw new Error('Template not found')
 
-  const lead = await db.select().from(leads).where(eq(leads.id, leadId)).then(r => r[0])
+  const lead = await db
+    .select()
+    .from(leads)
+    .where(eq(leads.id, leadId))
+    .then((r) => r[0])
   if (!lead) throw new Error('Lead not found')
 
   const variables = {
@@ -186,20 +198,23 @@ export async function generateDocument(templateId: string, leadId: string, optio
 }
 
 export function getDocuments(leadId?: string, templateId?: string): Document[] {
-  const docs = store.get('documents.docs') as Document[] || []
+  const docs = (store.get('documents.docs') as Document[]) || []
   let filtered = docs
-  if (leadId) filtered = filtered.filter(d => d.leadId === leadId)
-  if (templateId) filtered = filtered.filter(d => d.templateId === templateId)
+  if (leadId) filtered = filtered.filter((d) => d.leadId === leadId)
+  if (templateId) filtered = filtered.filter((d) => d.templateId === templateId)
   return filtered.sort((a, b) => b.createdAt - a.createdAt)
 }
 
 export function getDocument(docId: string): Document | undefined {
-  return getDocuments().find(d => d.id === docId)
+  return getDocuments().find((d) => d.id === docId)
 }
 
-export async function updateDocumentStatus(docId: string, status: DocumentStatus): Promise<boolean> {
+export async function updateDocumentStatus(
+  docId: string,
+  status: DocumentStatus
+): Promise<boolean> {
   const docs = getDocuments()
-  const idx = docs.findIndex(d => d.id === docId)
+  const idx = docs.findIndex((d) => d.id === docId)
   if (idx < 0) return false
   docs[idx].status = status
   docs[idx].updatedAt = Date.now()
@@ -211,14 +226,22 @@ export async function updateDocumentStatus(docId: string, status: DocumentStatus
 
 export async function deleteDocument(docId: string): Promise<boolean> {
   try {
-    store.set('documents.docs', getDocuments().filter(d => d.id !== docId))
+    store.set(
+      'documents.docs',
+      getDocuments().filter((d) => d.id !== docId)
+    )
     return true
   } catch {
     return false
   }
 }
 
-export async function createSignatureRequest(documentId: string, signerEmail: string, signerName: string, options?: { reminders?: number; expirationDays?: number }): Promise<SignatureRequest> {
+export async function createSignatureRequest(
+  documentId: string,
+  signerEmail: string,
+  signerName: string,
+  options?: { reminders?: number; expirationDays?: number }
+): Promise<SignatureRequest> {
   const document = getDocument(documentId)
   if (!document) throw new Error('Document not found')
 
@@ -247,8 +270,8 @@ export async function createSignatureRequest(documentId: string, signerEmail: st
 }
 
 export function getSignatureRequests(documentId?: string): SignatureRequest[] {
-  const requests = store.get('documents.signatureRequests') as SignatureRequest[] || []
-  if (documentId) return requests.filter(r => r.documentId === documentId)
+  const requests = (store.get('documents.signatureRequests') as SignatureRequest[]) || []
+  if (documentId) return requests.filter((r) => r.documentId === documentId)
   return requests.sort((a, b) => b.createdAt - a.createdAt)
 }
 
@@ -261,7 +284,7 @@ export async function recordSignature(documentId: string, signerName: string): P
   request.updatedAt = Date.now()
 
   const requests = getSignatureRequests()
-  const idx = requests.findIndex(r => r.id === request.id)
+  const idx = requests.findIndex((r) => r.id === request.id)
   if (idx >= 0) requests[idx] = request
   store.set('documents.signatureRequests', requests)
 
@@ -295,7 +318,18 @@ export function getDefaultTemplates(): DocumentTemplate[] {
 </html>
       `,
       contentType: 'html',
-      variables: ['company', 'firstName', 'lastName', 'email', 'phone', 'website', 'date', 'total', 'terms', 'validUntil'],
+      variables: [
+        'company',
+        'firstName',
+        'lastName',
+        'email',
+        'phone',
+        'website',
+        'date',
+        'total',
+        'terms',
+        'validUntil'
+      ],
       fieldDefinitions: { total: 'currency', date: 'date', validUntil: 'date' },
       styling: { fontFamily: 'Arial', fontSize: '14px', color: '#333' },
       footer: '&copy; {{date}} Your Company. All rights reserved.',
@@ -349,7 +383,17 @@ export function getDefaultTemplates(): DocumentTemplate[] {
 </html>
       `,
       contentType: 'html',
-      variables: ['company', 'address', 'date', 'dueDate', 'item1', 'qty1', 'price1', 'total1', 'grandTotal'],
+      variables: [
+        'company',
+        'address',
+        'date',
+        'dueDate',
+        'item1',
+        'qty1',
+        'price1',
+        'total1',
+        'grandTotal'
+      ],
       fieldDefinitions: { date: 'date', dueDate: 'date', grandTotal: 'currency' },
       styling: { fontFamily: 'Helvetica', fontSize: '14px', color: '#333' },
       isPublic: true
@@ -384,17 +428,22 @@ export async function getDocStats(): Promise<{
   const byCategory: Record<string, number> = {}
   const byStatus: Record<string, number> = {}
 
-  templates.forEach(t => { byCategory[t.category] = (byCategory[t.category] || 0) + 1 })
-  docs.forEach(d => { byStatus[d.status] = (byStatus[d.status] || 0) + 1 })
+  templates.forEach((t) => {
+    byCategory[t.category] = (byCategory[t.category] || 0) + 1
+  })
+  docs.forEach((d) => {
+    byStatus[d.status] = (byStatus[d.status] || 0) + 1
+  })
 
   return {
     totalTemplates: templates.length,
     totalDocuments: docs.length,
-    sentDocuments: docs.filter(d => d.status === 'sent').length,
-    signedDocuments: docs.filter(d => d.status === 'signed').length,
+    sentDocuments: docs.filter((d) => d.status === 'sent').length,
+    signedDocuments: docs.filter((d) => d.status === 'signed').length,
     byCategory,
     byStatus,
-    pendingSignatures: signatures.filter(s => s.status === 'sent' || s.status === 'pending').length,
-    monthlyGenerated: docs.filter(d => d.createdAt >= monthStart).length
+    pendingSignatures: signatures.filter((s) => s.status === 'sent' || s.status === 'pending')
+      .length,
+    monthlyGenerated: docs.filter((d) => d.createdAt >= monthStart).length
   }
 }

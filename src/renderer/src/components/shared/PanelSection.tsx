@@ -5,9 +5,16 @@ interface PanelSectionProps {
   icon?: React.ReactNode
   children?: React.ReactNode
   marginBottom?: boolean
+  style?: React.CSSProperties
 }
 
-export const PanelSection: React.FC<PanelSectionProps> = ({ title, icon, children, marginBottom = true }) => (
+export const PanelSection: React.FC<PanelSectionProps> = ({
+  title,
+  icon,
+  children,
+  marginBottom = true,
+  style
+}) => (
   <div
     style={{
       background: 'var(--arix-bg-surface)',
@@ -15,7 +22,8 @@ export const PanelSection: React.FC<PanelSectionProps> = ({ title, icon, childre
       padding: 14,
       border: '1px solid var(--arix-border)',
       transition: 'border-color 0.2s ease, background 0.2s ease',
-      marginBottom: marginBottom ? 16 : 0
+      marginBottom: marginBottom ? 16 : 0,
+      ...style
     }}
     onMouseOver={(e) => {
       e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'

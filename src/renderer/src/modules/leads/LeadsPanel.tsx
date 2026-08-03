@@ -25,6 +25,7 @@ import { SkeletonRows } from '../../components/shared/Skeleton'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { ScoreGauge } from '../../components/shared/ScoreGauge'
 import { Users } from 'lucide-react'
+import { InlineValidation, ProgressOverlay } from '../../modules/feedback'
 
 export const LeadsPanel: React.FC = () => {
   const [leads, setLeads] = useState<any[]>([])
@@ -35,6 +36,10 @@ export const LeadsPanel: React.FC = () => {
   const [isCapturingScreenshot, setIsCapturingScreenshot] = useState(false)
 
   const [leadTimelineEmails, setLeadTimelineEmails] = useState<any[]>([])
+
+  // Feedback component state
+  const [emailValidation, setEmailValidation] = useState<'idle' | 'valid' | 'invalid'>('idle')
+  const [bulkValidationProgress, setBulkValidationProgress] = useState(false)
 
   const handleCaptureScreenshot = async () => {
     if (!selectedLead || !selectedLead.website) return
@@ -824,6 +829,7 @@ export const LeadsPanel: React.FC = () => {
                 toast.error('Select leads using checkboxes first to validate emails.')
                 return
               }
+              setBulkValidationProgress(true)
               const loadId = toast.loading('Running bulk MX DNS lookup validations...')
               try {
                 // @ts-ignore
@@ -842,6 +848,8 @@ export const LeadsPanel: React.FC = () => {
                 }
               } catch (e: any) {
                 toast.error('Error during validation: ' + e.message, { id: loadId })
+              } finally {
+                setBulkValidationProgress(false)
               }
             }}
             style={{
@@ -2247,7 +2255,16 @@ export const LeadsPanel: React.FC = () => {
                   <input
                     type="email"
                     value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
+                    onChange={(e) => {
+                      setNewEmail(e.target.value)
+                      if (e.target.value && e.target.value.includes('@')) {
+                        setEmailValidation('valid')
+                      } else if (e.target.value) {
+                        setEmailValidation('invalid')
+                      } else {
+                        setEmailValidation('idle')
+                      }
+                    }}
                     style={{
                       padding: '8px 12px',
                       borderRadius: 6,
@@ -2257,6 +2274,16 @@ export const LeadsPanel: React.FC = () => {
                       fontSize: 12,
                       outline: 'none'
                     }}
+                  />
+                  <InlineValidation
+                    state={emailValidation}
+                    message={
+                      emailValidation === 'valid'
+                        ? 'Looks good'
+                        : emailValidation === 'invalid'
+                          ? 'Enter a valid email address'
+                          : undefined
+                    }
                   />
                 </div>
               </div>
@@ -2303,6 +2330,13 @@ export const LeadsPanel: React.FC = () => {
           </div>
         </div>
       )}
+      <ProgressOverlay
+        visible={bulkValidationProgress}
+        title="Validating emails..."
+        message="Running MX DNS lookups on selected leads. This may take a few moments."
+        indeterminate
+        onCancel={() => setBulkValidationProgress(false)}
+      />
     </div>
   )
 }

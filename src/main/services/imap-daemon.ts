@@ -44,7 +44,9 @@ export class ImapIdleDaemon extends EventEmitter {
     for (const [accountId, client] of this.activeStreams) {
       try {
         await client.logout()
-      } catch {}
+      } catch (e) {
+        console.error(`[IMAP Daemon] Logout failed for ${accountId}:`, e)
+      }
     }
     this.activeStreams.clear()
   }
@@ -162,7 +164,9 @@ export class ImapIdleDaemon extends EventEmitter {
           try {
             const { content } = await client.download(msg.uid, undefined, { uid: true })
             bodyText = await this.streamToString(content, 20000)
-          } catch {}
+          } catch (e) {
+            console.error(`[IMAP Daemon] Failed to download message ${msg.uid}:`, e)
+          }
 
           const toEnvelope = msg.envelope?.to?.[0]
           parsedMessages.push({
@@ -278,7 +282,9 @@ export class ImapIdleDaemon extends EventEmitter {
                 createdAt: Date.now()
               })
               .run()
-          } catch {}
+          } catch (e) {
+            console.error('[IMAP Daemon] Failed to insert blacklist entry:', e)
+          }
         }
         db.update(leads).set(fields).where(eq(leads.id, lead.id)).run()
       }

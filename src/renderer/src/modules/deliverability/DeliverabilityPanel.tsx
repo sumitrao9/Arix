@@ -374,7 +374,14 @@ export const DeliverabilityPanel: React.FC = () => {
                     {w.status}
                   </span>
                 </div>
-                <div style={{ display: 'flex', gap: 16, fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 16,
+                    fontSize: 10,
+                    color: 'var(--arix-text-secondary)'
+                  }}
+                >
                   <span>Day {w.day}/30</span>
                   <span>Sent: {w.sent}</span>
                   <span>Opened: {w.opened}</span>
@@ -460,7 +467,8 @@ export const DeliverabilityPanel: React.FC = () => {
                     fontSize: 10,
                     padding: '2px 8px',
                     borderRadius: 4,
-                    background: bounce.type === 'hard' ? 'rgba(239,68,68,0.15)' : 'rgba(245,158,11,0.15)',
+                    background:
+                      bounce.type === 'hard' ? 'rgba(239,68,68,0.15)' : 'rgba(245,158,11,0.15)',
                     color: bounce.type === 'hard' ? '#ef4444' : '#f59e0b',
                     textTransform: 'capitalize'
                   }}

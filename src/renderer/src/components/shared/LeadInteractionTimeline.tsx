@@ -45,7 +45,11 @@ export const LeadInteractionTimeline: React.FC<LeadInteractionTimelineProps> = (
 
   const formatDate = (ts: number) => {
     const d = new Date(ts)
-    return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    return (
+      d.toLocaleDateString() +
+      ' ' +
+      d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    )
   }
 
   return (

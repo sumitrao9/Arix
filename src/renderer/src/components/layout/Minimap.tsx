@@ -6,11 +6,7 @@ interface MinimapProps {
   onZoomChange?: (zoom: number) => void
 }
 
-export const Minimap: React.FC<MinimapProps> = ({
-  enabled = false,
-  zoom = 1,
-  onZoomChange
-}) => {
+export const Minimap: React.FC<MinimapProps> = ({ enabled = false, zoom = 1, onZoomChange }) => {
   const [isOpen, setIsOpen] = useState(false)
   const [viewportRect, setViewportRect] = useState({ x: 0, y: 0, width: 0, height: 0 })
 

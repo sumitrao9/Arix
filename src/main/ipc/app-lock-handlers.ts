@@ -2,12 +2,7 @@ import { ipcMain } from 'electron'
 import { AppLockService } from '../services/app-lock'
 
 export function setupAppLockHandlers(container: any, db: any, store: any) {
-  const ALL_CHANNELS = [
-    'appLock:isEnabled',
-    'appLock:setup',
-    'appLock:validate',
-    'appLock:disable'
-  ]
+  const ALL_CHANNELS = ['appLock:isEnabled', 'appLock:setup', 'appLock:validate', 'appLock:disable']
 
   for (const ch of ALL_CHANNELS) {
     try {

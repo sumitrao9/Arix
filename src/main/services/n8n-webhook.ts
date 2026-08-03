@@ -21,11 +21,7 @@ interface N8nCompletePayload {
   outputData?: Record<string, any>
 }
 
-export function handleN8nWebhook(
-  req: IncomingMessage,
-  res: ServerResponse,
-  url: string
-): boolean {
+export function handleN8nWebhook(req: IncomingMessage, res: ServerResponse, url: string): boolean {
   if (url === '/webhook/n8n/trigger' && req.method === 'POST') {
     handleN8nTrigger(req, res)
     return true
@@ -56,7 +52,10 @@ async function handleN8nTrigger(req: IncomingMessage, res: ServerResponse): Prom
       return
     }
 
-    const workflow = await db.select().from(workflows).where(eq(workflows.id, payload.workflowId))[0]
+    const workflow = await db
+      .select()
+      .from(workflows)
+      .where(eq(workflows.id, payload.workflowId))[0]
     if (!workflow) {
       res.writeHead(404, { 'Content-Type': 'application/json' })
       res.end(JSON.stringify({ error: 'Workflow not found' }))
@@ -103,11 +102,14 @@ async function handleN8nComplete(req: IncomingMessage, res: ServerResponse): Pro
       return
     }
 
-    await db.update(workflowExecutions).set({
-      status: payload.status || 'completed',
-      contextJson: JSON.stringify(payload.outputData || {}),
-      endTime: Date.now()
-    }).where(eq(workflowExecutions.id, payload.executionId))
+    await db
+      .update(workflowExecutions)
+      .set({
+        status: payload.status || 'completed',
+        contextJson: JSON.stringify(payload.outputData || {}),
+        endTime: Date.now()
+      })
+      .where(eq(workflowExecutions.id, payload.executionId))
 
     store.delete(`n8n:execution:${payload.executionId}`)
 
@@ -120,9 +122,16 @@ async function handleN8nComplete(req: IncomingMessage, res: ServerResponse): Pro
   }
 }
 
-async function handleN8nStatus(executionId: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+async function handleN8nStatus(
+  executionId: string,
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<void> {
   try {
-    const execution = await db.select().from(workflowExecutions).where(eq(workflowExecutions.id, executionId))[0]
+    const execution = await db
+      .select()
+      .from(workflowExecutions)
+      .where(eq(workflowExecutions.id, executionId))[0]
 
     if (!execution) {
       res.writeHead(404, { 'Content-Type': 'application/json' })
@@ -131,15 +140,17 @@ async function handleN8nStatus(executionId: string, req: IncomingMessage, res: S
     }
 
     res.writeHead(200, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify({
-      id: execution.id,
-      workflowId: execution.workflowId,
-      status: execution.status,
-      trigger: execution.triggeredBy,
-      startTime: execution.startTime,
-      endTime: execution.endTime,
-      outputData: execution.contextJson
-    }))
+    res.end(
+      JSON.stringify({
+        id: execution.id,
+        workflowId: execution.workflowId,
+        status: execution.status,
+        trigger: execution.triggeredBy,
+        startTime: execution.startTime,
+        endTime: execution.endTime,
+        outputData: execution.contextJson
+      })
+    )
   } catch (err: any) {
     log.error('[n8n-webhook] Status error:', err.message)
     res.writeHead(500, { 'Content-Type': 'application/json' })
@@ -150,7 +161,9 @@ async function handleN8nStatus(executionId: string, req: IncomingMessage, res: S
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
     let data = ''
-    req.on('data', (chunk) => { data += chunk })
+    req.on('data', (chunk) => {
+      data += chunk
+    })
     req.on('end', () => resolve(data))
     req.on('error', reject)
   })

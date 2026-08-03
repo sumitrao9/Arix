@@ -23,6 +23,7 @@ export interface SendMailParams {
   inReplyTo?: string
   references?: string
   fromName?: string
+  templateId?: string
 }
 
 export interface SendResult {
@@ -83,7 +84,41 @@ export class MailEngine extends EventEmitter {
             blacklisted: true
           }
         }
-      } catch {}
+      } catch (e) {
+        console.error('[MailEngine] Blacklist lookup failed:', e)
+      }
+    }
+
+    // ─── Suppression list check (email / domain / phone) ─────────────────────
+    try {
+      const { checkSuppression } = await import('./suppression')
+      const domain = mail.to.includes('@') ? mail.to.split('@')[1] : undefined
+      const suppression = await checkSuppression(mail.to, undefined, domain)
+      if (suppression.length > 0) {
+        const reason = suppression[0].reason
+        return {
+          ok: false,
+          error: `Send refused: recipient is on suppression list (${reason})`,
+          blacklisted: true
+        }
+      }
+    } catch (e) {
+      console.error('[MailEngine] Suppression check failed:', e)
+    }
+
+    // ─── Spam score pre-check ──────────────────────────────────────────────────
+    try {
+      const { checkSpamScore } = await import('./spam-scorer')
+      const spamResult = checkSpamScore(mail.to, mail.subject, mail.body)
+      if (spamResult.score >= 80) {
+        return {
+          ok: false,
+          error: `Send refused: spam score too high (${spamResult.score}/${spamResult.grade})`,
+          warning: spamResult.flags.join(', ')
+        }
+      }
+    } catch (e) {
+      console.error('[MailEngine] Spam score check failed:', e)
     }
 
     const count = this._dailyCount(account)
@@ -128,7 +163,13 @@ export class MailEngine extends EventEmitter {
             maxDelayMs: 30000,
             onRetry: ({ attempt, delay, error }) => {
               this.emit('send:retry', { accountId, mail, attempt, delay, error: error.message })
-              eventBus.publish('mail:send:retry', { accountId, mail, attempt, delay, error: error.message })
+              eventBus.publish('mail:send:retry', {
+                accountId,
+                mail,
+                attempt,
+                delay,
+                error: error.message
+              })
             }
           }
         )
@@ -148,8 +189,8 @@ export class MailEngine extends EventEmitter {
           .where(eq(emailAccounts.id, accountId))
           .run()
       }
-       this.emit('send:failed', { accountId, mail, error: result.error })
-       eventBus.publish('mail:send:failed', { accountId, mail, error: result.error })
+      this.emit('send:failed', { accountId, mail, error: result.error })
+      eventBus.publish('mail:send:failed', { accountId, mail, error: result.error })
       return result
     }
 
@@ -199,6 +240,26 @@ export class MailEngine extends EventEmitter {
           at: Date.now()
         })
         .run()
+
+      // ─── Post-send hooks: template analytics & read receipts ─────────────────
+      try {
+        const messageId = result.messageId || `msg-${Date.now()}`
+        const threadIdLocal = mail.inReplyTo
+          ? `thread_${mail.inReplyTo}`
+          : `thread_${result.messageId || Date.now()}`
+
+        if (mail.templateId) {
+          const { recordTemplateSent } = await import('./template-analytics')
+          await recordTemplateSent(mail.templateId)
+        }
+
+        if (mail.leadId) {
+          const { requestReadReceipt } = await import('./read-receipts')
+          await requestReadReceipt(messageId, threadIdLocal, accountId, mail.to, mail.leadId)
+        }
+      } catch (e) {
+        console.error('[MailEngine] Post-send analytics hook failed:', e)
+      }
     }
 
     const newCount =
@@ -211,8 +272,8 @@ export class MailEngine extends EventEmitter {
       result.warning = `You've sent ${newCount} emails today on ${account.email}. Approaching today's limit (${limit}${limit < SEND_HARD_STOP_AT ? ', still ramping up' : ''}).`
     }
 
-     this.emit('send:success', { accountId, mail, result })
-     eventBus.publish('mail:send:success', { accountId, mail, result })
+    this.emit('send:success', { accountId, mail, result })
+    eventBus.publish('mail:send:success', { accountId, mail, result })
     return result
   }
 
@@ -248,13 +309,15 @@ export class MailEngine extends EventEmitter {
         this.log('warn', `Throttling sync for ${account.email}: running on battery power`)
         return true
       }
-    } catch {}
+    } catch (e) {
+      console.error('[MailEngine] Battery check failed:', e)
+    }
     return false
   }
 
   private log(level: string, message: string): void {
-     this.emit('log', { level, message, at: new Date().toISOString() })
-     eventBus.publish('mail:log', { level, message, at: new Date().toISOString() })
+    this.emit('log', { level, message, at: new Date().toISOString() })
+    eventBus.publish('mail:log', { level, message, at: new Date().toISOString() })
   }
 
   async syncAccount(
@@ -280,7 +343,7 @@ export class MailEngine extends EventEmitter {
           maxDelayMs: 15000,
           onRetry: ({ attempt, delay, error }) => {
             this.emit('sync:retry', { accountId, attempt, delay, error: error.message })
-       eventBus.publish('mail:sync:retry', { accountId, attempt, delay, error: error.message })
+            eventBus.publish('mail:sync:retry', { accountId, attempt, delay, error: error.message })
           }
         })
       )
@@ -386,7 +449,9 @@ export class MailEngine extends EventEmitter {
                   })
                   .run()
               }
-            } catch {}
+            } catch (e) {
+              console.error('[MailEngine] Failed to insert blacklist entry:', e)
+            }
           } else if (REPLY_UPGRADE_FROM.has(lead.status)) {
             fields.status = 'Replied'
           }
@@ -405,7 +470,9 @@ export class MailEngine extends EventEmitter {
                 snippet: message.snippet
               })
             }
-          } catch {}
+          } catch (e) {
+            console.error('[MailEngine] Failed to emit lead:replied event:', e)
+          }
 
           addressToLead.delete(message.fromAddr)
         }
@@ -420,7 +487,7 @@ export class MailEngine extends EventEmitter {
           at: message.at
         })
         this.emit('message:received', inboundMessages[inboundMessages.length - 1])
-       eventBus.publish('mail:message:received', inboundMessages[inboundMessages.length - 1])
+        eventBus.publish('mail:message:received', inboundMessages[inboundMessages.length - 1])
       }
     }
 
@@ -431,8 +498,8 @@ export class MailEngine extends EventEmitter {
         .run()
     }
 
-     this.emit('account:status', { accountId, status: 'ok' })
-     eventBus.publish('mail:account:status', { accountId, status: 'ok' })
+    this.emit('account:status', { accountId, status: 'ok' })
+    eventBus.publish('mail:account:status', { accountId, status: 'ok' })
     return { ok: true, newMessages: inboundMessages }
   }
 

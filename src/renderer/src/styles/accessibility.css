@@ -133,11 +133,10 @@ a:focus-visible,
 /* Dyslexia-friendly font option */
 [data-font='dyslexia'] {
   --arix-font-sans:
-    'OpenDyslexic', 'Comic Sans MS', 'Chalkboard SE',
-    -apple-system, BlinkMacSystemFont, sans-serif;
+    'OpenDyslexic', 'Comic Sans MS', 'Chalkboard SE', -apple-system, BlinkMacSystemFont, sans-serif;
   --arix-letter-spacing-normal: 0.05em;
   --arix-line-height-normal: 1.8;
-  --arix-line-height-relaxed: 2.0;
+  --arix-line-height-relaxed: 2;
 }
 
 /* Dyslexia-friendly text styling */

@@ -13,6 +13,7 @@ import { db } from '../db/client'
 import { leads } from '../db/schema'
 import { eq } from 'drizzle-orm'
 import * as dns from 'dns'
+import { RateLimiter } from './rate-limiter'
 
 export interface EnrichmentResult {
   ok: boolean
@@ -63,6 +64,19 @@ export async function resolveIP(hostname: string): Promise<string> {
   })
 }
 
+// ─── Per-domain rate limiter (uses the shared RateLimiter utility) ───────────
+const domainRateLimiters = new Map<string, RateLimiter>()
+
+function getDomainRateLimiter(hostname: string): RateLimiter {
+  const key = hostname.toLowerCase()
+  let limiter = domainRateLimiters.get(key)
+  if (!limiter) {
+    limiter = new RateLimiter({ tokensPerInterval: 8, intervalMs: 1000 })
+    domainRateLimiters.set(key, limiter)
+  }
+  return limiter
+}
+
 export async function safeFetchHtml(targetUrl: string, maxRedirects = 3): Promise<string | null> {
   let currentUrl = targetUrl
   let redirectCount = 0
@@ -74,6 +88,8 @@ export async function safeFetchHtml(targetUrl: string, maxRedirects = 3): Promis
       if (isPrivateIP(ip)) {
         throw new Error(`SSRF Blocked: Unsafe IP address resolved: ${ip}`)
       }
+
+      await getDomainRateLimiter(parsedUrl.hostname).acquire(1)
 
       const controller = new AbortController()
       const timeout = setTimeout(() => controller.abort(), 5000)
@@ -165,7 +181,9 @@ export async function enrichLeadData(leadId: string): Promise<EnrichmentResult> 
       let currentHistoryNoWebsite: any[] = []
       try {
         if (lead.history) currentHistoryNoWebsite = JSON.parse(lead.history)
-      } catch {}
+      } catch (e) {
+        console.error('[Enricher] Failed to parse lead history:', e)
+      }
       const hasHistoryMessageNoWebsite = currentHistoryNoWebsite.some(
         (h) => h.event === 'Lead enriched and scored'
       )
@@ -294,7 +312,9 @@ export async function enrichLeadData(leadId: string): Promise<EnrichmentResult> 
     let currentHistory: any[] = []
     try {
       if (lead.history) currentHistory = JSON.parse(lead.history)
-    } catch {}
+    } catch (e) {
+      console.error('[Enricher] Failed to parse lead history:', e)
+    }
     const hasHistoryMessage = currentHistory.some((h) => h.event === 'Lead enriched and scored')
     if (!hasHistoryMessage) {
       currentHistory.push({ at: Date.now(), event: 'Lead enriched and scored' })

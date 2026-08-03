@@ -108,34 +108,22 @@
   ],
   "connections": {
     "Schedule Trigger": {
-      "main": [
-        [{ "node": "Calculate Touch Dates", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "Calculate Touch Dates", "type": "main", "index": 0 }]]
     },
     "Calculate Touch Dates": {
-      "main": [
-        [{ "node": "Fetch Qualified Leads", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "Fetch Qualified Leads", "type": "main", "index": 0 }]]
     },
     "Fetch Qualified Leads": {
-      "main": [
-        [{ "node": "Schedule Touch Delays", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "Schedule Touch Delays", "type": "main", "index": 0 }]]
     },
     "Schedule Touch Delays": {
-      "main": [
-        [{ "node": "Select Touch Template", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "Select Touch Template", "type": "main", "index": 0 }]]
     },
     "Select Touch Template": {
-      "main": [
-        [{ "node": "Send Drip Email", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "Send Drip Email", "type": "main", "index": 0 }]]
     },
     "Send Drip Email": {
-      "main": [
-        [{ "node": "Track Drip Touch", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "Track Drip Touch", "type": "main", "index": 0 }]]
     }
   },
   "active": false,

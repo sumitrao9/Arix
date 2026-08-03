@@ -5,13 +5,12 @@
 /* Base typography scale */
 :root {
   --arix-font-sans:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Icons',
-    'Helvetica Neue', 'Segoe UI', Roboto, sans-serif;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Icons', 'Helvetica Neue',
+    'Segoe UI', Roboto, sans-serif;
   --arix-font-mono:
-    'SF Mono', 'Fira Code', 'Cascadia Code', 'JetBrains Mono',
-    'Consolas', 'Monaco', 'Liberation Mono', monospace;
-  --arix-font-serif:
-    'Georgia', 'Times New Roman', 'Noto Serif', serif;
+    'SF Mono', 'Fira Code', 'Cascadia Code', 'JetBrains Mono', 'Consolas', 'Monaco',
+    'Liberation Mono', monospace;
+  --arix-font-serif: 'Georgia', 'Times New Roman', 'Noto Serif', serif;
 
   /* Font sizes (adjustable via --arix-font-size base) */
   --arix-font-size: 14px;
@@ -49,10 +48,8 @@
   --arix-font-size: 16px;
   --arix-line-height-normal: 1.7;
   --arix-line-height-relaxed: 1.8;
-  --arix-font-sans:
-    'Georgia', 'Noto Serif', 'Times New Roman', serif;
-  --arix-font-mono:
-    'SF Mono', 'Fira Code', 'Consolas', monospace;
+  --arix-font-sans: 'Georgia', 'Noto Serif', 'Times New Roman', serif;
+  --arix-font-mono: 'SF Mono', 'Fira Code', 'Consolas', monospace;
 }
 
 [data-reading-mode='true'] .arix-card,
@@ -135,8 +132,7 @@
 
 /* Accessibility font enhancements */
 [data-theme='high-contrast'] {
-  --arix-font-sans:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --arix-font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --arix-font-size: 16px;
   --arix-line-height-normal: 1.6;
 }

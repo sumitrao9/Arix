@@ -19,12 +19,24 @@
   width: 100%;
 }
 
-.arix-grid-cols-1 { grid-template-columns: repeat(1, 1fr); }
-.arix-grid-cols-2 { grid-template-columns: repeat(2, 1fr); }
-.arix-grid-cols-3 { grid-template-columns: repeat(3, 1fr); }
-.arix-grid-cols-4 { grid-template-columns: repeat(4, 1fr); }
-.arix-grid-cols-6 { grid-template-columns: repeat(6, 1fr); }
-.arix-grid-cols-12 { grid-template-columns: repeat(12, 1fr); }
+.arix-grid-cols-1 {
+  grid-template-columns: repeat(1, 1fr);
+}
+.arix-grid-cols-2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+.arix-grid-cols-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.arix-grid-cols-4 {
+  grid-template-columns: repeat(4, 1fr);
+}
+.arix-grid-cols-6 {
+  grid-template-columns: repeat(6, 1fr);
+}
+.arix-grid-cols-12 {
+  grid-template-columns: repeat(12, 1fr);
+}
 
 /* Auto-fit responsive grid */
 .arix-grid-auto {
@@ -62,11 +74,21 @@
 }
 
 @media (min-width: 769px) and (max-width: 1024px) {
-  .arix-grid-cols-2\@md { grid-template-columns: repeat(2, 1fr); }
-  .arix-grid-cols-3\@md { grid-template-columns: repeat(3, 1fr); }
-  .arix-grid-cols-4\@md { grid-template-columns: repeat(2, 1fr); }
-  .arix-grid-cols-6\@md { grid-template-columns: repeat(3, 1fr); }
-  .arix-grid-cols-12\@md { grid-template-columns: repeat(6, 1fr); }
+  .arix-grid-cols-2\@md {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .arix-grid-cols-3\@md {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .arix-grid-cols-4\@md {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .arix-grid-cols-6\@md {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .arix-grid-cols-12\@md {
+    grid-template-columns: repeat(6, 1fr);
+  }
 
   .arix-grid-auto\@md {
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -74,11 +96,21 @@
 }
 
 @media (min-width: 1025px) {
-  .arix-grid-cols-2\@lg { grid-template-columns: repeat(2, 1fr); }
-  .arix-grid-cols-3\@lg { grid-template-columns: repeat(3, 1fr); }
-  .arix-grid-cols-4\@lg { grid-template-columns: repeat(4, 1fr); }
-  .arix-grid-cols-6\@lg { grid-template-columns: repeat(6, 1fr); }
-  .arix-grid-cols-12\@lg { grid-template-columns: repeat(12, 1fr); }
+  .arix-grid-cols-2\@lg {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .arix-grid-cols-3\@lg {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .arix-grid-cols-4\@lg {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .arix-grid-cols-6\@lg {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .arix-grid-cols-12\@lg {
+    grid-template-columns: repeat(12, 1fr);
+  }
 
   .arix-grid-auto\@lg {
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
@@ -86,19 +118,41 @@
 }
 
 /* Grid column span utilities */
-.arix-col-span-1 { grid-column: span 1; }
-.arix-col-span-2 { grid-column: span 2; }
-.arix-col-span-3 { grid-column: span 3; }
-.arix-col-span-4 { grid-column: span 4; }
-.arix-col-span-6 { grid-column: span 6; }
-.arix-col-span-8 { grid-column: span 8; }
-.arix-col-span-12 { grid-column: span 12; }
+.arix-col-span-1 {
+  grid-column: span 1;
+}
+.arix-col-span-2 {
+  grid-column: span 2;
+}
+.arix-col-span-3 {
+  grid-column: span 3;
+}
+.arix-col-span-4 {
+  grid-column: span 4;
+}
+.arix-col-span-6 {
+  grid-column: span 6;
+}
+.arix-col-span-8 {
+  grid-column: span 8;
+}
+.arix-col-span-12 {
+  grid-column: span 12;
+}
 
 /* Grid row span utilities */
-.arix-row-span-1 { grid-row: span 1; }
-.arix-row-span-2 { grid-row: span 2; }
-.arix-row-span-3 { grid-row: span 3; }
-.arix-row-span-4 { grid-row: span 4; }
+.arix-row-span-1 {
+  grid-row: span 1;
+}
+.arix-row-span-2 {
+  grid-row: span 2;
+}
+.arix-row-span-3 {
+  grid-row: span 3;
+}
+.arix-row-span-4 {
+  grid-row: span 4;
+}
 
 /* Responsive column span */
 @media (max-width: 768px) {

@@ -7,7 +7,21 @@ import log from 'electron-log'
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
 
-export type CustomFieldType = 'text' | 'textarea' | 'email' | 'phone' | 'url' | 'number' | 'currency' | 'date' | 'datetime' | 'select' | 'multiselect' | 'checkbox' | 'radio' | 'json'
+export type CustomFieldType =
+  | 'text'
+  | 'textarea'
+  | 'email'
+  | 'phone'
+  | 'url'
+  | 'number'
+  | 'currency'
+  | 'date'
+  | 'datetime'
+  | 'select'
+  | 'multiselect'
+  | 'checkbox'
+  | 'radio'
+  | 'json'
 export type EntityType = 'lead' | 'account' | 'contact' | 'deal' | 'activity' | 'note'
 export type VisibilityScope = 'all' | 'admin' | 'manager' | 'rep' | 'owner'
 
@@ -69,7 +83,9 @@ export interface FieldValidationResult {
   errors: Array<{ field: string; message: string; code: string }>
 }
 
-export function createCustomField(options: Omit<CustomFieldDefinition, 'id' | 'createdAt' | 'updatedAt'>): CustomFieldDefinition {
+export function createCustomField(
+  options: Omit<CustomFieldDefinition, 'id' | 'createdAt' | 'updatedAt'>
+): CustomFieldDefinition {
   return {
     id: `field-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     ...options,
@@ -81,7 +97,7 @@ export function createCustomField(options: Omit<CustomFieldDefinition, 'id' | 'c
 export async function saveCustomField(field: CustomFieldDefinition): Promise<boolean> {
   try {
     const fields = getCustomFields()
-    const idx = fields.findIndex(f => f.id === field.id)
+    const idx = fields.findIndex((f) => f.id === field.id)
     if (idx >= 0) fields[idx] = field
     else fields.push(field)
     store.set('customFields.definitions', fields)
@@ -92,26 +108,33 @@ export async function saveCustomField(field: CustomFieldDefinition): Promise<boo
 }
 
 export function getCustomFields(entityType?: EntityType): CustomFieldDefinition[] {
-  const fields = store.get('customFields.definitions') as CustomFieldDefinition[] || []
-  let filtered = fields.filter(f => f.active)
-  if (entityType) filtered = filtered.filter(f => f.entityType === entityType)
+  const fields = (store.get('customFields.definitions') as CustomFieldDefinition[]) || []
+  let filtered = fields.filter((f) => f.active)
+  if (entityType) filtered = filtered.filter((f) => f.entityType === entityType)
   return filtered.sort((a, b) => a.display.order - b.display.order)
 }
 
 export function getCustomField(fieldId: string): CustomFieldDefinition | undefined {
-  return (store.get('customFields.definitions') as CustomFieldDefinition[] || []).find(f => f.id === fieldId)
+  return ((store.get('customFields.definitions') as CustomFieldDefinition[]) || []).find(
+    (f) => f.id === fieldId
+  )
 }
 
 export async function deleteCustomField(fieldId: string): Promise<boolean> {
   try {
-    const fields = (store.get('customFields.definitions') as CustomFieldDefinition[] || []).filter(f => f.id !== fieldId)
+    const fields = (
+      (store.get('customFields.definitions') as CustomFieldDefinition[]) || []
+    ).filter((f) => f.id !== fieldId)
     store.set('customFields.definitions', fields)
     const allLeads = await db.select().from(leads).all()
     for (const lead of allLeads) {
       if (lead.customFields) {
         const cf = JSON.parse(lead.customFields)
         delete cf[fieldId]
-        await db.update(leads).set({ customFields: JSON.stringify(cf), updatedAt: Date.now() }).where(eq(leads.id, lead.id))
+        await db
+          .update(leads)
+          .set({ customFields: JSON.stringify(cf), updatedAt: Date.now() })
+          .where(eq(leads.id, lead.id))
       }
     }
     return true
@@ -120,34 +143,75 @@ export async function deleteCustomField(fieldId: string): Promise<boolean> {
   }
 }
 
-export async function setCustomFieldValue(entityType: EntityType, entityId: string, fieldId: string, rawValue: any, role: string = 'rep'): Promise<FieldValidationResult> {
+export async function setCustomFieldValue(
+  entityType: EntityType,
+  entityId: string,
+  fieldId: string,
+  rawValue: any,
+  role: string = 'rep'
+): Promise<FieldValidationResult> {
   const field = getCustomField(fieldId)
-  if (!field) return { valid: false, value: null, errors: [{ field: fieldId, message: 'Field not found', code: 'NOT_FOUND' }] }
+  if (!field)
+    return {
+      valid: false,
+      value: null,
+      errors: [{ field: fieldId, message: 'Field not found', code: 'NOT_FOUND' }]
+    }
 
   if (!canEditField(field, role)) {
-    return { valid: false, value: null, errors: [{ field: fieldId, message: 'Insufficient permissions', code: 'FORBIDDEN' }] }
+    return {
+      valid: false,
+      value: null,
+      errors: [{ field: fieldId, message: 'Insufficient permissions', code: 'FORBIDDEN' }]
+    }
   }
 
   const validation = validateFieldValue(field, rawValue)
   if (!validation.valid) return validation
 
   const table = getEntityTable(entityType)
-  if (!table) return { valid: false, value: null, errors: [{ field: fieldId, message: 'Entity type not supported', code: 'UNSUPPORTED_ENTITY' }] }
+  if (!table)
+    return {
+      valid: false,
+      value: null,
+      errors: [{ field: fieldId, message: 'Entity type not supported', code: 'UNSUPPORTED_ENTITY' }]
+    }
 
   try {
-    const record = await db.select().from(table).where(eq(table.id, entityId)).then(r => r[0])
-    if (!record) return { valid: false, value: null, errors: [{ field: fieldId, message: 'Entity not found', code: 'NOT_FOUND' }] }
+    const record = await db
+      .select()
+      .from(table)
+      .where(eq(table.id, entityId))
+      .then((r) => r[0])
+    if (!record)
+      return {
+        valid: false,
+        value: null,
+        errors: [{ field: fieldId, message: 'Entity not found', code: 'NOT_FOUND' }]
+      }
 
-    const customFields = (record as any).customFields ? JSON.parse((record as any).customFields) : {}
+    const customFields = (record as any).customFields
+      ? JSON.parse((record as any).customFields)
+      : {}
     customFields[fieldId] = { value: validation.value, lastModified: Date.now() }
-    await db.update(table).set({ customFields: JSON.stringify(customFields), updatedAt: Date.now() }).where(eq(table.id, entityId))
+    await db
+      .update(table)
+      .set({ customFields: JSON.stringify(customFields), updatedAt: Date.now() })
+      .where(eq(table.id, entityId))
     return { valid: true, value: validation.value, errors: [] }
   } catch (err: any) {
-    return { valid: false, value: null, errors: [{ field: fieldId, message: err.message, code: 'DB_ERROR' }] }
+    return {
+      valid: false,
+      value: null,
+      errors: [{ field: fieldId, message: err.message, code: 'DB_ERROR' }]
+    }
   }
 }
 
-export function getCustomFieldValues(entityType: EntityType, entityId: string): Record<string, CustomFieldValue> {
+export function getCustomFieldValues(
+  entityType: EntityType,
+  entityId: string
+): Record<string, CustomFieldValue> {
   const fields = getCustomFields(entityType)
   const values: Record<string, CustomFieldValue> = {}
 
@@ -164,7 +228,11 @@ export function getCustomFieldValues(entityType: EntityType, entityId: string): 
   return values
 }
 
-export async function validateEntityFields(entityType: EntityType, data: Record<string, any>, role: string = 'rep'): Promise<FieldValidationResult> {
+export async function validateEntityFields(
+  entityType: EntityType,
+  data: Record<string, any>,
+  role: string = 'rep'
+): Promise<FieldValidationResult> {
   const fields = getCustomFields(entityType)
   const errors: FieldValidationResult['errors'] = []
   const validatedData: Record<string, any> = {}
@@ -181,7 +249,10 @@ export async function validateEntityFields(entityType: EntityType, data: Record<
       validatedData[field.id] = result.value
     }
 
-    if (field.validation.required && (rawValue === undefined || rawValue === null || rawValue === '')) {
+    if (
+      field.validation.required &&
+      (rawValue === undefined || rawValue === null || rawValue === '')
+    ) {
       errors.push({ field: field.label, message: `${field.label} is required`, code: 'REQUIRED' })
     }
   }
@@ -195,7 +266,7 @@ export async function getFieldSchema(entityType: EntityType): Promise<CustomFiel
 
 export async function reorderFields(entityType: EntityType, fieldIds: string[]): Promise<boolean> {
   const fields = getCustomFields(entityType)
-  const idMap = new Map(fields.map(f => [f.id, f]))
+  const idMap = new Map(fields.map((f) => [f.id, f]))
   const reordered: CustomFieldDefinition[] = []
 
   for (let i = 0; i < fieldIds.length; i++) {
@@ -206,9 +277,11 @@ export async function reorderFields(entityType: EntityType, fieldIds: string[]):
     }
   }
 
-  const remaining = fields.filter(f => !fieldIds.includes(f.id)).sort((a, b) => a.display.order - b.display.order)
-  const allFields = (store.get('customFields.definitions') as CustomFieldDefinition[] || [])
-  const otherFields = allFields.filter(f => f.entityType !== entityType)
+  const remaining = fields
+    .filter((f) => !fieldIds.includes(f.id))
+    .sort((a, b) => a.display.order - b.display.order)
+  const allFields = (store.get('customFields.definitions') as CustomFieldDefinition[]) || []
+  const otherFields = allFields.filter((f) => f.entityType !== entityType)
 
   store.set('customFields.definitions', [...otherFields, ...reordered, ...remaining])
   return true
@@ -230,11 +303,15 @@ export async function duplicateField(fieldId: string): Promise<CustomFieldDefini
 }
 
 export async function exportFieldSchema(entityType?: EntityType): Promise<CustomFieldDefinition[]> {
-  const fields = entityType ? getCustomFields(entityType) : (store.get('customFields.definitions') as CustomFieldDefinition[] || [])
+  const fields = entityType
+    ? getCustomFields(entityType)
+    : (store.get('customFields.definitions') as CustomFieldDefinition[]) || []
   return fields
 }
 
-export async function importFieldSchema(schema: CustomFieldDefinition[]): Promise<{ imported: number; skipped: number; errors: string[] }> {
+export async function importFieldSchema(
+  schema: CustomFieldDefinition[]
+): Promise<{ imported: number; skipped: number; errors: string[] }> {
   let imported = 0
   let skipped = 0
   const errors: string[] = []
@@ -279,6 +356,7 @@ export async function getDefaultFields(): Promise<CustomFieldDefinition[]> {
       ],
       validation: { required: false, unique: false },
       display: { order: 0, width: 'half', group: 'Company' },
+      visibility: { scope: 'all', roles: [], hideFromExport: false },
       system: true,
       active: true
     }),
@@ -289,6 +367,7 @@ export async function getDefaultFields(): Promise<CustomFieldDefinition[]> {
       fieldType: 'text',
       validation: { required: false, unique: false },
       display: { order: 1, width: 'half', group: 'Contact' },
+      visibility: { scope: 'all', roles: [], hideFromExport: false },
       system: true,
       active: true
     }),
@@ -306,6 +385,7 @@ export async function getDefaultFields(): Promise<CustomFieldDefinition[]> {
       ],
       validation: { required: false, unique: false },
       display: { order: 2, width: 'half', group: 'Deal' },
+      visibility: { scope: 'all', roles: [], hideFromExport: false },
       system: true,
       active: true
     }),
@@ -316,6 +396,7 @@ export async function getDefaultFields(): Promise<CustomFieldDefinition[]> {
       fieldType: 'textarea',
       validation: { required: false, maxLength: 2000, unique: false },
       display: { order: 3, width: 'full', group: 'Notes' },
+      visibility: { scope: 'all', roles: [], hideFromExport: false },
       system: true,
       active: true
     }),
@@ -326,6 +407,7 @@ export async function getDefaultFields(): Promise<CustomFieldDefinition[]> {
       fieldType: 'datetime',
       validation: { required: false, unique: false },
       display: { order: 4, width: 'half', group: 'Schedule' },
+      visibility: { scope: 'all', roles: [], hideFromExport: false },
       system: true,
       active: true
     })
@@ -342,7 +424,7 @@ export async function initDefaultFields(): Promise<void> {
 
 export function getFieldGroups(entityType: EntityType): string[] {
   const fields = getCustomFields(entityType)
-  const groups = new Set(fields.map(f => f.display.group))
+  const groups = new Set(fields.map((f) => f.display.group))
   return Array.from(groups).sort()
 }
 
@@ -355,11 +437,11 @@ export async function getCustomFieldsStats(): Promise<{
   fieldsWithValidation: number
   fieldsWithOptions: number
 }> {
-  const fields = (store.get('customFields.definitions') as CustomFieldDefinition[] || [])
+  const fields = (store.get('customFields.definitions') as CustomFieldDefinition[]) || []
   const byEntity: Record<string, number> = {}
   const byType: Record<string, number> = {}
 
-  fields.forEach(f => {
+  fields.forEach((f) => {
     byEntity[f.entityType] = (byEntity[f.entityType] || 0) + 1
     byType[f.fieldType] = (byType[f.fieldType] || 0) + 1
   })
@@ -368,10 +450,11 @@ export async function getCustomFieldsStats(): Promise<{
     totalFields: fields.length,
     byEntity,
     byType,
-    systemFields: fields.filter(f => f.system).length,
-    customFields: fields.filter(f => !f.system).length,
-    fieldsWithValidation: fields.filter(f => f.validation.required || f.validation.pattern).length,
-    fieldsWithOptions: fields.filter(f => f.options && f.options.length > 0).length
+    systemFields: fields.filter((f) => f.system).length,
+    customFields: fields.filter((f) => !f.system).length,
+    fieldsWithValidation: fields.filter((f) => f.validation.required || f.validation.pattern)
+      .length,
+    fieldsWithOptions: fields.filter((f) => f.options && f.options.length > 0).length
   }
 }
 
@@ -381,7 +464,11 @@ function validateFieldValue(field: CustomFieldDefinition, rawValue: any): FieldV
 
   if (value === undefined || value === null || value === '') {
     if (field.validation.required) {
-      return { valid: false, value: null, errors: [{ field: field.label, message: `${field.label} is required`, code: 'REQUIRED' }] }
+      return {
+        valid: false,
+        value: null,
+        errors: [{ field: field.label, message: `${field.label} is required`, code: 'REQUIRED' }]
+      }
     }
     return { valid: true, value: field.defaultValue || null, errors: [] }
   }
@@ -394,56 +481,100 @@ function validateFieldValue(field: CustomFieldDefinition, rawValue: any): FieldV
       value = String(value).toLowerCase().trim()
       break
     case 'phone':
-      value = String(value).replace(/[^\d+()-\s]/g, '').trim()
+      value = String(value)
+        .replace(/[^\d+()-\s]/g, '')
+        .trim()
       if (field.validation.pattern && !new RegExp(field.validation.pattern).test(value)) {
-        errors.push({ field: field.label, message: field.validation.patternMessage || 'Invalid phone format', code: 'INVALID_PHONE' })
+        errors.push({
+          field: field.label,
+          message: field.validation.patternMessage || 'Invalid phone format',
+          code: 'INVALID_PHONE'
+        })
       }
       break
     case 'url':
-      try { value = new URL(String(value)).toString() } catch {
+      try {
+        value = new URL(String(value)).toString()
+      } catch {
         errors.push({ field: field.label, message: 'Invalid URL format', code: 'INVALID_URL' })
       }
       break
     case 'number':
-    case 'currency':
+    case 'currency': {
       const num = Number(value)
-      if (isNaN(num)) errors.push({ field: field.label, message: 'Must be a number', code: 'INVALID_NUMBER' })
+      if (isNaN(num))
+        errors.push({ field: field.label, message: 'Must be a number', code: 'INVALID_NUMBER' })
       else {
-        if (field.validation.min !== undefined && num < field.validation.min) errors.push({ field: field.label, message: `Must be >= ${field.validation.min}`, code: 'MIN_VALUE' })
-        if (field.validation.max !== undefined && num > field.validation.max) errors.push({ field: field.label, message: `Must be <= ${field.validation.max}`, code: 'MAX_VALUE' })
+        if (field.validation.min !== undefined && num < field.validation.min)
+          errors.push({
+            field: field.label,
+            message: `Must be >= ${field.validation.min}`,
+            code: 'MIN_VALUE'
+          })
+        if (field.validation.max !== undefined && num > field.validation.max)
+          errors.push({
+            field: field.label,
+            message: `Must be <= ${field.validation.max}`,
+            code: 'MAX_VALUE'
+          })
         value = field.fieldType === 'currency' ? Math.round(num * 100) / 100 : num
       }
       break
+    }
     case 'date':
-    case 'datetime':
+    case 'datetime': {
       const d = new Date(value)
-      if (isNaN(d.getTime())) errors.push({ field: field.label, message: 'Invalid date format', code: 'INVALID_DATE' })
+      if (isNaN(d.getTime()))
+        errors.push({ field: field.label, message: 'Invalid date format', code: 'INVALID_DATE' })
       else value = d.getTime()
       break
+    }
     case 'select':
-      if (field.options && !field.options.some(o => o.value === value)) {
-        errors.push({ field: field.label, message: 'Invalid option selected', code: 'INVALID_OPTION' })
+      if (field.options && !field.options.some((o) => o.value === value)) {
+        errors.push({
+          field: field.label,
+          message: 'Invalid option selected',
+          code: 'INVALID_OPTION'
+        })
       }
       break
-    case 'multiselect':
+    case 'multiselect': {
       const arr = Array.isArray(value) ? value : [value]
       if (field.options) {
-        const invalid = arr.filter(v => !field.options!.some(o => o.value === v))
-        if (invalid.length > 0) errors.push({ field: field.label, message: `Invalid options: ${invalid.join(', ')}`, code: 'INVALID_OPTIONS' })
+        const invalid = arr.filter((v) => !field.options!.some((o) => o.value === v))
+        if (invalid.length > 0)
+          errors.push({
+            field: field.label,
+            message: `Invalid options: ${invalid.join(', ')}`,
+            code: 'INVALID_OPTIONS'
+          })
       }
       value = arr
       break
+    }
     case 'textarea':
     case 'text':
       value = String(value)
       if (field.validation.minLength && value.length < field.validation.minLength) {
-        errors.push({ field: field.label, message: `Minimum ${field.validation.minLength} characters`, code: 'MIN_LENGTH' })
+        errors.push({
+          field: field.label,
+          message: `Minimum ${field.validation.minLength} characters`,
+          code: 'MIN_LENGTH'
+        })
       }
       if (field.validation.maxLength && value.length > field.validation.maxLength) {
-        errors.push({ field: field.label, message: `Maximum ${field.validation.maxLength} characters`, code: 'MAX_LENGTH' })
+        errors.push({
+          field: field.label,
+          message: `Maximum ${field.validation.maxLength} characters`,
+          code: 'MAX_LENGTH'
+        })
       }
       if (field.validation.pattern && !new RegExp(field.validation.pattern).test(value)) {
-        errors.push({ field: field.label, message: field.validation.patternMessage || 'Invalid format', code: 'PATTERN_MISMATCH' })
+        errors.push({
+          field: field.label,
+          message: field.validation.patternMessage || 'Invalid format',
+          code: 'PATTERN_MISMATCH'
+        })
       }
       break
   }
@@ -466,7 +597,9 @@ function canViewField(field: CustomFieldDefinition, role: string): boolean {
 
 function getEntityTable(entityType: EntityType): any {
   switch (entityType) {
-    case 'lead': return leads
-    default: return null
+    case 'lead':
+      return leads
+    default:
+      return null
   }
 }

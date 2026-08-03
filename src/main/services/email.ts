@@ -1,7 +1,11 @@
+import { MailEngine } from './mail-engine'
 import nodemailer from 'nodemailer'
 import { ImapFlow } from 'imapflow'
 import { EncryptionService } from './encryption'
 import { injectTrackingIntoEmail } from './email-tracking'
+// Phase 1 fix: email.ts now references imap-smtp-provider instead of
+// duplicating smtp/imap host resolution or relying on placeholder hosts.
+import { ImapSmtpProvider } from './providers/imap-smtp-provider'
 
 export interface EmailCredentials {
   pass?: string
@@ -37,23 +41,30 @@ export class EmailService {
     email: string
     provider: string
     authType: string
-    credentials: string // Encrypted base64 JSON
+    credentials: string
+    smtpHost?: string | null
+    smtpPort?: number | null
   }) {
-    const rawCreds = EncryptionService.decrypt(account.credentials)
+    const rawCreds = EncryptionService.decrypt(account.credentials) ?? account.credentials
     const creds: EmailCredentials = JSON.parse(rawCreds)
 
-    const isGmail = account.provider === 'gmail'
-    const isOutlook = account.provider === 'outlook'
+    let host = account.smtpHost || undefined
+    let port = account.smtpPort || 587
 
-    let host = 'smtp.imap.mail' // default fallback placeholder
-    let port = 587
+    if (!host) {
+      // Use ImapSmtpProvider's shared resolution logic instead of
+      // duplicating gmail/outlook host strings or using a placeholder.
+      const resolved = ImapSmtpProvider.resolveSmtpHost(account)
+      if (resolved) {
+        host = resolved.host
+        port = resolved.port
+      }
+    }
 
-    if (isGmail) {
-      host = 'smtp.gmail.com'
-      port = 465
-    } else if (isOutlook) {
-      host = 'smtp.office365.com'
-      port = 587
+    if (!host) {
+      throw new Error(
+        `No SMTP host configured for account ${account.email}. Configure smtpHost in account settings, or use a recognized provider (gmail/outlook).`
+      )
     }
 
     const auth: any = {
@@ -73,7 +84,7 @@ export class EmailService {
     return nodemailer.createTransport({
       host,
       port,
-      secure: port === 465, // true for 465, false for 587
+      secure: port === 465,
       auth
     })
   }
@@ -105,20 +116,27 @@ export class EmailService {
     provider: string
     authType: string
     credentials: string
+    imapHost?: string | null
+    imapPort?: number | null
   }): Promise<string[]> {
-    const rawCreds = EncryptionService.decrypt(account.credentials)
+    const rawCreds = EncryptionService.decrypt(account.credentials) ?? account.credentials
     const creds: EmailCredentials = JSON.parse(rawCreds)
 
-    const isGmail = account.provider === 'gmail'
-    const isOutlook = account.provider === 'outlook'
+    let host = account.imapHost || undefined
+    let port = account.imapPort || 993
 
-    let host = 'imap.mail.com'
-    let port = 993
+    if (!host) {
+      const resolved = ImapSmtpProvider.resolveImapHost(account)
+      if (resolved) {
+        host = resolved.host
+        port = resolved.port
+      }
+    }
 
-    if (isGmail) {
-      host = 'imap.gmail.com'
-    } else if (isOutlook) {
-      host = 'outlook.office365.com'
+    if (!host) {
+      throw new Error(
+        `No IMAP host configured for account ${account.email}. Configure imapHost in account settings, or use a recognized provider (gmail/outlook).`
+      )
     }
 
     const client: any = new ImapFlow({
@@ -166,11 +184,24 @@ export class EmailService {
   }
 
   static async sendEmail(
-    account: { email: string; provider: string; authType: string; credentials: string },
+    account: {
+      id?: string
+      email: string
+      provider: string
+      authType: string
+      credentials: string
+      smtpHost?: string | null
+      smtpPort?: number | null
+    },
     to: string,
     subject: string,
     body: string
   ): Promise<boolean> {
+    if (account.id) {
+      const engine = new MailEngine()
+      const result = await engine.send(account.id, { to, subject, body })
+      return result.ok
+    }
     const transporter = this.createTransporter(account)
     try {
       await transporter.sendMail({
@@ -187,7 +218,14 @@ export class EmailService {
   }
 
   static async sendTrackedEmail(
-    account: { email: string; provider: string; authType: string; credentials: string },
+    account: {
+      email: string
+      provider: string
+      authType: string
+      credentials: string
+      smtpHost?: string | null
+      smtpPort?: number | null
+    },
     to: string,
     subject: string,
     body: string,
@@ -195,7 +233,8 @@ export class EmailService {
   ): Promise<boolean> {
     const transporter = this.createTransporter(account)
     try {
-      const messageId = options.messageId || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+      const messageId =
+        options.messageId || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
       const threadId = options.threadId || messageId
 
       let htmlBody = options.htmlBody || ''
@@ -208,7 +247,7 @@ export class EmailService {
           htmlBody,
           messageId,
           threadId,
-          options.trackClicks ? (options.trackLinks || []) : undefined
+          options.trackClicks ? options.trackLinks || [] : undefined
         )
         htmlBody = trackingResult.html
         trackingPixel = trackingResult.trackingPixel
@@ -234,4 +273,63 @@ export class EmailService {
       return false
     }
   }
+}
+
+export interface EmailMessage {
+  leadId?: string
+  to: string
+  subject: string
+  body: string
+  from?: string
+  type?: string
+  metadata?: Record<string, any>
+}
+
+export function createEmail(
+  params: Partial<EmailMessage> & { to: string; subject: string; body: string }
+): EmailMessage {
+  return {
+    leadId: params.leadId,
+    to: params.to,
+    subject: params.subject,
+    body: params.body,
+    from: params.from || 'noreply@arix.app',
+    type: params.type,
+    metadata: params.metadata
+  }
+}
+
+export async function sendEmail(email: EmailMessage): Promise<boolean> {
+  try {
+    const account = await getDefaultAccount()
+    if (!account) {
+      console.error('No email account configured')
+      return false
+    }
+    const engine = new MailEngine()
+    const result = await engine.send(account.id, {
+      to: email.to,
+      subject: email.subject,
+      body: email.body,
+      leadId: email.leadId
+    })
+    return result.ok
+  } catch (err) {
+    console.error('Failed to send email:', err)
+    return false
+  }
+}
+
+import { emailAccounts } from '../db/schema'
+async function getDefaultAccount(): Promise<{
+  id: string
+  email: string
+  provider: string
+  authType: string
+  credentials: string
+  smtpHost?: string
+  smtpPort?: number
+}> {
+  const db = (await import('../db/client')).db
+  return db.select().from(emailAccounts).limit(1).get() as any
 }

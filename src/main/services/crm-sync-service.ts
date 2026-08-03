@@ -2,6 +2,7 @@ import { EventEmitter } from 'events'
 import { eventBus } from './event-bus'
 import { db } from '../db/client'
 import { crmSyncConfigs, crmSyncLogs, leads, emailTrackingEvents } from '../db/schema'
+import { isUrlSafe } from '../security'
 import { eq, desc, and, gt, lt } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 import { EncryptionService } from './encryption'
@@ -125,6 +126,9 @@ export class CrmSyncService extends EventEmitter {
     contentType?: string,
     urlEncodedBody?: string
   ): Promise<any> {
+    if (!(await isUrlSafe(url))) {
+      throw new Error('API URL blocked by security policy')
+    }
     const res = await fetch(url, {
       method,
       headers,
@@ -323,38 +327,44 @@ export class CrmSyncService extends EventEmitter {
     return result
   }
 
-  async syncLeadToCrm(provider: string, leadId: string, executionId?: string): Promise<void> {
-    if (!db) return
+  async syncLeadToCrm(
+    provider: string,
+    leadId: string,
+    executionId?: string
+  ): Promise<{ success: boolean; crmId?: string; error?: string }> {
+    if (!db) return { success: false, error: 'Database not available' }
     const lead = (await db.select().from(leads).where(eq(leads.id, leadId)))[0]
-    if (!lead) return
+    if (!lead) return { success: false, error: 'Lead not found' }
 
     const config = (
       await db.select().from(crmSyncConfigs).where(eq(crmSyncConfigs.provider, provider))
     )[0]
     if (!config) {
       console.warn(`[CrmSyncService] No CRM config found for provider ${provider}`)
-      return
+      return { success: false, error: `No CRM config found for provider ${provider}` }
     }
 
     const providerFn = this.getProvider(provider)
     if (!providerFn) {
       console.error(`[CrmSyncService] No provider implementation for ${provider}`)
-      return
+      return { success: false, error: `No provider implementation for ${provider}` }
     }
 
     const creds = await this.loadCredentials(provider)
-    if (!creds) return
+    if (!creds) return { success: false, error: 'No credentials found' }
 
     const mapping = this.parseFieldMapping(config.fieldMapping)
     const crmData = this.mapLeadToCrm(lead, mapping)
 
     try {
-      await providerFn(creds, 'POST', `/arix/${provider}/leads`, crmData)
+      const response = await providerFn(creds, 'POST', `/arix/${provider}/leads`, crmData)
       this.emit('lead:synced', { leadId, provider, executionId })
       await this.logSync(config.id, 'export', 'lead', leadId, 'success', null)
+      return { success: true, crmId: response?.id?.toString() ?? response?.vid?.toString() }
     } catch (err: any) {
       this.emit('sync:error', { leadId, provider, error: err.message })
       await this.logSync(config.id, 'export', 'lead', leadId, 'error', err.message)
+      return { success: false, error: err.message }
     }
   }
 

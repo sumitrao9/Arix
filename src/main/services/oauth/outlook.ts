@@ -47,10 +47,14 @@ export async function runOutlookOAuthFlow({
     const cleanup = () => {
       try {
         server.close()
-      } catch {}
+      } catch (e) {
+        console.error('[OutlookOAuth] Failed to close loopback server:', e)
+      }
       try {
         if (win && !win.isDestroyed()) win.close()
-      } catch {}
+      } catch (e) {
+        console.error('[OutlookOAuth] Failed to close consent window:', e)
+      }
     }
 
     const server = http.createServer(async (req, res) => {

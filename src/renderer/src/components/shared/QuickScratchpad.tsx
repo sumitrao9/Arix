@@ -254,7 +254,9 @@ export const QuickScratchpad: React.FC = () => {
                 ? new Date(activeEntry.timestamp).toLocaleString()
                 : 'Not saved yet'}
             </span>
-            <span>{entries.length} scratchpad{entries.length !== 1 ? 's' : ''}</span>
+            <span>
+              {entries.length} scratchpad{entries.length !== 1 ? 's' : ''}
+            </span>
           </div>
         )}
       </div>

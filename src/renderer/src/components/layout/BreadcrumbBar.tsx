@@ -56,10 +56,7 @@ export const BreadcrumbBar: React.FC<BreadcrumbBarProps> = ({ items, searchQuery
       }}
     >
       <Breadcrumbs
-        items={[
-          { label: 'Workspace', icon: <Home size={11} />, isActive: true },
-          ...items
-        ]}
+        items={[{ label: 'Workspace', icon: <Home size={11} />, isActive: true }, ...items]}
         maxItems={5}
       />
 

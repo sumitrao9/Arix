@@ -6,6 +6,7 @@ export class EncryptionService {
    * Throws an error if encryption is not available.
    */
   static encrypt(plaintext: string): string {
+    if (!plaintext) return ''
     if (!safeStorage || !safeStorage.isEncryptionAvailable()) {
       throw new Error(
         'OS-level credential encryption (safeStorage) is unavailable in this environment.'
@@ -19,19 +20,16 @@ export class EncryptionService {
    * Decrypts a base64 encoded ciphertext string using Electron's native safeStorage.
    * Throws an error if decryption fails or is unavailable.
    */
-  static decrypt(ciphertextBase64: string): string {
+  static decrypt(ciphertextBase64: string): string | null {
+    if (!ciphertextBase64) return ''
     if (!safeStorage || !safeStorage.isEncryptionAvailable()) {
-      throw new Error(
-        'OS-level credential decryption (safeStorage) is unavailable. Cannot decrypt stored secrets.'
-      )
+      return null
     }
     try {
       const buffer = Buffer.from(ciphertextBase64, 'base64')
       return safeStorage.decryptString(buffer)
-    } catch (error) {
-      throw new Error(
-        `Failed to decrypt credential payload: ${error instanceof Error ? error.message : String(error)}`
-      )
+    } catch {
+      return null
     }
   }
 }

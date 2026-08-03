@@ -1,6 +1,16 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { useUIStore } from '../../stores/ui.store'
-import { Search, Command, Pin, PinOff, RefreshCw, Terminal, Zap, ChevronDown, Sparkles } from 'lucide-react'
+import {
+  Search,
+  Command,
+  Pin,
+  PinOff,
+  RefreshCw,
+  Terminal,
+  Zap,
+  ChevronDown,
+  Sparkles
+} from 'lucide-react'
 import {
   ZoomControls,
   ThemeToggle,
@@ -173,7 +183,13 @@ export const Topbar: React.FC = () => {
             onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--arix-bg-hover)')}
             onMouseOut={(e) => (e.currentTarget.style.background = 'transparent')}
           >
-            <ChevronDown size={14} style={{ transform: quickSettingsOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+            <ChevronDown
+              size={14}
+              style={{
+                transform: quickSettingsOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                transition: 'transform 0.2s'
+              }}
+            />
           </button>
 
           {quickSettingsOpen && (
@@ -214,7 +230,9 @@ export const Topbar: React.FC = () => {
 
               {/* DevTools */}
               <button
-                onClick={async () => await window.electron?.ipcRenderer.invoke('window:toggleDevTools')}
+                onClick={async () =>
+                  await window.electron?.ipcRenderer.invoke('window:toggleDevTools')
+                }
                 title="Toggle Developer Console"
                 style={{
                   ...btnStyle,
@@ -235,7 +253,10 @@ export const Topbar: React.FC = () => {
                 isActive={focusActive}
                 onToggle={(active) => {
                   setFocusActive(active)
-                  document.documentElement.setAttribute('data-focus-mode', active ? 'true' : 'false')
+                  document.documentElement.setAttribute(
+                    'data-focus-mode',
+                    active ? 'true' : 'false'
+                  )
                 }}
               />
 
@@ -244,7 +265,10 @@ export const Topbar: React.FC = () => {
                 isEnabled={highContrast}
                 onToggle={(enabled) => {
                   setHighContrast(enabled)
-                  document.documentElement.setAttribute('data-high-contrast', enabled ? 'true' : 'false')
+                  document.documentElement.setAttribute(
+                    'data-high-contrast',
+                    enabled ? 'true' : 'false'
+                  )
                 }}
               />
 

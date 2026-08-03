@@ -31,7 +31,11 @@ export function setupDocumentHandlers() {
   ]
 
   for (const ch of ALL_CHANNELS) {
-    try { ipcMain.removeHandler(ch) } catch { /* already removed */ }
+    try {
+      ipcMain.removeHandler(ch)
+    } catch {
+      /* already removed */
+    }
   }
 
   ipcMain.handle('doc:generate', async (_, { templateId, leadId, options }) => {
@@ -116,14 +120,17 @@ export function setupDocumentHandlers() {
     }
   })
 
-  ipcMain.handle('doc:sendForSignature', async (_, { documentId, signerEmail, signerName, options }) => {
-    try {
-      const request = await createSignatureRequest(documentId, signerEmail, signerName, options)
-      return { success: true, request }
-    } catch (err: any) {
-      return { success: false, error: err.message }
+  ipcMain.handle(
+    'doc:sendForSignature',
+    async (_, { documentId, signerEmail, signerName, options }) => {
+      try {
+        const request = await createSignatureRequest(documentId, signerEmail, signerName, options)
+        return { success: true, request }
+      } catch (err: any) {
+        return { success: false, error: err.message }
+      }
     }
-  })
+  )
 
   ipcMain.handle('doc:recordSignature', async (_, { documentId, signerName }) => {
     try {

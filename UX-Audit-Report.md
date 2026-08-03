@@ -10,73 +10,78 @@
 
 ### 1.1 Feature → File → UI Location Mapping
 
-| Feature | File Path | UI Location |
-|---|---|---|
-| Dashboard / Home | `src/renderer/src/modules/dashboard/DashboardPanel.tsx` | DockLayout panel `home`, Sidebar `OUTREACH` group |
-| Browser | `src/renderer/src/modules/browser/BrowserPanel.tsx` | DockLayout panel `browser`, Sidebar `WORKSPACE` group |
-| Leads & CRM | `src/renderer/src/modules/leads/LeadsPanel.tsx` | DockLayout panel `leads`, Sidebar `OUTREACH` group |
-| Discovery & Crawler | `src/renderer/src/modules/discovery/DiscoveryPanel.tsx` | DockLayout panel `discovery`, Sidebar `UTILITIES` group |
-| Enrichment | `src/renderer/src/modules/enrichment/EnrichmentPanel.tsx` | DockLayout panel `enrichment`, Sidebar `PIPELINE` group |
-| Outreach Campaigns | `src/renderer/src/modules/campaigns/CampaignsPanel.tsx` | DockLayout panel `campaigns`, Sidebar `OUTREACH` group |
-| AI Deduplication | `src/renderer/src/modules/dedupe/DedupePanel.tsx` | DockLayout panel `dedupe`, Sidebar `UTILITIES` group |
-| Visual Automations | `src/renderer/src/modules/automations/AutomationsPanel.tsx` | DockLayout panel `automations`, Sidebar `PIPELINE` group |
-| Job Scheduler | `src/renderer/src/modules/jobs/JobsPanel.tsx` | DockLayout panel `jobs`, Sidebar `PIPELINE` group |
-| Analytics (Reports) | `src/renderer/src/modules/reports/ReportsPanel.tsx` | DockLayout panel `reports`, Sidebar `WORKSPACE` group |
-| Smart Inbox | `src/renderer/src/modules/email-accounts/EmailAccountsPanel.tsx` | DockLayout panel `email-accounts`, Sidebar `OUTREACH` group |
-| Settings | `src/renderer/src/modules/settings/SettingsPanel.tsx` | DockLayout panel `settings`, Sidebar `WORKSPACE` group |
-| File Explorer | `src/renderer/src/modules/files/FilesPanel.tsx` | DockLayout panel `files`, Sidebar `UTILITIES` group |
-| Notes | `src/renderer/src/modules/notes/NotesPanel.tsx` | DockLayout panel `notes`, Sidebar `UTILITIES` group |
-| Terminal | `src/renderer/src/components/TerminalView.tsx` | DockLayout panel `terminal`, Sidebar not listed |
-| Code Editor | `src/renderer/src/components/EditorView.tsx` | DockLayout panel `editor`, Sidebar not listed |
-| Whiteboard | `src/renderer/src/components/WhiteboardView.tsx` | DockLayout panel `whiteboard`, Sidebar not listed |
-| Asset Manager | `src/renderer/src/modules/assets/AssetManagerPanel.tsx` | DockLayout panel `assets`, Sidebar `UTILITIES` group |
-| Plugin Marketplace | `src/renderer/src/modules/plugins/PluginMarketplacePanel.tsx` | DockLayout panel `plugins`, Sidebar `UTILITIES` group |
-| Git | `src/renderer/src/modules/git/GitPanel.tsx` | DockLayout panel `git`, Sidebar `WORKSPACE` group |
-| Campaign Analytics | `src/renderer/src/modules/campaigns-analytics/CampaignsAnalyticsPanel.tsx` | DockLayout panel `campaigns-analytics`, Sidebar `UTILITIES` group |
-| Calendar | `src/renderer/src/modules/calendar/CalendarPanel.tsx` | DockLayout panel `calendar`, Sidebar `UTILITIES` group |
-| Knowledge Base | `src/renderer/src/modules/knowledge/KnowledgePanel.tsx` | DockLayout panel `knowledge`, Sidebar `UTILITIES` group |
-| Quotes & Orders | `src/renderer/src/modules/quotes/QuotesPanel.tsx` | DockLayout panel `quotes`, Sidebar `UTILITIES` group |
-| Deliverability | `src/renderer/src/modules/deliverability/DeliverabilityPanel.tsx` | DockLayout panel `deliverability`, Sidebar `UTILITIES` group |
-| Territories | `src/renderer/src/modules/territories/TerritoriesPanel.tsx` | DockLayout panel `territories`, Sidebar `UTILITIES` group |
-| Localization | `src/renderer/src/modules/localization/LocalizationPanel.tsx` | DockLayout panel `localization`, Sidebar `UTILITIES` group |
-| Social | `src/renderer/src/modules/social/SocialPanel.tsx` | DockLayout panel `social`, Sidebar `UTILITIES` group |
-| Contracts | `src/renderer/src/modules/contracts/ContractsPanel.tsx` | DockLayout panel `contracts`, Sidebar `UTILITIES` group |
-| Calls | `src/renderer/src/modules/calls/CallsPanel.tsx` | DockLayout panel `calls`, Sidebar `UTILITIES` group |
-| Favorites (alias → FilesPanel) | `src/renderer/src/modules/files/FilesPanel.tsx` | DockLayout panel `favorites` reuses `filesPanel`, Sidebar `UTILITIES` group |
-| Projects (alias → FilesPanel) | `src/renderer/src/modules/files/FilesPanel.tsx` | DockLayout panel `projects` reuses `filesPanel`, Sidebar `UTILITIES` group |
-| Explorer (alias → FilesPanel) | `src/renderer/src/modules/files/FilesPanel.tsx` | DockLayout panel `explorer` reuses `filesPanel`, Sidebar `UTILITIES` group |
-| Activity (alias → NotesPanel) | `src/renderer/src/modules/notes/NotesPanel.tsx` | DockLayout panel `activity` reuses `notesPanel`, Sidebar `UTILITIES` group |
-| Clipboard (alias → defaultPanel) | `src/renderer/src/components/layout/DockLayout.tsx` line 73 | DockLayout panel `clipboard` reuses `defaultPanel` (Dashboard), Sidebar `UTILITIES` group |
-| Snippets (alias → NotesPanel) | `src/renderer/src/modules/notes/NotesPanel.tsx` | DockLayout panel `snippets` reuses `notesPanel`, Sidebar `UTILITIES` group |
-| Widgets (alias → defaultPanel) | `src/renderer/src/components/layout/DockLayout.tsx` line 75 | DockLayout panel `widgets` reuses `defaultPanel` (Dashboard), Sidebar `UTILITIES` group |
-| SLA Timers | `src/shared/types.ts` line 29 | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI |
-| CRM Sync | `src/shared/types.ts` line 30 | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI |
-| Slack Notifications | `src/shared/types.ts` line 31 | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI |
-| External Webhooks | `src/shared/types.ts` line 32 | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI |
-| Email Tracking | `src/shared/types.ts` line 33 | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI |
-| A/B Campaigns | `src/shared/types.ts` line 34 | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI |
-| Retry Policies | `src/shared/types.ts` line 35 | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI |
-| Lead Routing | `src/shared/types.ts` line 36 | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI |
+| Feature                          | File Path                                                                  | UI Location                                                                               |
+| -------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Dashboard / Home                 | `src/renderer/src/modules/dashboard/DashboardPanel.tsx`                    | DockLayout panel `home`, Sidebar `OUTREACH` group                                         |
+| Browser                          | `src/renderer/src/modules/browser/BrowserPanel.tsx`                        | DockLayout panel `browser`, Sidebar `WORKSPACE` group                                     |
+| Leads & CRM                      | `src/renderer/src/modules/leads/LeadsPanel.tsx`                            | DockLayout panel `leads`, Sidebar `OUTREACH` group                                        |
+| Discovery & Crawler              | `src/renderer/src/modules/discovery/DiscoveryPanel.tsx`                    | DockLayout panel `discovery`, Sidebar `UTILITIES` group                                   |
+| Enrichment                       | `src/renderer/src/modules/enrichment/EnrichmentPanel.tsx`                  | DockLayout panel `enrichment`, Sidebar `PIPELINE` group                                   |
+| Outreach Campaigns               | `src/renderer/src/modules/campaigns/CampaignsPanel.tsx`                    | DockLayout panel `campaigns`, Sidebar `OUTREACH` group                                    |
+| AI Deduplication                 | `src/renderer/src/modules/dedupe/DedupePanel.tsx`                          | DockLayout panel `dedupe`, Sidebar `UTILITIES` group                                      |
+| Visual Automations               | `src/renderer/src/modules/automations/AutomationsPanel.tsx`                | DockLayout panel `automations`, Sidebar `PIPELINE` group                                  |
+| Job Scheduler                    | `src/renderer/src/modules/jobs/JobsPanel.tsx`                              | DockLayout panel `jobs`, Sidebar `PIPELINE` group                                         |
+| Analytics (Reports)              | `src/renderer/src/modules/reports/ReportsPanel.tsx`                        | DockLayout panel `reports`, Sidebar `WORKSPACE` group                                     |
+| Smart Inbox                      | `src/renderer/src/modules/email-accounts/EmailAccountsPanel.tsx`           | DockLayout panel `email-accounts`, Sidebar `OUTREACH` group                               |
+| Settings                         | `src/renderer/src/modules/settings/SettingsPanel.tsx`                      | DockLayout panel `settings`, Sidebar `WORKSPACE` group                                    |
+| File Explorer                    | `src/renderer/src/modules/files/FilesPanel.tsx`                            | DockLayout panel `files`, Sidebar `UTILITIES` group                                       |
+| Notes                            | `src/renderer/src/modules/notes/NotesPanel.tsx`                            | DockLayout panel `notes`, Sidebar `UTILITIES` group                                       |
+| Terminal                         | `src/renderer/src/components/TerminalView.tsx`                             | DockLayout panel `terminal`, Sidebar not listed                                           |
+| Code Editor                      | `src/renderer/src/components/EditorView.tsx`                               | DockLayout panel `editor`, Sidebar not listed                                             |
+| Whiteboard                       | `src/renderer/src/components/WhiteboardView.tsx`                           | DockLayout panel `whiteboard`, Sidebar not listed                                         |
+| Asset Manager                    | `src/renderer/src/modules/assets/AssetManagerPanel.tsx`                    | DockLayout panel `assets`, Sidebar `UTILITIES` group                                      |
+| Plugin Marketplace               | `src/renderer/src/modules/plugins/PluginMarketplacePanel.tsx`              | DockLayout panel `plugins`, Sidebar `UTILITIES` group                                     |
+| Git                              | `src/renderer/src/modules/git/GitPanel.tsx`                                | DockLayout panel `git`, Sidebar `WORKSPACE` group                                         |
+| Campaign Analytics               | `src/renderer/src/modules/campaigns-analytics/CampaignsAnalyticsPanel.tsx` | DockLayout panel `campaigns-analytics`, Sidebar `UTILITIES` group                         |
+| Calendar                         | `src/renderer/src/modules/calendar/CalendarPanel.tsx`                      | DockLayout panel `calendar`, Sidebar `UTILITIES` group                                    |
+| Knowledge Base                   | `src/renderer/src/modules/knowledge/KnowledgePanel.tsx`                    | DockLayout panel `knowledge`, Sidebar `UTILITIES` group                                   |
+| Quotes & Orders                  | `src/renderer/src/modules/quotes/QuotesPanel.tsx`                          | DockLayout panel `quotes`, Sidebar `UTILITIES` group                                      |
+| Deliverability                   | `src/renderer/src/modules/deliverability/DeliverabilityPanel.tsx`          | DockLayout panel `deliverability`, Sidebar `UTILITIES` group                              |
+| Territories                      | `src/renderer/src/modules/territories/TerritoriesPanel.tsx`                | DockLayout panel `territories`, Sidebar `UTILITIES` group                                 |
+| Localization                     | `src/renderer/src/modules/localization/LocalizationPanel.tsx`              | DockLayout panel `localization`, Sidebar `UTILITIES` group                                |
+| Social                           | `src/renderer/src/modules/social/SocialPanel.tsx`                          | DockLayout panel `social`, Sidebar `UTILITIES` group                                      |
+| Contracts                        | `src/renderer/src/modules/contracts/ContractsPanel.tsx`                    | DockLayout panel `contracts`, Sidebar `UTILITIES` group                                   |
+| Calls                            | `src/renderer/src/modules/calls/CallsPanel.tsx`                            | DockLayout panel `calls`, Sidebar `UTILITIES` group                                       |
+| Favorites (alias → FilesPanel)   | `src/renderer/src/modules/files/FilesPanel.tsx`                            | DockLayout panel `favorites` reuses `filesPanel`, Sidebar `UTILITIES` group               |
+| Projects (alias → FilesPanel)    | `src/renderer/src/modules/files/FilesPanel.tsx`                            | DockLayout panel `projects` reuses `filesPanel`, Sidebar `UTILITIES` group                |
+| Explorer (alias → FilesPanel)    | `src/renderer/src/modules/files/FilesPanel.tsx`                            | DockLayout panel `explorer` reuses `filesPanel`, Sidebar `UTILITIES` group                |
+| Activity (alias → NotesPanel)    | `src/renderer/src/modules/notes/NotesPanel.tsx`                            | DockLayout panel `activity` reuses `notesPanel`, Sidebar `UTILITIES` group                |
+| Clipboard (alias → defaultPanel) | `src/renderer/src/components/layout/DockLayout.tsx` line 73                | DockLayout panel `clipboard` reuses `defaultPanel` (Dashboard), Sidebar `UTILITIES` group |
+| Snippets (alias → NotesPanel)    | `src/renderer/src/modules/notes/NotesPanel.tsx`                            | DockLayout panel `snippets` reuses `notesPanel`, Sidebar `UTILITIES` group                |
+| Widgets (alias → defaultPanel)   | `src/renderer/src/components/layout/DockLayout.tsx` line 75                | DockLayout panel `widgets` reuses `defaultPanel` (Dashboard), Sidebar `UTILITIES` group   |
+| SLA Timers                       | `src/shared/types.ts` line 29                                              | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI                     |
+| CRM Sync                         | `src/shared/types.ts` line 30                                              | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI                     |
+| Slack Notifications              | `src/shared/types.ts` line 31                                              | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI                     |
+| External Webhooks                | `src/shared/types.ts` line 32                                              | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI                     |
+| Email Tracking                   | `src/shared/types.ts` line 33                                              | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI                     |
+| A/B Campaigns                    | `src/shared/types.ts` line 34                                              | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI                     |
+| Retry Policies                   | `src/shared/types.ts` line 35                                              | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI                     |
+| Lead Routing                     | `src/shared/types.ts` line 36                                              | Listed in `ModuleName` type but has NO panel, NO sidebar entry, NO UI                     |
 
 ### 1.2 Navigation Entries
 
 **Sidebar (Sidebar.tsx lines 48-99):**
+
 - OUTREACH group: Dashboard, Inbox, Leads & CRM, Campaigns (4 items)
 - PIPELINE group: Enrichment, Workflow, Job Queue (3 items)
 - WORKSPACE group: Browser, Analytics, Git, Settings (4 items)
 - UTILITIES group: Deduplicate, Assets, Plugins, Favorites, Projects, Explorer, Activity, Clipboard, Snippets, Widgets, Campaign Analytics, Calendar, Knowledge, Quotes, Deliverability, Territories, Localization, Social, Contracts, Calls (22 items)
 
 **Topbar (Topbar.tsx lines 110-207):**
+
 - Right-side controls: Dev Console toggle, Reload, Pin/Always-on-Top, Spotlight Search, Theme toggle, High Contrast toggle, Focus Mode toggle, Zoom controls, Workspace Switcher
 
 **StatusBar (StatusBar.tsx lines 155-261):**
+
 - Left: Workspace name, Git branch, version, Electron version, DB status, Leads count, Emails sent, Unread threads, Active jobs, Sync indicator, Online indicator, Clock
 - Right: Spaces count, UTF-8, TypeScript React, Prettier, Right panel toggle, Bottom panel toggle
 
 **DockLayout (DockLayout.tsx lines 38-76):**
+
 - 30 panel mappings including aliases that reuse other panels
 
 **BreadcrumbBar (BreadcrumbBar.tsx lines 70-240):**
+
 - Workspace root + dynamic items based on active module
 - Jump-to-section dropdown, global search trigger
 
@@ -86,48 +91,48 @@
 
 ### 2.1 Features Without a Logical Home
 
-| Feature | Current Location | Problem |
-|---|---|---|
-| SLA Timers | `src/shared/types.ts` line 29 — type-only, no UI | Exists in ModuleName enum but has no panel, sidebar entry, or any UI component |
-| CRM Sync | `src/shared/types.ts` line 30 — type-only | Same issue — phantom feature |
-| Slack Notifications | `src/shared/types.ts` line 31 — type-only | Same issue |
-| External Webhooks | `src/shared/types.ts` line 32 — type-only | Same issue |
-| Email Tracking | `src/shared/types.ts` line 33 — type-only | Same issue |
-| A/B Campaigns | `src/shared/types.ts` line 34 — type-only | Same issue |
-| Retry Policies | `src/shared/types.ts` line 35 — type-only | Same issue |
-| Lead Routing | `src/shared/types.ts` line 36 — type-only | Same issue |
-| Clipboard | `DockLayout.tsx` line 73 — reuses `defaultPanel` | A clipboard manager should have its own panel, not masquerade as the Dashboard |
-| Snippets | `DockLayout.tsx` line 74 — reuses `notesPanel` | Snippets are not notes — they need dedicated UI |
-| Widgets | `DockLayout.tsx` line 75 — reuses `defaultPanel` | Widgets should have their own panel, not be the Dashboard |
-| Favorites | `DockLayout.tsx` line 69 — reuses `filesPanel` | Favorites should have its own panel or at minimum a dedicated icon/section |
-| Projects | `DockLayout.tsx` line 70 — reuses `filesPanel` | Projects are not the same as File Explorer |
-| Explorer | `DockLayout.tsx` line 71 — reuses `filesPanel` | Explorer is redundant with Files panel |
-| Activity | `DockLayout.tsx` line 72 — reuses `notesPanel` | Activity Center is not Notes |
+| Feature             | Current Location                                 | Problem                                                                        |
+| ------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| SLA Timers          | `src/shared/types.ts` line 29 — type-only, no UI | Exists in ModuleName enum but has no panel, sidebar entry, or any UI component |
+| CRM Sync            | `src/shared/types.ts` line 30 — type-only        | Same issue — phantom feature                                                   |
+| Slack Notifications | `src/shared/types.ts` line 31 — type-only        | Same issue                                                                     |
+| External Webhooks   | `src/shared/types.ts` line 32 — type-only        | Same issue                                                                     |
+| Email Tracking      | `src/shared/types.ts` line 33 — type-only        | Same issue                                                                     |
+| A/B Campaigns       | `src/shared/types.ts` line 34 — type-only        | Same issue                                                                     |
+| Retry Policies      | `src/shared/types.ts` line 35 — type-only        | Same issue                                                                     |
+| Lead Routing        | `src/shared/types.ts` line 36 — type-only        | Same issue                                                                     |
+| Clipboard           | `DockLayout.tsx` line 73 — reuses `defaultPanel` | A clipboard manager should have its own panel, not masquerade as the Dashboard |
+| Snippets            | `DockLayout.tsx` line 74 — reuses `notesPanel`   | Snippets are not notes — they need dedicated UI                                |
+| Widgets             | `DockLayout.tsx` line 75 — reuses `defaultPanel` | Widgets should have their own panel, not be the Dashboard                      |
+| Favorites           | `DockLayout.tsx` line 69 — reuses `filesPanel`   | Favorites should have its own panel or at minimum a dedicated icon/section     |
+| Projects            | `DockLayout.tsx` line 70 — reuses `filesPanel`   | Projects are not the same as File Explorer                                     |
+| Explorer            | `DockLayout.tsx` line 71 — reuses `filesPanel`   | Explorer is redundant with Files panel                                         |
+| Activity            | `DockLayout.tsx` line 72 — reuses `notesPanel`   | Activity Center is not Notes                                                   |
 
 ### 2.2 Duplicated Components Across Directories
 
-| Component | Location 1 | Location 2 | Problem |
-|---|---|---|---|
-| CommandPalette | `components/shared/CommandPalette.tsx` | `modules/premium/CommandPalette.tsx` | Two separate implementations — the premium one is a duplicate |
-| WorkspaceSwitcher | `components/layout/WorkspaceSwitcher.tsx` | `modules/premium/WorkspaceSwitcher.tsx` | Two separate implementations |
-| SpotlightSearch | `modules/premium/SpotlightSearch.tsx` | Referenced in App.tsx line 19 | Only one implementation but imported from premium module |
-| FloatingDock | `modules/premium/FloatingDock.tsx` | Referenced in BottomActivityPanel.tsx line 12 | Premium component used in bottom panel |
-| QuickActions | `modules/premium/QuickActions.tsx` | Referenced in BottomActivityPanel.tsx line 268 | Premium component used in bottom panel |
-| ActivityCenter | `modules/premium/ActivityCenter.tsx` | Referenced in RightPanel.tsx line 817 | Premium component used in right panel |
-| Recommendations | `modules/premium/Recommendations.tsx` | Referenced in RightPanel.tsx line 868 | Premium component used in right panel |
-| RecentItems | `modules/premium/RecentItems.tsx` | Referenced in RightPanel.tsx line 834 | Premium component used in right panel |
-| AIReadyHooks | `modules/premium/AIReadyHooks.tsx` | Referenced in RightPanel.tsx line 8 | Premium component used in right panel |
-| SidePanels | `modules/premium/SidePanels.tsx` | Referenced in SettingsPanel.tsx line 58 | Premium component used in settings |
-| DashboardBuilder | `modules/premium/DashboardBuilder.tsx` | Referenced in SettingsPanel.tsx line 60 | Premium component used in settings |
-| CustomWorkspace | `modules/premium/CustomWorkspace.tsx` | Referenced in SettingsPanel.tsx line 59 | Premium component used in settings |
-| WindowSync | `modules/premium/WindowSync.tsx` | Referenced in SettingsPanel.tsx line 61 | Premium component used in settings |
-| SnapLayouts | `modules/premium/SnapLayouts.tsx` | Referenced in SettingsPanel.tsx line 57 | Premium component used in settings |
-| ArcSidebar | `modules/premium/ArcSidebar.tsx` | Exists but NOT wired into any layout | Orphaned — alternative sidebar that is never rendered |
-| ActivityBar | `modules/premium/ActivityBar.tsx` | Exists but NOT wired into any layout | Orphaned — alternative activity bar never rendered |
-| KeyboardFirstUI | `modules/premium/KeyboardFirstUI.tsx` | Referenced in SettingsPanel.tsx line 67 | Premium component used in settings |
-| StartupWorkflows | `modules/premium/StartupWorkflows.tsx` | Referenced in SettingsPanel.tsx line 68 | Premium component used in settings |
-| SlashCommands | `modules/premium/SlashCommands.tsx` | Referenced in SettingsPanel.tsx line 71 | Premium component used in settings |
-| QuickLook | `modules/premium/QuickLook.tsx` | Referenced in SettingsPanel.tsx line 70 | Premium component used in settings |
+| Component         | Location 1                                | Location 2                                     | Problem                                                       |
+| ----------------- | ----------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------- |
+| CommandPalette    | `components/shared/CommandPalette.tsx`    | `modules/premium/CommandPalette.tsx`           | Two separate implementations — the premium one is a duplicate |
+| WorkspaceSwitcher | `components/layout/WorkspaceSwitcher.tsx` | `modules/premium/WorkspaceSwitcher.tsx`        | Two separate implementations                                  |
+| SpotlightSearch   | `modules/premium/SpotlightSearch.tsx`     | Referenced in App.tsx line 19                  | Only one implementation but imported from premium module      |
+| FloatingDock      | `modules/premium/FloatingDock.tsx`        | Referenced in BottomActivityPanel.tsx line 12  | Premium component used in bottom panel                        |
+| QuickActions      | `modules/premium/QuickActions.tsx`        | Referenced in BottomActivityPanel.tsx line 268 | Premium component used in bottom panel                        |
+| ActivityCenter    | `modules/premium/ActivityCenter.tsx`      | Referenced in RightPanel.tsx line 817          | Premium component used in right panel                         |
+| Recommendations   | `modules/premium/Recommendations.tsx`     | Referenced in RightPanel.tsx line 868          | Premium component used in right panel                         |
+| RecentItems       | `modules/premium/RecentItems.tsx`         | Referenced in RightPanel.tsx line 834          | Premium component used in right panel                         |
+| AIReadyHooks      | `modules/premium/AIReadyHooks.tsx`        | Referenced in RightPanel.tsx line 8            | Premium component used in right panel                         |
+| SidePanels        | `modules/premium/SidePanels.tsx`          | Referenced in SettingsPanel.tsx line 58        | Premium component used in settings                            |
+| DashboardBuilder  | `modules/premium/DashboardBuilder.tsx`    | Referenced in SettingsPanel.tsx line 60        | Premium component used in settings                            |
+| CustomWorkspace   | `modules/premium/CustomWorkspace.tsx`     | Referenced in SettingsPanel.tsx line 59        | Premium component used in settings                            |
+| WindowSync        | `modules/premium/WindowSync.tsx`          | Referenced in SettingsPanel.tsx line 61        | Premium component used in settings                            |
+| SnapLayouts       | `modules/premium/SnapLayouts.tsx`         | Referenced in SettingsPanel.tsx line 57        | Premium component used in settings                            |
+| ArcSidebar        | `modules/premium/ArcSidebar.tsx`          | Exists but NOT wired into any layout           | Orphaned — alternative sidebar that is never rendered         |
+| ActivityBar       | `modules/premium/ActivityBar.tsx`         | Exists but NOT wired into any layout           | Orphaned — alternative activity bar never rendered            |
+| KeyboardFirstUI   | `modules/premium/KeyboardFirstUI.tsx`     | Referenced in SettingsPanel.tsx line 67        | Premium component used in settings                            |
+| StartupWorkflows  | `modules/premium/StartupWorkflows.tsx`    | Referenced in SettingsPanel.tsx line 68        | Premium component used in settings                            |
+| SlashCommands     | `modules/premium/SlashCommands.tsx`       | Referenced in SettingsPanel.tsx line 71        | Premium component used in settings                            |
+| QuickLook         | `modules/premium/QuickLook.tsx`           | Referenced in SettingsPanel.tsx line 70        | Premium component used in settings                            |
 
 ### 2.3 Conflicting or Redundant UI Patterns
 
@@ -293,17 +298,17 @@
 
 ### 5.1 Features Without a Logical Home
 
-| Feature | Problem |
-|---|---|
-| 8 phantom ModuleName entries | Exist in the type system but have no UI, no panel, no sidebar entry |
-| FloatingPanel | Generic container with no module using it |
-| PictureInPicture | Browser PiP component with no integration |
-| Minimap | Scroll minimap with no integration |
-| SplitView | Resizable split container with no integration |
-| ZenMode | Full-screen zen mode not wired into App.tsx |
-| BottomActivityPanel | 21-tab panel that is hidden by default with no clear way to discover it |
-| ArcSidebar | Alternative sidebar never rendered |
-| ActivityBar | Alternative activity bar never rendered |
+| Feature                      | Problem                                                                 |
+| ---------------------------- | ----------------------------------------------------------------------- |
+| 8 phantom ModuleName entries | Exist in the type system but have no UI, no panel, no sidebar entry     |
+| FloatingPanel                | Generic container with no module using it                               |
+| PictureInPicture             | Browser PiP component with no integration                               |
+| Minimap                      | Scroll minimap with no integration                                      |
+| SplitView                    | Resizable split container with no integration                           |
+| ZenMode                      | Full-screen zen mode not wired into App.tsx                             |
+| BottomActivityPanel          | 21-tab panel that is hidden by default with no clear way to discover it |
+| ArcSidebar                   | Alternative sidebar never rendered                                      |
+| ActivityBar                  | Alternative activity bar never rendered                                 |
 
 ### 5.2 Orphaned Screens
 
@@ -337,23 +342,23 @@
 
 ## 6. Summary of Critical Findings
 
-| Category | Count | Severity |
-|---|---|---|
-| Features without UI implementation | 8 | High |
-| Orphaned components (never rendered) | 11 | Medium |
-| Duplicated components across directories | 6 | Medium |
-| Misplaced features (wrong panel reuse) | 10 | High |
-| Clutter issues (excessive tabs/items) | 5 | High |
-| Inconsistent navigation patterns | 6 | High |
-| Missing progressive disclosure | 5 | Medium |
-| Typography inconsistencies | 5 | Medium |
-| Spacing inconsistencies | 5 | Medium |
-| Responsive design gaps | 5 | Medium |
-| Performance concerns (polling) | 6 | Medium |
-| Information architecture gaps | 7 | High |
-| Redundant data fetching | 4 | Medium |
-| Dead imports / unreachable features | 15+ | Medium |
+| Category                                 | Count | Severity |
+| ---------------------------------------- | ----- | -------- |
+| Features without UI implementation       | 8     | High     |
+| Orphaned components (never rendered)     | 11    | Medium   |
+| Duplicated components across directories | 6     | Medium   |
+| Misplaced features (wrong panel reuse)   | 10    | High     |
+| Clutter issues (excessive tabs/items)    | 5     | High     |
+| Inconsistent navigation patterns         | 6     | High     |
+| Missing progressive disclosure           | 5     | Medium   |
+| Typography inconsistencies               | 5     | Medium   |
+| Spacing inconsistencies                  | 5     | Medium   |
+| Responsive design gaps                   | 5     | Medium   |
+| Performance concerns (polling)           | 6     | Medium   |
+| Information architecture gaps            | 7     | High     |
+| Redundant data fetching                  | 4     | Medium   |
+| Dead imports / unreachable features      | 15+   | Medium   |
 
 ---
 
-*End of UX Audit Report*
+_End of UX Audit Report_

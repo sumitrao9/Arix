@@ -108,9 +108,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   updateWorkspaceLayout: (id, layout) => {
     set((state) => ({
-      workspaces: state.workspaces.map((w) =>
-        w.id === id ? { ...w, layout } : w
-      )
+      workspaces: state.workspaces.map((w) => (w.id === id ? { ...w, layout } : w))
     }))
     localStorage.setItem('arix-workspaces', JSON.stringify(get().workspaces))
   },

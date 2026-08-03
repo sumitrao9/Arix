@@ -81,7 +81,7 @@ export function createMeetingNote(options: {
 export async function saveMeetingNote(note: MeetingNote): Promise<boolean> {
   try {
     const notes = getMeetingNotes()
-    const idx = notes.findIndex(n => n.id === note.id)
+    const idx = notes.findIndex((n) => n.id === note.id)
     if (idx >= 0) notes[idx] = note
     else notes.push(note)
     store.set('meetings.notes', notes)
@@ -92,18 +92,21 @@ export async function saveMeetingNote(note: MeetingNote): Promise<boolean> {
 }
 
 export function getMeetingNotes(leadId?: string): MeetingNote[] {
-  const notes = store.get('meetings.notes') as MeetingNote[] || []
-  if (leadId) return notes.filter(n => n.leadId === leadId)
+  const notes = (store.get('meetings.notes') as MeetingNote[]) || []
+  if (leadId) return notes.filter((n) => n.leadId === leadId)
   return notes.sort((a, b) => b.createdAt - a.createdAt)
 }
 
 export function getMeetingNote(noteId: string): MeetingNote | undefined {
-  return getMeetingNotes().find(n => n.id === noteId)
+  return getMeetingNotes().find((n) => n.id === noteId)
 }
 
 export async function deleteMeetingNote(noteId: string): Promise<boolean> {
   try {
-    store.set('meetings.notes', getMeetingNotes().filter(n => n.id !== noteId))
+    store.set(
+      'meetings.notes',
+      getMeetingNotes().filter((n) => n.id !== noteId)
+    )
     return true
   } catch {
     return false
@@ -138,7 +141,7 @@ export function createActionItem(options: {
 export async function saveActionItem(item: ActionItem): Promise<boolean> {
   try {
     const items = getActionItems()
-    const idx = items.findIndex(i => i.id === item.id)
+    const idx = items.findIndex((i) => i.id === item.id)
     if (idx >= 0) items[idx] = item
     else items.push(item)
     store.set('meetings.actions', items)
@@ -149,18 +152,21 @@ export async function saveActionItem(item: ActionItem): Promise<boolean> {
 }
 
 export function getActionItems(meetingId?: string, leadId?: string): ActionItem[] {
-  const items = store.get('meetings.actions') as ActionItem[] || []
+  const items = (store.get('meetings.actions') as ActionItem[]) || []
   let filtered = items
-  if (meetingId) filtered = filtered.filter(i => i.meetingId === meetingId)
-  if (leadId) filtered = filtered.filter(i => i.leadId === leadId)
+  if (meetingId) filtered = filtered.filter((i) => i.meetingId === meetingId)
+  if (leadId) filtered = filtered.filter((i) => i.leadId === leadId)
   return filtered.sort((a, b) => b.createdAt - a.createdAt)
 }
 
 export function getActionItem(itemId: string): ActionItem | undefined {
-  return getActionItems().find(i => i.id === itemId)
+  return getActionItems().find((i) => i.id === itemId)
 }
 
-export async function updateActionItemStatus(itemId: string, status: ActionItem['status']): Promise<boolean> {
+export async function updateActionItemStatus(
+  itemId: string,
+  status: ActionItem['status']
+): Promise<boolean> {
   const item = getActionItem(itemId)
   if (!item) return false
   item.status = status
@@ -172,7 +178,10 @@ export async function updateActionItemStatus(itemId: string, status: ActionItem[
 
 export async function deleteActionItem(itemId: string): Promise<boolean> {
   try {
-    store.set('meetings.actions', getActionItems().filter(i => i.id !== itemId))
+    store.set(
+      'meetings.actions',
+      getActionItems().filter((i) => i.id !== itemId)
+    )
     return true
   } catch {
     return false
@@ -193,7 +202,7 @@ export function generateMeetingSummary(meetingId: string): MeetingSummary | null
 
   const existingActions = getActionItems(meetingId)
   for (const extracted of actionItems) {
-    if (!existingActions.some(a => a.title === extracted.title)) {
+    if (!existingActions.some((a) => a.title === extracted.title)) {
       saveActionItem(extracted)
     }
   }
@@ -226,22 +235,23 @@ export async function getMeetingStats(): Promise<{
 }> {
   const notes = getMeetingNotes()
   const actions = getActionItems()
-  const pending = actions.filter(a => a.status === 'pending' || a.status === 'in_progress')
-  const overdue = pending.filter(a => a.dueDate < Date.now())
+  const pending = actions.filter((a) => a.status === 'pending' || a.status === 'in_progress')
+  const overdue = pending.filter((a) => a.dueDate < Date.now())
   const byType: Record<string, number> = {}
   const bySentiment: Record<string, number> = {}
 
-  notes.forEach(n => {
+  notes.forEach((n) => {
     byType[n.meetingType] = (byType[n.meetingType] || 0) + 1
     bySentiment[n.sentiment] = (bySentiment[n.sentiment] || 0) + 1
   })
 
-  const avgDuration = notes.length > 0 ? Math.round(notes.reduce((sum, n) => sum + n.duration, 0) / notes.length) : 0
+  const avgDuration =
+    notes.length > 0 ? Math.round(notes.reduce((sum, n) => sum + n.duration, 0) / notes.length) : 0
 
   return {
     totalMeetings: notes.length,
     totalActionItems: actions.length,
-    completedActions: actions.filter(a => a.status === 'completed').length,
+    completedActions: actions.filter((a) => a.status === 'completed').length,
     pendingActions: pending.length,
     overdueActions: overdue.length,
     avgDuration,
@@ -253,7 +263,9 @@ export async function getMeetingStats(): Promise<{
 export async function getUpcomingActions(limit: number = 20): Promise<ActionItem[]> {
   const actions = getActionItems()
   return actions
-    .filter(a => (a.status === 'pending' || a.status === 'in_progress') && a.dueDate >= Date.now())
+    .filter(
+      (a) => (a.status === 'pending' || a.status === 'in_progress') && a.dueDate >= Date.now()
+    )
     .sort((a, b) => a.dueDate - b.dueDate)
     .slice(0, limit)
 }
@@ -261,7 +273,7 @@ export async function getUpcomingActions(limit: number = 20): Promise<ActionItem
 export async function getOverdueActions(): Promise<ActionItem[]> {
   const actions = getActionItems()
   return actions
-    .filter(a => (a.status === 'pending' || a.status === 'in_progress') && a.dueDate < Date.now())
+    .filter((a) => (a.status === 'pending' || a.status === 'in_progress') && a.dueDate < Date.now())
     .sort((a, b) => a.dueDate - b.dueDate)
 }
 
@@ -293,14 +305,16 @@ function extractActionItems(content: string, meetingId: string, leadId?: string)
       let assignee = 'Unassigned'
       const dueDate = now + 7 * 24 * 60 * 60 * 1000
 
-      items.push(createActionItem({
-        meetingId,
-        title,
-        description: title,
-        assignee,
-        dueDate,
-        leadId
-      }))
+      items.push(
+        createActionItem({
+          meetingId,
+          title,
+          description: title,
+          assignee,
+          dueDate,
+          leadId
+        })
+      )
     }
   }
 
@@ -309,12 +323,24 @@ function extractActionItems(content: string, meetingId: string, leadId?: string)
 
 function extractKeyPoints(content: string): string[] {
   const points: string[] = []
-  const sentences = content.split(/[.!?]+/).filter(s => s.trim().length > 20 && s.trim().length < 200)
+  const sentences = content
+    .split(/[.!?]+/)
+    .filter((s) => s.trim().length > 20 && s.trim().length < 200)
 
-  const importantKeywords = ['important', 'key', 'critical', 'decision', 'agreed', 'decided', 'confirmed', 'highlight', 'main']
+  const importantKeywords = [
+    'important',
+    'key',
+    'critical',
+    'decision',
+    'agreed',
+    'decided',
+    'confirmed',
+    'highlight',
+    'main'
+  ]
   for (const sentence of sentences) {
     const lower = sentence.toLowerCase()
-    if (importantKeywords.some(k => lower.includes(k))) {
+    if (importantKeywords.some((k) => lower.includes(k))) {
       points.push(sentence.trim())
     }
   }
@@ -343,10 +369,13 @@ function extractNextSteps(content: string): string[] {
 }
 
 function generateSummaryText(content: string): string {
-  const sentences = content.split(/[.!?]+/).filter(s => s.trim().length > 15)
-  const important = sentences.filter(s => {
+  const sentences = content.split(/[.!?]+/).filter((s) => s.trim().length > 15)
+  const important = sentences.filter((s) => {
     const lower = s.toLowerCase()
-    return /important|key|main|discussed|agreed|decided|decision|highlight|summary/.test(lower) || s.trim().length > 50
+    return (
+      /important|key|main|discussed|agreed|decided|decision|highlight|summary/.test(lower) ||
+      s.trim().length > 50
+    )
   })
 
   if (important.length === 0) return content.slice(0, 200) + '...'
@@ -354,15 +383,51 @@ function generateSummaryText(content: string): string {
 }
 
 function analyzeMeetingSentiment(content: string): 'positive' | 'neutral' | 'negative' {
-  const positiveWords = ['great', 'excellent', 'amazing', 'good', 'happy', 'pleased', 'excited', 'love', 'perfect', 'wonderful', 'fantastic', 'agree', 'agreed', 'yes', 'absolutely']
-  const negativeWords = ['bad', 'terrible', 'problem', 'issue', 'concern', 'worried', 'disappointed', 'frustrated', 'difficult', 'hard', 'no', 'disagree', 'wrong', 'mistake', 'fail']
+  const positiveWords = [
+    'great',
+    'excellent',
+    'amazing',
+    'good',
+    'happy',
+    'pleased',
+    'excited',
+    'love',
+    'perfect',
+    'wonderful',
+    'fantastic',
+    'agree',
+    'agreed',
+    'yes',
+    'absolutely'
+  ]
+  const negativeWords = [
+    'bad',
+    'terrible',
+    'problem',
+    'issue',
+    'concern',
+    'worried',
+    'disappointed',
+    'frustrated',
+    'difficult',
+    'hard',
+    'no',
+    'disagree',
+    'wrong',
+    'mistake',
+    'fail'
+  ]
 
   const lower = content.toLowerCase()
   let positiveScore = 0
   let negativeScore = 0
 
-  positiveWords.forEach(w => { if (lower.includes(w)) positiveScore++ })
-  negativeWords.forEach(w => { if (lower.includes(w)) negativeScore++ })
+  positiveWords.forEach((w) => {
+    if (lower.includes(w)) positiveScore++
+  })
+  negativeWords.forEach((w) => {
+    if (lower.includes(w)) negativeScore++
+  })
 
   if (positiveScore > negativeScore + 1) return 'positive'
   if (negativeScore > positiveScore + 1) return 'negative'

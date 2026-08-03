@@ -1,6 +1,12 @@
 import React, { useState, useEffect } from 'react'
 import toast from 'react-hot-toast'
-import { Plus, FileText, Trash, Settings } from 'lucide-react'
+import { Plus, FileText, Trash, Settings, HelpCircle } from 'lucide-react'
+import { ActionConfirmation } from '../feedback/ActionConfirmation'
+import { LiveProgressBar } from '../feedback/LiveProgressBar'
+import { InlineHelp } from '../feedback/InlineHelp'
+import { Confetti } from '../feedback/Confetti'
+import { SuccessAnimation } from '../feedback/SuccessAnimation'
+import { IntelligentLoadingScreen } from '../feedback/IntelligentLoadingScreen'
 
 export const CampaignsPanel: React.FC = () => {
   const [templates, setTemplates] = useState<any[]>([])
@@ -20,9 +26,14 @@ export const CampaignsPanel: React.FC = () => {
   const [aiNiche, setAiNiche] = useState('')
   const [aiTarget, setAiTarget] = useState('')
   const [isGeneratingAI, setIsGeneratingAI] = useState(false)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [showConfetti, setShowConfetti] = useState(false)
+  const [showSuccessAnimation, setShowSuccessAnimation] = useState(false)
+  const [showAiLoading, setShowAiLoading] = useState(false)
 
   const handleGenerateAITemplate = async () => {
     setIsGeneratingAI(true)
+    setShowAiLoading(true)
     const loadId = toast.loading('Consulting AI outreach Copilot...')
     try {
       // @ts-ignore
@@ -35,11 +46,13 @@ export const CampaignsPanel: React.FC = () => {
         setNewTemplateBody(res.body || '')
         setNewTemplateName(`${aiNiche || 'AI'} Outreach Pitch`)
         toast.success('AI outreach copy generated! Review details below.', { id: loadId })
+        setShowConfetti(true)
       }
     } catch (e: any) {
       toast.error('AI generation failed: ' + e.message, { id: loadId })
     }
     setIsGeneratingAI(false)
+    setShowAiLoading(false)
   }
 
   const loadTemplates = async () => {
@@ -76,6 +89,7 @@ export const CampaignsPanel: React.FC = () => {
       setNewTemplateBody('')
       loadTemplates()
       toast.success('Outreach template saved successfully!')
+      setShowSuccessAnimation(true)
     } catch (err: any) {
       toast.error('Failed to save template: ' + err.message)
     }
@@ -87,9 +101,14 @@ export const CampaignsPanel: React.FC = () => {
       // @ts-ignore
       await window.electron?.ipcRenderer.invoke('templates:save', { templates: nextList })
       loadTemplates()
+      toast.success('Template deleted')
     } catch (e) {
       console.error(e)
     }
+  }
+
+  const handleDeleteWithConfirm = (id: string) => {
+    setConfirmDeleteId(id)
   }
 
   const [progress, setProgress] = useState<{ sent: number; total: number; active: boolean }>({
@@ -344,6 +363,7 @@ export const CampaignsPanel: React.FC = () => {
               }}
             >
               ✨ AI Template Copilot
+              <InlineHelp content="Generate AI-powered outreach templates by describing your niche and target audience." />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <input
@@ -375,24 +395,37 @@ export const CampaignsPanel: React.FC = () => {
                 }}
               />
             </div>
-            <button
-              type="button"
-              onClick={handleGenerateAITemplate}
-              disabled={isGeneratingAI}
-              style={{
-                padding: '6px 12px',
-                background: 'var(--arix-accent)',
-                border: 'none',
-                borderRadius: 4,
-                color: '#fff',
-                cursor: 'pointer',
-                fontSize: 11,
-                fontWeight: 600,
-                alignSelf: 'flex-start'
-              }}
-            >
-              {isGeneratingAI ? 'Generating Copy...' : 'Generate AI outreach Template'}
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {isGeneratingAI && (
+                <LiveProgressBar
+                  value={100}
+                  indeterminate
+                  animated
+                  striped
+                  color="var(--arix-accent)"
+                  height={3}
+                  showValue={false}
+                />
+              )}
+              <button
+                type="button"
+                onClick={handleGenerateAITemplate}
+                disabled={isGeneratingAI}
+                style={{
+                  padding: '6px 12px',
+                  background: 'var(--arix-accent)',
+                  border: 'none',
+                  borderRadius: 4,
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  alignSelf: 'flex-start'
+                }}
+              >
+                {isGeneratingAI ? 'Generating Copy...' : 'Generate AI outreach Template'}
+              </button>
+            </div>
           </div>
 
           <hr style={{ border: 'none', borderBottom: '1px solid var(--arix-border)', margin: 0 }} />
@@ -570,7 +603,7 @@ export const CampaignsPanel: React.FC = () => {
                   >
                     <div style={{ fontWeight: 600, fontSize: 13 }}>{t.name}</div>
                     <button
-                      onClick={() => handleDeleteTemplate(t.id)}
+                      onClick={() => handleDeleteWithConfirm(t.id)}
                       style={{
                         background: 'transparent',
                         border: 'none',
@@ -599,9 +632,40 @@ export const CampaignsPanel: React.FC = () => {
                 </div>
               ))
             )}
+            {confirmDeleteId && (
+              <ActionConfirmation
+                variant="danger"
+                message="Are you sure you want to delete this outreach template? This action cannot be undone."
+                confirmLabel="Delete Template"
+                onConfirm={() => {
+                  handleDeleteTemplate(confirmDeleteId)
+                  setConfirmDeleteId(null)
+                }}
+                onCancel={() => setConfirmDeleteId(null)}
+              />
+            )}
           </div>
         </div>
       </div>
+      <Confetti active={showConfetti} duration={4000} onComplete={() => setShowConfetti(false)} />
+      {showSuccessAnimation && (
+        <SuccessAnimation
+          message="Template saved!"
+          duration={3000}
+          onComplete={() => setShowSuccessAnimation(false)}
+        />
+      )}
+      {showAiLoading && (
+        <IntelligentLoadingScreen
+          message="Generating AI outreach copy..."
+          steps={[
+            { id: 'init', label: 'Initializing AI model', status: 'complete' },
+            { id: 'generate', label: 'Generating content', status: 'active' },
+            { id: 'apply', label: 'Applying to template editor', status: 'pending' }
+          ]}
+          activeStepId="generate"
+        />
+      )}
     </div>
   )
 }

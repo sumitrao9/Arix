@@ -281,7 +281,9 @@ export async function checkEmailDeliverability(email: string): Promise<Deliverab
   const domainHasWebsite = await checkDomainHasWebsite(domain)
 
   const spfRecord = txtRecords.find((r) => r.includes('v=spf1'))
-  const dkimRecord = txtRecords.find((r) => r.includes('google._domainkey') || r.includes(' selectors:'))
+  const dkimRecord = txtRecords.find(
+    (r) => r.includes('google._domainkey') || r.includes(' selectors:')
+  )
   const dmarcRecord = txtRecords.find((r) => r.includes('v=DMARC1'))
 
   const domainHasSPF = !!spfRecord
@@ -371,14 +373,22 @@ export async function bulkCheckDeliverability(emails: string[]): Promise<Deliver
   return results
 }
 
-export function getDeliverabilityConfig(): { maxSpamScore: number; minDeliverabilityScore: number } {
+export function getDeliverabilityConfig(): {
+  maxSpamScore: number
+  minDeliverabilityScore: number
+} {
   return {
-    maxSpamScore: store.get('deliverability.maxSpamScore') as number || 50,
-    minDeliverabilityScore: store.get('deliverability.minDeliverabilityScore') as number || 50
+    maxSpamScore: (store.get('deliverability.maxSpamScore') as number) || 50,
+    minDeliverabilityScore: (store.get('deliverability.minDeliverabilityScore') as number) || 50
   }
 }
 
-export function setDeliverabilityConfig(config: { maxSpamScore?: number; minDeliverabilityScore?: number }): void {
-  if (config.maxSpamScore !== undefined) store.set('deliverability.maxSpamScore', config.maxSpamScore)
-  if (config.minDeliverabilityScore !== undefined) store.set('deliverability.minDeliverabilityScore', config.minDeliverabilityScore)
+export function setDeliverabilityConfig(config: {
+  maxSpamScore?: number
+  minDeliverabilityScore?: number
+}): void {
+  if (config.maxSpamScore !== undefined)
+    store.set('deliverability.maxSpamScore', config.maxSpamScore)
+  if (config.minDeliverabilityScore !== undefined)
+    store.set('deliverability.minDeliverabilityScore', config.minDeliverabilityScore)
 }

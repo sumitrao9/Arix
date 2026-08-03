@@ -216,6 +216,30 @@ export class ScreenshotDiffTool {
     fs.writeFileSync(filePath, buffer)
     return filePath
   }
+
+  async getHistory(
+    leadId?: string
+  ): Promise<Array<{ name: string; path: string; timestamp: number }>> {
+    const historyDir = leadId
+      ? path.join(this.assetsDir, 'history', leadId)
+      : path.join(this.assetsDir, 'history', 'default')
+
+    if (!fs.existsSync(historyDir)) return []
+
+    return fs
+      .readdirSync(historyDir)
+      .filter((f) => f.endsWith('.png'))
+      .map((file) => {
+        const filePath = path.join(historyDir, file)
+        const stats = fs.statSync(filePath)
+        return {
+          name: file,
+          path: `file://${filePath}`,
+          timestamp: stats.mtimeMs
+        }
+      })
+      .sort((a, b) => b.timestamp - a.timestamp)
+  }
 }
 
 function createPngFromRgba(rgba: Buffer, width: number, height: number): Buffer {

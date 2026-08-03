@@ -9,17 +9,68 @@ const resolveTxt = promisify(dns.resolveTxt)
 const resolveMx = promisify(dns.resolveMx)
 
 const SPAM_TRIGGER_WORDS = new Set([
-  'free', 'winner', 'congratulations', 'click here', 'buy now', 'act now', 'limited time',
-  'urgent', 'immediate', 'exclusive', 'secret', 'revealed', 'miracle', 'guarantee',
-  'no obligation', 'risk free', 'no credit card', 'double your', 'triple your',
-  '100% free', 'best price', 'cash bonus', 'extra income', 'work from home',
-  'make money', 'earn $', 'get paid', 'financial freedom', 'investment opportunity',
-  'opportunity', 'urgent response', 'respond immediately', 'do not delete',
-  'remove from list', 'unsubscribe', 'click below', 'sign up free',
-  'subscribe', 'opt in', 'bulk email', 'mass email', 'email marketing',
-  'spam', 'viagra', 'cialis', 'pharmacy', 'pills', 'weight loss', 'diet',
-  'lottery', 'winner', 'prize', 'jackpot', 'casino', 'gambling', 'betting',
-  'nigerian', 'prince', 'inheritance', 'funds', 'wire transfer', 'western union'
+  'free',
+  'winner',
+  'congratulations',
+  'click here',
+  'buy now',
+  'act now',
+  'limited time',
+  'urgent',
+  'immediate',
+  'exclusive',
+  'secret',
+  'revealed',
+  'miracle',
+  'guarantee',
+  'no obligation',
+  'risk free',
+  'no credit card',
+  'double your',
+  'triple your',
+  '100% free',
+  'best price',
+  'cash bonus',
+  'extra income',
+  'work from home',
+  'make money',
+  'earn $',
+  'get paid',
+  'financial freedom',
+  'investment opportunity',
+  'opportunity',
+  'urgent response',
+  'respond immediately',
+  'do not delete',
+  'remove from list',
+  'unsubscribe',
+  'click below',
+  'sign up free',
+  'subscribe',
+  'opt in',
+  'bulk email',
+  'mass email',
+  'email marketing',
+  'spam',
+  'viagra',
+  'cialis',
+  'pharmacy',
+  'pills',
+  'weight loss',
+  'diet',
+  'lottery',
+  'winner',
+  'prize',
+  'jackpot',
+  'casino',
+  'gambling',
+  'betting',
+  'nigerian',
+  'prince',
+  'inheritance',
+  'funds',
+  'wire transfer',
+  'western union'
 ])
 
 const SPAM_PATTERNS = [
@@ -100,9 +151,14 @@ export async function checkInboxPlacement(options: {
   else if (overallScore >= 40) grade = 'D'
   else grade = 'F'
 
-  const estimatedInboxRate = Math.min(100, Math.max(0, overallScore - (spamTriggers.length * 5)))
+  const estimatedInboxRate = Math.min(100, Math.max(0, overallScore - spamTriggers.length * 5))
 
-  const recommendations = generateRecommendations(spamTriggers, domainHealth, ipReputation, overallScore)
+  const recommendations = generateRecommendations(
+    spamTriggers,
+    domainHealth,
+    ipReputation,
+    overallScore
+  )
 
   return {
     id,
@@ -125,7 +181,9 @@ export async function checkInboxPlacement(options: {
   }
 }
 
-export async function bulkCheckInboxPlacement(emails: Array<{ subject: string; body: string; sendingDomain: string; sendingIp?: string }>): Promise<InboxPlacementResult[]> {
+export async function bulkCheckInboxPlacement(
+  emails: Array<{ subject: string; body: string; sendingDomain: string; sendingIp?: string }>
+): Promise<InboxPlacementResult[]> {
   const results: InboxPlacementResult[] = []
   for (const email of emails) {
     const result = await checkInboxPlacement(email)
@@ -168,9 +226,11 @@ export async function checkDomainHealth(domain: string): Promise<{
   const mxRecords = await checkMxRecords(domain)
   const txtRecords = await checkTxtRecords(domain)
 
-  const spfRecord = txtRecords.find(r => r.includes('v=spf1'))
-  const dkimRecords = txtRecords.filter(r => r.includes('google._domainkey') || r.includes(' selectors:'))
-  const dmarcRecord = txtRecords.find(r => r.includes('v=DMARC1'))
+  const spfRecord = txtRecords.find((r) => r.includes('v=spf1'))
+  const dkimRecords = txtRecords.filter(
+    (r) => r.includes('google._domainkey') || r.includes(' selectors:')
+  )
+  const dmarcRecord = txtRecords.find((r) => r.includes('v=DMARC1'))
 
   const spf = !!spfRecord
   const dkim = dkimRecords.length > 0
@@ -209,15 +269,17 @@ async function checkTxtRecords(domain: string): Promise<string[]> {
   }
 }
 
-async function checkIPReputation(ip: string): Promise<{ ip: string; blacklisted: boolean; blacklists: string[]; score: number } | undefined> {
+async function checkIPReputation(
+  ip: string
+): Promise<{ ip: string; blacklisted: boolean; blacklists: string[]; score: number } | undefined> {
   const blacklists = await checkBlacklists('', ip)
-  const listed = blacklists.filter(b => b.listed)
+  const listed = blacklists.filter((b) => b.listed)
   const score = listed.length === 0 ? 100 : Math.max(0, 100 - listed.length * 20)
 
   return {
     ip,
     blacklisted: listed.length > 0,
-    blacklists: listed.map(b => b.name),
+    blacklists: listed.map((b) => b.name),
     score
   }
 }
@@ -241,8 +303,10 @@ function detectSpamTriggers(subject: string, body: string): string[] {
 
   if (subject.length < 5) triggers.push('Subject too short')
   if (subject.length > 60) triggers.push('Subject too long')
-  if (subject.includes('!!') || subject.includes('!!')) triggers.push('Excessive punctuation in subject')
-  if (body.includes('<!DOCTYPE') || body.includes('<html')) triggers.push('HTML body without proper structure')
+  if (subject.includes('!!') || subject.includes('!!'))
+    triggers.push('Excessive punctuation in subject')
+  if (body.includes('<!DOCTYPE') || body.includes('<html'))
+    triggers.push('HTML body without proper structure')
 
   return [...new Set(triggers)]
 }
@@ -278,7 +342,12 @@ function calculateYahooScore(triggers: string[], domainHealth: any, ipReputation
   return Math.max(0, Math.min(100, score))
 }
 
-function generateRecommendations(triggers: string[], domainHealth: any, ipReputation: any, overallScore: number): string[] {
+function generateRecommendations(
+  triggers: string[],
+  domainHealth: any,
+  ipReputation: any,
+  overallScore: number
+): string[] {
   const recommendations: string[] = []
 
   if (triggers.length > 0) {
@@ -294,7 +363,7 @@ function generateRecommendations(triggers: string[], domainHealth: any, ipReputa
     recommendations.push('Consider using a dedicated IP for sending')
     recommendations.push('Warm up your sending domain before mass sending')
   }
-  if (triggers.some(t => t.includes('free') || t.includes('buy now'))) {
+  if (triggers.some((t) => t.includes('free') || t.includes('buy now'))) {
     recommendations.push('Avoid excessive promotional language')
   }
   if (recommendations.length === 0) {
@@ -304,7 +373,9 @@ function generateRecommendations(triggers: string[], domainHealth: any, ipReputa
   return recommendations
 }
 
-export async function getInboxPlacementHistory(limit: number = 50): Promise<InboxPlacementResult[]> {
+export async function getInboxPlacementHistory(
+  limit: number = 50
+): Promise<InboxPlacementResult[]> {
   try {
     const keys = store.store || {}
     const results: InboxPlacementResult[] = []

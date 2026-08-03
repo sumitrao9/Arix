@@ -10,7 +10,8 @@ const store = new StoreClass()
 export type ImportFormat = 'csv' | 'json' | 'xlsx'
 export type ExportFormat = 'csv' | 'json' | 'xlsx'
 export type ImportStatus = 'idle' | 'running' | 'paused' | 'completed' | 'failed' | 'rolled-back'
-export type FieldType = 'text' | 'email' | 'phone' | 'url' | 'number' | 'date' | 'select' | 'multiselect' | 'boolean'
+export type FieldType =
+  'text' | 'email' | 'phone' | 'url' | 'number' | 'date' | 'select' | 'multiselect' | 'boolean'
 
 export interface FieldMapping {
   sourceColumn: string
@@ -65,7 +66,17 @@ export interface ImportPreview {
 }
 
 export const KNOWN_FIELD_ALIASES: Record<string, string[]> = {
-  businessName: ['business_name', 'businessname', 'company', 'company_name', 'organization', 'org', 'firm', 'account', 'account_name'],
+  businessName: [
+    'business_name',
+    'businessname',
+    'company',
+    'company_name',
+    'organization',
+    'org',
+    'firm',
+    'account',
+    'account_name'
+  ],
   firstName: ['first_name', 'firstname', 'fname', 'given_name'],
   lastName: ['last_name', 'lastname', 'lname', 'surname', 'family_name'],
   email: ['email', 'e-mail', 'email_address', 'mail', 'e_mail'],
@@ -156,17 +167,30 @@ export function createExportJob(options: {
 }
 
 export function previewImport(rawContent: string, format: ImportFormat): ImportPreview {
-  const lines = rawContent.split(/\r?\n/).filter(l => l.trim())
+  const lines = rawContent.split(/\r?\n/).filter((l) => l.trim())
   if (lines.length === 0) {
-    return { headers: [], sampleRows: [], detectedMappings: [], issues: [], estimatedImport: { valid: 0, duplicates: 0, errors: 0 } }
+    return {
+      headers: [],
+      sampleRows: [],
+      detectedMappings: [],
+      issues: [],
+      estimatedImport: { valid: 0, duplicates: 0, errors: 0 }
+    }
   }
 
-  const headers = parseCsvLine(lines[0]).map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase())
+  const headers = parseCsvLine(lines[0]).map((h) =>
+    h
+      .trim()
+      .replace(/^["']|["']$/g, '')
+      .toLowerCase()
+  )
   const sampleRows: any[] = []
   for (let i = 1; i < Math.min(lines.length, 6); i++) {
     const values = parseCsvLine(lines[i])
     const row: any = {}
-    headers.forEach((h, idx) => { row[h] = (values[idx] || '').trim() })
+    headers.forEach((h, idx) => {
+      row[h] = (values[idx] || '').trim()
+    })
     sampleRows.push(row)
   }
 
@@ -177,9 +201,9 @@ export function previewImport(rawContent: string, format: ImportFormat): ImportP
 
   for (let i = 1; i < lines.length; i++) {
     const values = parseCsvLine(lines[i])
-    if (values.length === 0 || values.every(v => !v.trim())) continue
+    if (values.length === 0 || values.every((v) => !v.trim())) continue
     const rowIssues = validateRow(values, headers, detectedMappings, i + 1)
-    if (rowIssues.some(issue => issue.severity === 'error')) errorCount++
+    if (rowIssues.some((issue) => issue.severity === 'error')) errorCount++
     else validCount++
     issues.push(...rowIssues)
   }
@@ -193,13 +217,17 @@ export function previewImport(rawContent: string, format: ImportFormat): ImportP
   }
 }
 
-export async function runImport(job: ImportJob, rawContent: string, onProgress?: (job: ImportJob) => void): Promise<ImportJob> {
+export async function runImport(
+  job: ImportJob,
+  rawContent: string,
+  onProgress?: (job: ImportJob) => void
+): Promise<ImportJob> {
   job.status = 'running'
   job.startedAt = Date.now()
   job.rollbackAvailable = false
   saveJob(job)
 
-  const lines = rawContent.split(/\r?\n/).filter(l => l.trim())
+  const lines = rawContent.split(/\r?\n/).filter((l) => l.trim())
   if (lines.length <= 1) {
     job.status = 'failed'
     job.errors.push({ row: 0, message: 'Empty or invalid file' })
@@ -207,7 +235,12 @@ export async function runImport(job: ImportJob, rawContent: string, onProgress?:
     return job
   }
 
-  const headers = parseCsvLine(lines[0]).map(h => h.trim().replace(/^["']|["']$/g, '').toLowerCase())
+  const headers = parseCsvLine(lines[0]).map((h) =>
+    h
+      .trim()
+      .replace(/^["']|["']$/g, '')
+      .toLowerCase()
+  )
   job.totalRows = Math.max(0, lines.length - 1)
   const mappings = job.fieldMappings.length > 0 ? job.fieldMappings : detectMappings(headers)
 
@@ -220,21 +253,25 @@ export async function runImport(job: ImportJob, rawContent: string, onProgress?:
   )
 
   for (let i = 1; i < lines.length; i++) {
-    if (job.status === 'paused') {
+    if ((job as any).status === 'paused') {
       await waitForResume(job)
     }
-    if (job.status === 'failed') break
+    if ((job as any).status === 'failed') break
 
     const values = parseCsvLine(lines[i])
-    if (values.length === 0 || values.every(v => !v.trim())) continue
+    if (values.length === 0 || values.every((v) => !v.trim())) continue
 
     const rowObj = buildRowObject(values, headers, mappings)
     const rowIssues = validateRow(values, headers, mappings, i + 1)
-    const hasError = rowIssues.some(issue => issue.severity === 'error' && job.validationMode === 'strict')
+    const hasError = rowIssues.some(
+      (issue) => issue.severity === 'error' && job.validationMode === 'strict'
+    )
 
     if (hasError) {
       job.errorRows++
-      job.errors.push(...rowIssues.map(issue => ({ row: i + 1, field: issue.field, message: issue.message })))
+      job.errors.push(
+        ...rowIssues.map((issue) => ({ row: i + 1, field: issue.field, message: issue.message }))
+      )
     } else {
       const dedupeKey = buildDedupeKey(rowObj)
       const isDuplicate = isExistingLead(rowObj, existingEmails, existingWebsites)
@@ -263,14 +300,18 @@ export async function runImport(job: ImportJob, rawContent: string, onProgress?:
           companySize: rowObj.companySize || null,
           notes: rowObj.notes || null,
           tags: rowObj.tags ? JSON.stringify(rowObj.tags) : null,
-          leadSource: rowObj.leadSource || 'csv-import',
           dedupeKey,
           createdAt: now,
           updatedAt: now
         }
 
         if (isDuplicate && (job.dedupeStrategy === 'update' || job.dedupeStrategy === 'merge')) {
-          const existing = await db.select().from(leads).where(eq(leads.email, rowObj.email!)).limit(1).then(r => r[0])
+          const existing = await db
+            .select()
+            .from(leads)
+            .where(eq(leads.email, rowObj.email!))
+            .limit(1)
+            .then((r) => r[0])
           if (existing) {
             const updateData: any = { updatedAt: now }
             if (job.dedupeStrategy === 'merge') {
@@ -307,15 +348,17 @@ export async function runImport(job: ImportJob, rawContent: string, onProgress?:
   saveJob(job)
   store.set(`import.rollback.${job.id}`, rollbackPayload)
 
-  log.info(`[BulkOps] Import ${job.id}: ${job.importedRows} imported, ${job.skippedRows} skipped, ${job.errorRows} errors`)
+  log.info(
+    `[BulkOps] Import ${job.id}: ${job.importedRows} imported, ${job.skippedRows} skipped, ${job.errorRows} errors`
+  )
   return job
 }
 
 export async function rollbackImport(jobId: string): Promise<boolean> {
   const job = getJob(jobId)
-  if (!job || !job.rollbackAvailable) return false
+  if (!job || !(job as any).rollbackAvailable) return false
 
-  const rollbackPayload = store.get(`import.rollback.${job.id}`) as any[] || []
+  const rollbackPayload = (store.get(`import.rollback.${job.id}`) as any[]) || []
   try {
     for (const action of rollbackPayload.reverse()) {
       if (action.action === 'insert') {
@@ -325,7 +368,7 @@ export async function rollbackImport(jobId: string): Promise<boolean> {
       }
     }
     job.status = 'rolled-back'
-    job.rollbackAvailable = false
+    ;(job as any).rollbackAvailable = false
     saveJob(job)
     store.delete(`import.rollback.${job.id}`)
     return true
@@ -335,14 +378,18 @@ export async function rollbackImport(jobId: string): Promise<boolean> {
   }
 }
 
-export async function runExport(job: ExportJob, onProgress?: (job: ExportJob) => void): Promise<ExportJob> {
+export async function runExport(
+  job: ExportJob,
+  onProgress?: (job: ExportJob) => void
+): Promise<ExportJob> {
   job.status = 'running'
   job.startedAt = Date.now()
   saveJob(job)
 
   try {
     const allLeads = await db.select().from(leads).all()
-    const selectedFields = job.selectedFields.length > 0 ? job.selectedFields : Object.keys(KNOWN_FIELD_ALIASES)
+    const selectedFields =
+      job.selectedFields.length > 0 ? job.selectedFields : Object.keys(KNOWN_FIELD_ALIASES)
     const filtered = applyFilters(allLeads, job.filters)
     job.totalRows = filtered.length
 
@@ -352,7 +399,11 @@ export async function runExport(job: ExportJob, onProgress?: (job: ExportJob) =>
       store.set(`export.${job.id}.mime`, 'text/csv')
       store.set(`export.${job.id}.filename`, `${job.name.replace(/\s+/g, '_')}.csv`)
     } else if (job.format === 'json') {
-      const jsonContent = JSON.stringify(filtered.map(l => pickFields(l, selectedFields)), null, 2)
+      const jsonContent = JSON.stringify(
+        filtered.map((l) => pickFields(l, selectedFields)),
+        null,
+        2
+      )
       store.set(`export.${job.id}.content`, jsonContent)
       store.set(`export.${job.id}.mime`, 'application/json')
       store.set(`export.${job.id}.filename`, `${job.name.replace(/\s+/g, '_')}.json`)
@@ -370,7 +421,9 @@ export async function runExport(job: ExportJob, onProgress?: (job: ExportJob) =>
   }
 }
 
-export function getExportContent(jobId: string): { content: string; mime: string; filename: string } | null {
+export function getExportContent(
+  jobId: string
+): { content: string; mime: string; filename: string } | null {
   const content = store.get(`export.${jobId}.content`) as string | undefined
   const mime = store.get(`export.${jobId}.mime`) as string | undefined
   const filename = store.get(`export.${jobId}.filename`) as string | undefined
@@ -379,30 +432,42 @@ export function getExportContent(jobId: string): { content: string; mime: string
 }
 
 export function getJob(jobId: string): ImportJob | ExportJob | undefined {
-  const jobs = store.get('bulk.jobs') as Array<ImportJob | ExportJob> || []
-  return jobs.find(j => j.id === jobId)
+  const jobs = (store.get('bulk.jobs') as Array<ImportJob | ExportJob>) || []
+  return jobs.find((j) => j.id === jobId)
 }
 
 export function getAllJobs(): Array<ImportJob | ExportJob> {
-  return (store.get('bulk.jobs') as Array<ImportJob | ExportJob> || []).sort((a, b) => b.createdAt - a.createdAt)
+  return ((store.get('bulk.jobs') as Array<ImportJob | ExportJob>) || []).sort(
+    (a, b) => b.createdAt - a.createdAt
+  )
 }
 
 export function getImportHistory(limit = 50): ImportJob[] {
-  return getAllJobs().filter(j => 'importedRows' in j).slice(0, limit) as ImportJob[]
+  return getAllJobs()
+    .filter((j) => 'importedRows' in j)
+    .slice(0, limit) as ImportJob[]
 }
 
 export function getExportHistory(limit = 50): ExportJob[] {
-  return getAllJobs().filter(j => 'exportedRows' in j).slice(0, limit) as ExportJob[]
+  return getAllJobs()
+    .filter((j) => 'exportedRows' in j)
+    .slice(0, limit) as ExportJob[]
 }
 
 export function getFieldMappingsForHeaders(headers: string[]): FieldMapping[] {
   return detectMappings(headers)
 }
 
-export function validateFieldMappings(mappings: FieldMapping[], availableHeaders: string[]): { valid: boolean; errors: string[] } {
+export function validateFieldMappings(
+  mappings: FieldMapping[],
+  availableHeaders: string[]
+): { valid: boolean; errors: string[] } {
   const errors: string[] = []
   for (const mapping of mappings) {
-    if (mapping.required && !availableHeaders.some(h => h.toLowerCase() === mapping.sourceColumn.toLowerCase())) {
+    if (
+      mapping.required &&
+      !availableHeaders.some((h) => h.toLowerCase() === mapping.sourceColumn.toLowerCase())
+    ) {
       errors.push(`Required column "${mapping.sourceColumn}" not found in file`)
     }
   }
@@ -419,14 +484,14 @@ export function getSupportedFormats(): { import: ImportFormat[]; export: ExportF
 export function getLeadExportFields(): Array<{ field: string; label: string; type: FieldType }> {
   return Object.entries(KNOWN_FIELD_ALIASES).map(([field, aliases]) => ({
     field,
-    label: field.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase()),
+    label: field.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase()),
     type: FIELD_TYPES[field] || 'text'
   }))
 }
 
 function saveJob(job: ImportJob | ExportJob): void {
   const jobs = getAllJobs()
-  const idx = jobs.findIndex(j => j.id === job.id)
+  const idx = jobs.findIndex((j) => j.id === job.id)
   if (idx >= 0) jobs[idx] = job
   else jobs.push(job)
   store.set('bulk.jobs', jobs.slice(-100))
@@ -440,13 +505,14 @@ function detectMappings(headers: string[]): FieldMapping[] {
     const lower = header.toLowerCase().trim()
     for (const [targetField, aliases] of Object.entries(KNOWN_FIELD_ALIASES)) {
       if (usedTargets.has(targetField)) continue
-      if (aliases.some(a => lower === a || lower.includes(a) || a.includes(lower))) {
+      if (aliases.some((a) => lower === a || lower.includes(a) || a.includes(lower))) {
         mappings.push({
           sourceColumn: header,
           targetField,
           transform: getTransformForField(targetField),
           required: ['businessName', 'email'].includes(targetField),
-          defaultValue: targetField === 'priority' ? 'B' : targetField === 'status' ? 'New' : undefined
+          defaultValue:
+            targetField === 'priority' ? 'B' : targetField === 'status' ? 'New' : undefined
         })
         usedTargets.add(targetField)
         break
@@ -461,11 +527,16 @@ function getTransformForField(field: string): FieldMapping['transform'] {
   if (field === 'email') return 'email'
   if (field === 'phone') return 'phone'
   if (field === 'website') return 'url'
-  if (['businessName', 'firstName', 'lastName', 'address', 'category'].includes(field)) return 'trim'
+  if (['businessName', 'firstName', 'lastName', 'address', 'category'].includes(field))
+    return 'trim'
   return 'none'
 }
 
-function buildRowObject(values: string[], headers: string[], mappings: FieldMapping[]): Record<string, any> {
+function buildRowObject(
+  values: string[],
+  headers: string[],
+  mappings: FieldMapping[]
+): Record<string, any> {
   const row: Record<string, any> = {}
   const headerMap = new Map(headers.map((h, i) => [h.toLowerCase().trim(), values[i] || '']))
 
@@ -480,8 +551,7 @@ function buildRowObject(values: string[], headers: string[], mappings: FieldMapp
     else if (mapping.transform === 'url') {
       value = value.trim()
       if (value && !value.match(/^https?:\/\//)) value = 'https://' + value
-    }
-    else if (mapping.transform === 'phone') value = value.replace(/[^\d+()-\s]/g, '').trim()
+    } else if (mapping.transform === 'phone') value = value.replace(/[^\d+()-\s]/g, '').trim()
 
     if (value) row[mapping.targetField] = value
   }
@@ -489,7 +559,12 @@ function buildRowObject(values: string[], headers: string[], mappings: FieldMapp
   return row
 }
 
-function validateRow(values: string[], headers: string[], mappings: FieldMapping[], rowNumber: number): ImportPreview['issues'] {
+function validateRow(
+  values: string[],
+  headers: string[],
+  mappings: FieldMapping[],
+  rowNumber: number
+): ImportPreview['issues'] {
   const issues: ImportPreview['issues'] = []
   const headerMap = new Map(headers.map((h, i) => [h.toLowerCase().trim(), values[i] || '']))
 
@@ -498,12 +573,32 @@ function validateRow(values: string[], headers: string[], mappings: FieldMapping
     const sourceKey = mapping.sourceColumn.toLowerCase().trim()
     const value = headerMap.get(sourceKey) || ''
     if (!value || !value.trim()) {
-      issues.push({ row: rowNumber, field: mapping.targetField, message: `Required field "${mapping.targetField}" is empty`, severity: 'error' })
+      issues.push({
+        row: rowNumber,
+        field: mapping.targetField,
+        message: `Required field "${mapping.targetField}" is empty`,
+        severity: 'error'
+      })
     } else if (mapping.transform === 'email' && value) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-      if (!emailRegex.test(value)) issues.push({ row: rowNumber, field: mapping.targetField, message: `Invalid email: "${value}"`, severity: 'error' })
+      if (!emailRegex.test(value))
+        issues.push({
+          row: rowNumber,
+          field: mapping.targetField,
+          message: `Invalid email: "${value}"`,
+          severity: 'error'
+        })
     } else if (mapping.transform === 'url' && value) {
-      try { new URL(value) } catch (_e) { issues.push({ row: rowNumber, field: mapping.targetField, message: `Invalid URL: "${value}"`, severity: 'warning' }) }
+      try {
+        new URL(value)
+      } catch (_e) {
+        issues.push({
+          row: rowNumber,
+          field: mapping.targetField,
+          message: `Invalid URL: "${value}"`,
+          severity: 'warning'
+        })
+      }
     }
   }
 
@@ -516,7 +611,11 @@ function buildDedupeKey(row: Record<string, any>): string {
   return email || website || `${row.businessName || 'unknown'}-${Date.now()}`
 }
 
-function isExistingLead(row: Record<string, any>, emailSet: Set<string>, websiteSet: Set<string>): boolean {
+function isExistingLead(
+  row: Record<string, any>,
+  emailSet: Set<string>,
+  websiteSet: Set<string>
+): boolean {
   const email = (row.email || '').toLowerCase().trim()
   const website = (row.website || '').toLowerCase().trim()
   if (email && emailSet.has(email)) return true
@@ -525,13 +624,18 @@ function isExistingLead(row: Record<string, any>, emailSet: Set<string>, website
 }
 
 function applyFilters(leads: any[], filters: Record<string, any>): any[] {
-  return leads.filter(lead => {
+  return leads.filter((lead) => {
     for (const [key, value] of Object.entries(filters)) {
       if (value === undefined || value === null || value === '') continue
       if (Array.isArray(value)) {
         if (!value.includes(lead[key])) return false
       } else if (typeof value === 'string') {
-        if (!String(lead[key] || '').toLowerCase().includes(value.toLowerCase())) return false
+        if (
+          !String(lead[key] || '')
+            .toLowerCase()
+            .includes(value.toLowerCase())
+        )
+          return false
       } else {
         if (lead[key] !== value) return false
       }
@@ -545,7 +649,7 @@ function pickFields(lead: any, fields: string[]): Record<string, any> {
   for (const field of fields) {
     if (field in lead) picked[field] = lead[field]
     else {
-      const aliasKey = Object.keys(KNOWN_FIELD_ALIASES).find(k => k === field)
+      const aliasKey = Object.keys(KNOWN_FIELD_ALIASES).find((k) => k === field)
       if (aliasKey) picked[field] = lead[aliasKey]
     }
   }
@@ -555,15 +659,21 @@ function pickFields(lead: any, fields: string[]): Record<string, any> {
 function generateCsv(data: any[], fields: string[]): string {
   if (data.length === 0) return ''
   const headers = fields.join(',')
-  const rows = data.map(row => fields.map(f => {
-    const val = String(row[f] ?? '')
-    return val.includes(',') || val.includes('"') || val.includes('\n') ? `"${val.replace(/"/g, '""')}"` : val
-  }).join(','))
+  const rows = data.map((row) =>
+    fields
+      .map((f) => {
+        const val = String(row[f] ?? '')
+        return val.includes(',') || val.includes('"') || val.includes('\n')
+          ? `"${val.replace(/"/g, '""')}"`
+          : val
+      })
+      .join(',')
+  )
   return [headers, ...rows].join('\n')
 }
 
 function waitForResume(job: ImportJob): Promise<void> {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const check = setInterval(() => {
       if (!getJob(job.id) || getJob(job.id)!.status !== 'paused') {
         clearInterval(check)
@@ -602,10 +712,16 @@ export function clearJobHistory(): void {
   store.delete('bulk.jobs')
 }
 
-export function getBulkStats(): { totalJobs: number; totalImported: number; totalExported: number; lastImport?: ImportJob; lastExport?: ExportJob } {
+export function getBulkStats(): {
+  totalJobs: number
+  totalImported: number
+  totalExported: number
+  lastImport?: ImportJob
+  lastExport?: ExportJob
+} {
   const jobs = getAllJobs()
-  const imports = jobs.filter(j => 'importedRows' in j) as ImportJob[]
-  const exports = jobs.filter(j => 'exportedRows' in j) as ExportJob[]
+  const imports = jobs.filter((j) => 'importedRows' in j) as ImportJob[]
+  const exports = jobs.filter((j) => 'exportedRows' in j) as ExportJob[]
   return {
     totalJobs: jobs.length,
     totalImported: imports.reduce((sum, j) => sum + j.importedRows, 0),

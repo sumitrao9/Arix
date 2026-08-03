@@ -1,13 +1,22 @@
 import { db } from '../db/client'
-import { crmSyncConfigs, crmSyncLogs, crmSyncQueue, slackNotifications, externalWebhooks } from '../db/schema'
+import { crmSyncConfigs, crmSyncLogs, crmSyncQueue, slackNotifications } from '../db/schema'
 import { eq, desc, sql } from 'drizzle-orm'
 import Store from 'electron-store'
+import { isUrlSafe } from '../security'
 import log from 'electron-log'
 
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
 
-export type IntegrationProvider = 'slack' | 'google-sheets' | 'hubspot' | 'notion' | 'zapier' | 'webhook' | 'microsoft-teams' | 'discord'
+export type IntegrationProvider =
+  | 'slack'
+  | 'google-sheets'
+  | 'hubspot'
+  | 'notion'
+  | 'zapier'
+  | 'webhook'
+  | 'microsoft-teams'
+  | 'discord'
 export type AuthType = 'api_key' | 'oauth' | 'webhook' | 'basic' | 'bearer'
 export type SyncDirection = 'push' | 'pull' | 'two-way'
 export type SyncStatus = 'idle' | 'syncing' | 'completed' | 'failed' | 'paused'
@@ -21,7 +30,14 @@ export interface IntegrationConnector {
   icon: string
   category: string
   authType: AuthType
-  authFields: Array<{ key: string; label: string; type: 'text' | 'password' | 'url'; required: boolean; placeholder?: string }>
+  authFields: Array<{
+    key: string
+    label: string
+    type: 'text' | 'password' | 'url'
+    required: boolean
+    placeholder?: string
+    value?: string
+  }>
   capabilities: string[]
   rateLimit?: { requests: number; perSeconds: number }
   status: IntegrationStatus
@@ -89,7 +105,10 @@ export interface SyncQueueItem {
   createdAt: number
 }
 
-export const BUILT_IN_INTEGRATIONS: Omit<IntegrationConnector, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'config'>[] = [
+export const BUILT_IN_INTEGRATIONS: Omit<
+  IntegrationConnector,
+  'id' | 'createdAt' | 'updatedAt' | 'status' | 'config'
+>[] = [
   {
     provider: 'slack',
     name: 'Slack',
@@ -98,7 +117,13 @@ export const BUILT_IN_INTEGRATIONS: Omit<IntegrationConnector, 'id' | 'createdAt
     category: 'Communication',
     authType: 'webhook',
     authFields: [
-      { key: 'webhookUrl', label: 'Webhook URL', type: 'url', required: true, placeholder: 'https://hooks.slack.com/services/...' }
+      {
+        key: 'webhookUrl',
+        label: 'Webhook URL',
+        type: 'url',
+        required: true,
+        placeholder: 'https://hooks.slack.com/services/...'
+      }
     ],
     capabilities: ['notifications', 'alerts', 'approvals']
   },
@@ -125,7 +150,13 @@ export const BUILT_IN_INTEGRATIONS: Omit<IntegrationConnector, 'id' | 'createdAt
     category: 'CRM',
     authType: 'api_key',
     authFields: [
-      { key: 'apiKey', label: 'API Key', type: 'password', required: true, placeholder: 'pat-na1-...' }
+      {
+        key: 'apiKey',
+        label: 'API Key',
+        type: 'password',
+        required: true,
+        placeholder: 'pat-na1-...'
+      }
     ],
     capabilities: ['sync', 'contacts', 'deals', 'companies']
   },
@@ -137,7 +168,13 @@ export const BUILT_IN_INTEGRATIONS: Omit<IntegrationConnector, 'id' | 'createdAt
     category: 'Productivity',
     authType: 'api_key',
     authFields: [
-      { key: 'apiKey', label: 'Integration Token', type: 'password', required: true, placeholder: 'secret_...' },
+      {
+        key: 'apiKey',
+        label: 'Integration Token',
+        type: 'password',
+        required: true,
+        placeholder: 'secret_...'
+      },
       { key: 'databaseId', label: 'Database ID', type: 'text', required: true }
     ],
     capabilities: ['sync', 'pages', 'databases']
@@ -150,7 +187,13 @@ export const BUILT_IN_INTEGRATIONS: Omit<IntegrationConnector, 'id' | 'createdAt
     category: 'Automation',
     authType: 'webhook',
     authFields: [
-      { key: 'webhookUrl', label: 'Zapier Webhook URL', type: 'url', required: true, placeholder: 'https://hooks.zapier.com/hooks/catch/...' }
+      {
+        key: 'webhookUrl',
+        label: 'Zapier Webhook URL',
+        type: 'url',
+        required: true,
+        placeholder: 'https://hooks.zapier.com/hooks/catch/...'
+      }
     ],
     capabilities: ['triggers', 'actions', 'multi-step']
   },
@@ -162,7 +205,13 @@ export const BUILT_IN_INTEGRATIONS: Omit<IntegrationConnector, 'id' | 'createdAt
     category: 'Communication',
     authType: 'webhook',
     authFields: [
-      { key: 'webhookUrl', label: 'Webhook URL', type: 'url', required: true, placeholder: 'https://outlook.office.com/webhook/...' }
+      {
+        key: 'webhookUrl',
+        label: 'Webhook URL',
+        type: 'url',
+        required: true,
+        placeholder: 'https://outlook.office.com/webhook/...'
+      }
     ],
     capabilities: ['notifications', 'alerts']
   },
@@ -174,7 +223,13 @@ export const BUILT_IN_INTEGRATIONS: Omit<IntegrationConnector, 'id' | 'createdAt
     category: 'Communication',
     authType: 'webhook',
     authFields: [
-      { key: 'webhookUrl', label: 'Webhook URL', type: 'url', required: true, placeholder: 'https://discord.com/api/webhooks/...' }
+      {
+        key: 'webhookUrl',
+        label: 'Webhook URL',
+        type: 'url',
+        required: true,
+        placeholder: 'https://discord.com/api/webhooks/...'
+      }
     ],
     capabilities: ['notifications', 'alerts']
   },
@@ -194,7 +249,9 @@ export const BUILT_IN_INTEGRATIONS: Omit<IntegrationConnector, 'id' | 'createdAt
   }
 ]
 
-export function createIntegration(options: Omit<IntegrationConnector, 'id' | 'createdAt' | 'updatedAt'>): IntegrationConnector {
+export function createIntegration(
+  options: Omit<IntegrationConnector, 'id' | 'createdAt' | 'updatedAt'>
+): IntegrationConnector {
   return {
     ...options,
     id: `int-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -206,7 +263,7 @@ export function createIntegration(options: Omit<IntegrationConnector, 'id' | 'cr
 export async function saveIntegration(integration: IntegrationConnector): Promise<boolean> {
   try {
     const integrations = getIntegrations()
-    const idx = integrations.findIndex(i => i.id === integration.id)
+    const idx = integrations.findIndex((i) => i.id === integration.id)
     if (idx >= 0) integrations[idx] = integration
     else integrations.push(integration)
     store.set('integrations.list', integrations)
@@ -221,13 +278,16 @@ export function getIntegrations(): IntegrationConnector[] {
 }
 
 export function getIntegration(integrationId: string): IntegrationConnector | undefined {
-  return getIntegrations().find(i => i.id === integrationId)
+  return getIntegrations().find((i) => i.id === integrationId)
 }
 
 export async function deleteIntegration(integrationId: string): Promise<boolean> {
   try {
-    store.set('integrations.list', getIntegrations().filter(i => i.id !== integrationId))
-    const configs = getSyncConfigs().filter(c => c.integrationId !== integrationId)
+    store.set(
+      'integrations.list',
+      getIntegrations().filter((i) => i.id !== integrationId)
+    )
+    const configs = getSyncConfigs().filter((c) => c.integrationId !== integrationId)
     store.set('integrations.syncConfigs', configs)
     return true
   } catch {
@@ -235,7 +295,9 @@ export async function deleteIntegration(integrationId: string): Promise<boolean>
   }
 }
 
-export function createSyncConfig(options: Omit<SyncConfig, 'id' | 'createdAt' | 'updatedAt'>): SyncConfig {
+export function createSyncConfig(
+  options: Omit<SyncConfig, 'id' | 'createdAt' | 'updatedAt'>
+): SyncConfig {
   return {
     ...options,
     id: `sync-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -247,7 +309,7 @@ export function createSyncConfig(options: Omit<SyncConfig, 'id' | 'createdAt' | 
 export async function saveSyncConfig(config: SyncConfig): Promise<boolean> {
   try {
     const configs = getSyncConfigs()
-    const idx = configs.findIndex(c => c.id === config.id)
+    const idx = configs.findIndex((c) => c.id === config.id)
     if (idx >= 0) configs[idx] = config
     else configs.push(config)
     store.set('integrations.syncConfigs', configs)
@@ -258,25 +320,34 @@ export async function saveSyncConfig(config: SyncConfig): Promise<boolean> {
 }
 
 export function getSyncConfigs(integrationId?: string): SyncConfig[] {
-  const configs = store.get('integrations.syncConfigs') as SyncConfig[] || []
-  if (integrationId) return configs.filter(c => c.integrationId === integrationId)
+  const configs = (store.get('integrations.syncConfigs') as SyncConfig[]) || []
+  if (integrationId) return configs.filter((c) => c.integrationId === integrationId)
   return configs
 }
 
 export function getSyncConfig(configId: string): SyncConfig | undefined {
-  return getSyncConfigs().find(c => c.id === configId)
+  return getSyncConfigs().find((c) => c.id === configId)
 }
 
 export async function deleteSyncConfig(configId: string): Promise<boolean> {
   try {
-    store.set('integrations.syncConfigs', getSyncConfigs().filter(c => c.id !== configId))
+    store.set(
+      'integrations.syncConfigs',
+      getSyncConfigs().filter((c) => c.id !== configId)
+    )
     return true
   } catch {
     return false
   }
 }
 
-export async function enqueueSync(configId: string, entityId: string, entityType: string, operation: SyncQueueItem['operation'], payload: Record<string, any>): Promise<SyncQueueItem> {
+export async function enqueueSync(
+  configId: string,
+  entityId: string,
+  entityType: string,
+  operation: SyncQueueItem['operation'],
+  payload: Record<string, any>
+): Promise<SyncQueueItem> {
   const config = getSyncConfig(configId)
   if (!config) throw new Error('Sync config not found')
 
@@ -300,14 +371,18 @@ export async function enqueueSync(configId: string, entityId: string, entityType
   return queueItem
 }
 
-export function getSyncQueue(configId?: string): SyncQueue[] {
-  const queue = store.get('integrations.syncQueue') as SyncQueue[] || []
-  if (configId) return queue.filter(q => q.configId === configId)
+export function getSyncQueue(configId?: string): SyncQueueItem[] {
+  const queue = (store.get('integrations.syncQueue') as SyncQueueItem[]) || []
+  if (configId) return queue.filter((q) => q.configId === configId)
   return queue.sort((a, b) => a.scheduledAt - b.scheduledAt)
 }
 
-export async function processSyncQueue(): Promise<{ processed: number; succeeded: number; failed: number }> {
-  const queue = getSyncQueue().filter(q => q.status === 'queued')
+export async function processSyncQueue(): Promise<{
+  processed: number
+  succeeded: number
+  failed: number
+}> {
+  const queue = getSyncQueue().filter((q) => q.status === 'queued')
   let processed = 0
   let succeeded = 0
   let failed = 0
@@ -348,14 +423,16 @@ export async function addSyncLog(logEntry: Omit<SyncLog, 'id' | 'startedAt'>): P
 }
 
 export function getSyncLogs(integrationId?: string, configId?: string): SyncLog[] {
-  const logs = store.get('integrations.logs') as SyncLog[] || []
+  const logs = (store.get('integrations.logs') as SyncLog[]) || []
   let filtered = logs
-  if (integrationId) filtered = filtered.filter(l => l.integrationId === integrationId)
-  if (configId) filtered = filtered.filter(l => l.configId === configId)
+  if (integrationId) filtered = filtered.filter((l) => l.integrationId === integrationId)
+  if (configId) filtered = filtered.filter((l) => l.configId === configId)
   return filtered.sort((a, b) => b.startedAt - a.startedAt)
 }
 
-export async function testIntegration(integrationId: string): Promise<{ success: boolean; message: string; latency?: number }> {
+export async function testIntegration(
+  integrationId: string
+): Promise<{ success: boolean; message: string; latency?: number }> {
   const integration = getIntegration(integrationId)
   if (!integration) return { success: false, message: 'Integration not found' }
 
@@ -411,21 +488,21 @@ export async function getIntegrationStats(): Promise<{
 }> {
   const integrations = getIntegrations()
   const configs = getSyncConfigs()
-  const queue = getSyncQueue().filter(q => q.status === 'queued')
+  const queue = getSyncQueue().filter((q) => q.status === 'queued')
   const logs = getSyncLogs().slice(0, 20)
   const byProvider: Record<string, number> = {}
   const byStatus: Record<string, number> = {}
 
-  integrations.forEach(i => {
+  integrations.forEach((i) => {
     byProvider[i.provider] = (byProvider[i.provider] || 0) + 1
     byStatus[i.status] = (byStatus[i.status] || 0) + 1
   })
 
   return {
     totalIntegrations: integrations.length,
-    activeIntegrations: integrations.filter(i => i.status === 'active').length,
+    activeIntegrations: integrations.filter((i) => i.status === 'active').length,
     totalSyncConfigs: configs.length,
-    activeSyncConfigs: configs.filter(c => c.status === 'completed').length,
+    activeSyncConfigs: configs.filter((c) => c.status === 'completed').length,
     queueDepth: queue.length,
     recentLogs: logs,
     byProvider,
@@ -473,7 +550,10 @@ export async function runFullSync(integrationId: string): Promise<SyncLog> {
   return logEntries[logEntries.length - 1]
 }
 
-async function processSyncForConfig(config: SyncConfig, integration: IntegrationConnector): Promise<void> {
+async function processSyncForConfig(
+  config: SyncConfig,
+  integration: IntegrationConnector
+): Promise<void> {
   log.info(`[Integration] Syncing ${config.entityType} via ${integration.provider}`)
 
   switch (integration.provider) {
@@ -507,29 +587,48 @@ async function executeSync(item: SyncQueueItem): Promise<void> {
   await processSyncForConfig(config, integration)
 }
 
-async function processWebhookSync(config: SyncConfig, integration: IntegrationConnector): Promise<void> {
-  const webhookUrl = integration.config?.webhookUrl || integration.authFields?.find((f: any) => f.key === 'webhookUrl')?.value
+async function processWebhookSync(
+  config: SyncConfig,
+  integration: IntegrationConnector
+): Promise<void> {
+  const webhookUrl =
+    integration.config?.webhookUrl ||
+    integration.authFields?.find((f: any) => f.key === 'webhookUrl')?.value
   if (!webhookUrl) throw new Error('Webhook URL not configured')
 
-  const payload = JSON.stringify({ event: config.entityType, data: config.filters, timestamp: Date.now() })
+  const payload = JSON.stringify({
+    event: config.entityType,
+    data: config.filters,
+    timestamp: Date.now()
+  })
   log.info(`[Integration] Webhook sync to ${webhookUrl}`)
 }
 
-async function processGoogleSheetsSync(config: SyncConfig, integration: IntegrationConnector): Promise<void> {
+async function processGoogleSheetsSync(
+  config: SyncConfig,
+  integration: IntegrationConnector
+): Promise<void> {
   log.info(`[Integration] Google Sheets sync for ${config.entityType}`)
 }
 
-async function processHubSpotSync(config: SyncConfig, integration: IntegrationConnector): Promise<void> {
+async function processHubSpotSync(
+  config: SyncConfig,
+  integration: IntegrationConnector
+): Promise<void> {
   log.info(`[Integration] HubSpot sync for ${config.entityType}`)
 }
 
-async function processNotionSync(config: SyncConfig, integration: IntegrationConnector): Promise<void> {
+async function processNotionSync(
+  config: SyncConfig,
+  integration: IntegrationConnector
+): Promise<void> {
   log.info(`[Integration] Notion sync for ${config.entityType}`)
 }
 
 async function testWebhookIntegration(integration: IntegrationConnector): Promise<boolean> {
   const webhookUrl = integration.config?.webhookUrl
   if (!webhookUrl) return false
+  if (!(await isUrlSafe(webhookUrl))) return false
 
   try {
     const controller = new AbortController()
@@ -548,13 +647,20 @@ async function testWebhookIntegration(integration: IntegrationConnector): Promis
 }
 
 async function testGoogleSheetsIntegration(integration: IntegrationConnector): Promise<boolean> {
-  return !!integration.config?.accessToken || !!integration.authFields?.some((f: any) => f.key === 'refreshToken')
+  return (
+    !!integration.config?.accessToken ||
+    !!integration.authFields?.some((f: any) => f.key === 'refreshToken')
+  )
 }
 
 async function testHubSpotIntegration(integration: IntegrationConnector): Promise<boolean> {
-  return !!integration.config?.apiKey || !!integration.authFields?.some((f: any) => f.key === 'apiKey')
+  return (
+    !!integration.config?.apiKey || !!integration.authFields?.some((f: any) => f.key === 'apiKey')
+  )
 }
 
 async function testNotionIntegration(integration: IntegrationConnector): Promise<boolean> {
-  return !!integration.config?.apiKey || !!integration.authFields?.some((f: any) => f.key === 'apiKey')
+  return (
+    !!integration.config?.apiKey || !!integration.authFields?.some((f: any) => f.key === 'apiKey')
+  )
 }

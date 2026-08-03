@@ -88,7 +88,7 @@ export interface LeadEngagementProfile {
 }
 
 function getTrackingBaseUrl(): string {
-  return store.get('tracking.baseUrl') as string || 'http://localhost:3725'
+  return (store.get('tracking.baseUrl') as string) || 'http://localhost:3725'
 }
 
 export function generateTrackingPixel(messageId: string, threadId: string): string {
@@ -119,10 +119,7 @@ export function injectTrackingIntoEmail(
     trackingLinks.forEach((originalUrl, index) => {
       const redirectUrl = generateClickRedirect(messageId, originalUrl)
       clickRedirects.set(originalUrl, redirectUrl)
-      htmlWithTracking = htmlWithTracking.replace(
-        `href="${originalUrl}"`,
-        `href="${redirectUrl}"`
-      )
+      htmlWithTracking = htmlWithTracking.replace(`href="${originalUrl}"`, `href="${redirectUrl}"`)
     })
   }
 
@@ -141,7 +138,11 @@ export async function recordOpenEvent(
   const now = Date.now()
   const eventId = `evt-${now}-${randomUUID().substring(2, 9)}`
 
-  let tracking = db.select().from(emailTracking).where(eq(emailTracking.messageId, messageId)).get()
+  let tracking = db
+    .select()
+    .from(emailTracking)
+    .where(eq(emailTracking.messageId, messageId))
+    .get() as any
   if (!tracking) {
     const newId = `trk-${now}-${randomUUID().substring(2, 9)}`
     tracking = {
@@ -176,16 +177,18 @@ export async function recordOpenEvent(
       .run()
   }
 
-  db.insert(emailTrackingEvents).values({
-    id: eventId,
-    messageId,
-    leadId: tracking.leadId || null,
-    eventType: 'open',
-    trackingUrl: tracking.trackingPixelUrl,
-    ipAddress,
-    userAgent,
-    createdAt: now
-  }).run()
+  db.insert(emailTrackingEvents)
+    .values({
+      id: eventId,
+      messageId,
+      leadId: tracking.leadId || null,
+      eventType: 'open',
+      trackingUrl: tracking.trackingPixelUrl,
+      ipAddress,
+      userAgent,
+      createdAt: now
+    })
+    .run()
 
   return {
     id: eventId,
@@ -208,7 +211,11 @@ export async function recordClickEvent(
   const now = Date.now()
   const eventId = `evt-${now}-${randomUUID().substring(2, 9)}`
 
-  let tracking = db.select().from(emailTracking).where(eq(emailTracking.messageId, messageId)).get()
+  let tracking = db
+    .select()
+    .from(emailTracking)
+    .where(eq(emailTracking.messageId, messageId))
+    .get() as any
   if (!tracking) {
     const newId = `trk-${now}-${randomUUID().substring(2, 9)}`
     tracking = {
@@ -250,16 +257,18 @@ export async function recordClickEvent(
       .run()
   }
 
-  db.insert(emailTrackingEvents).values({
-    id: eventId,
-    messageId,
-    leadId: tracking.leadId || null,
-    eventType: 'click',
-    trackingUrl: originalUrl,
-    ipAddress,
-    userAgent,
-    createdAt: now
-  }).run()
+  db.insert(emailTrackingEvents)
+    .values({
+      id: eventId,
+      messageId,
+      leadId: tracking.leadId || null,
+      eventType: 'click',
+      trackingUrl: originalUrl,
+      ipAddress,
+      userAgent,
+      createdAt: now
+    })
+    .run()
 
   return {
     id: eventId,
@@ -280,7 +289,11 @@ export async function recordReplyEvent(
   const now = Date.now()
   const eventId = `evt-${now}-${randomUUID().substring(2, 9)}`
 
-  const tracking = db.select().from(emailTracking).where(eq(emailTracking.messageId, messageId)).get()
+  const tracking = db
+    .select()
+    .from(emailTracking)
+    .where(eq(emailTracking.messageId, messageId))
+    .get()
   if (tracking) {
     db.update(emailTracking)
       .set({ replyDetected: true, replyAt: now, updatedAt: now })
@@ -288,16 +301,18 @@ export async function recordReplyEvent(
       .run()
   }
 
-  db.insert(emailTrackingEvents).values({
-    id: eventId,
-    messageId,
-    leadId: tracking?.leadId || null,
-    eventType: 'reply',
-    trackingUrl: null,
-    ipAddress: null,
-    userAgent: null,
-    createdAt: now
-  }).run()
+  db.insert(emailTrackingEvents)
+    .values({
+      id: eventId,
+      messageId,
+      leadId: tracking?.leadId || null,
+      eventType: 'reply',
+      trackingUrl: null,
+      ipAddress: null,
+      userAgent: null,
+      createdAt: now
+    })
+    .run()
 
   return {
     id: eventId,
@@ -315,7 +330,11 @@ export async function recordBounceEvent(
   const now = Date.now()
   const eventId = `evt-${now}-${randomUUID().substring(2, 9)}`
 
-  const tracking = db.select().from(emailTracking).where(eq(emailTracking.messageId, messageId)).get()
+  const tracking = db
+    .select()
+    .from(emailTracking)
+    .where(eq(emailTracking.messageId, messageId))
+    .get()
   if (tracking) {
     db.update(emailTracking)
       .set({ bounceDetected: true, bounceType, updatedAt: now })
@@ -323,16 +342,18 @@ export async function recordBounceEvent(
       .run()
   }
 
-  db.insert(emailTrackingEvents).values({
-    id: eventId,
-    messageId,
-    leadId: tracking?.leadId || null,
-    eventType: 'bounce',
-    trackingUrl: bounceType,
-    ipAddress: null,
-    userAgent: null,
-    createdAt: now
-  }).run()
+  db.insert(emailTrackingEvents)
+    .values({
+      id: eventId,
+      messageId,
+      leadId: tracking?.leadId || null,
+      eventType: 'bounce',
+      trackingUrl: bounceType,
+      ipAddress: null,
+      userAgent: null,
+      createdAt: now
+    })
+    .run()
 
   return {
     id: eventId,
@@ -347,7 +368,11 @@ export async function recordUnsubscribeEvent(messageId: string): Promise<Trackin
   const now = Date.now()
   const eventId = `evt-${now}-${randomUUID().substring(2, 9)}`
 
-  const tracking = db.select().from(emailTracking).where(eq(emailTracking.messageId, messageId)).get()
+  const tracking = db
+    .select()
+    .from(emailTracking)
+    .where(eq(emailTracking.messageId, messageId))
+    .get()
   if (tracking) {
     db.update(emailTracking)
       .set({ unsubscribed: true, updatedAt: now })
@@ -355,16 +380,18 @@ export async function recordUnsubscribeEvent(messageId: string): Promise<Trackin
       .run()
   }
 
-  db.insert(emailTrackingEvents).values({
-    id: eventId,
-    messageId,
-    leadId: tracking?.leadId || null,
-    eventType: 'unsubscribe',
-    trackingUrl: null,
-    ipAddress: null,
-    userAgent: null,
-    createdAt: now
-  }).run()
+  db.insert(emailTrackingEvents)
+    .values({
+      id: eventId,
+      messageId,
+      leadId: tracking?.leadId || null,
+      eventType: 'unsubscribe',
+      trackingUrl: null,
+      ipAddress: null,
+      userAgent: null,
+      createdAt: now
+    })
+    .run()
 
   return {
     id: eventId,
@@ -376,7 +403,11 @@ export async function recordUnsubscribeEvent(messageId: string): Promise<Trackin
 }
 
 export async function getTrackingStats(messageId: string): Promise<TrackingStats> {
-  const tracking = db.select().from(emailTracking).where(eq(emailTracking.messageId, messageId)).get()
+  const tracking = db
+    .select()
+    .from(emailTracking)
+    .where(eq(emailTracking.messageId, messageId))
+    .get()
   if (!tracking) {
     return {
       messageId,
@@ -400,22 +431,27 @@ export async function getTrackingStats(messageId: string): Promise<TrackingStats
     }
   }
 
-  const events = db.select().from(emailTrackingEvents).where(eq(emailTrackingEvents.messageId, messageId)).all()
+  const events = db
+    .select()
+    .from(emailTrackingEvents)
+    .where(eq(emailTrackingEvents.messageId, messageId))
+    .all()
 
-  const opens = events.filter(e => e.eventType === 'open')
-  const clicks = events.filter(e => e.eventType === 'click')
-  const replies = events.filter(e => e.eventType === 'reply')
-  const bounces = events.filter(e => e.eventType === 'bounce')
-  const unsubscribes = events.filter(e => e.eventType === 'unsubscribe')
+  const opens = events.filter((e) => e.eventType === 'open')
+  const clicks = events.filter((e) => e.eventType === 'click')
+  const replies = events.filter((e) => e.eventType === 'reply')
+  const bounces = events.filter((e) => e.eventType === 'bounce')
+  const unsubscribes = events.filter((e) => e.eventType === 'unsubscribe')
 
   const openRate = tracking.opened > 0 ? Math.round((tracking.opened / 1) * 100) : 0
-  const clickRate = tracking.clicked > 0 ? Math.round((tracking.clicked / tracking.opened) * 100) : 0
+  const clickRate =
+    tracking.clicked > 0 ? Math.round((tracking.clicked / tracking.opened) * 100) : 0
   const replyRate = opens.length > 0 ? Math.round((replies.length / opens.length) * 100) : 0
   const bounceRate = 0
   const unsubscribeRate = 0
 
   const clicksByUrl: Record<string, number> = {}
-  clicks.forEach(c => {
+  clicks.forEach((c) => {
     const url = c.trackingUrl || 'unknown'
     clicksByUrl[url] = (clicksByUrl[url] || 0) + 1
   })
@@ -425,7 +461,7 @@ export async function getTrackingStats(messageId: string): Promise<TrackingStats
   const devices: Record<string, number> = {}
   const browsers: Record<string, number> = {}
 
-  opens.forEach(o => {
+  opens.forEach((o) => {
     const date = new Date(o.createdAt)
     const hour = date.getHours()
     const day = date.toISOString().split('T')[0]
@@ -433,7 +469,7 @@ export async function getTrackingStats(messageId: string): Promise<TrackingStats
     opensByDay[day] = (opensByDay[day] || 0) + 1
 
     if (o.userAgent) {
-      const deviceInfo = parseUserAgent(o.userAgent)
+      const deviceInfo = JSON.parse(parseUserAgent(o.userAgent))
       if (deviceInfo.device) devices[deviceInfo.device] = (devices[deviceInfo.device] || 0) + 1
       if (deviceInfo.browser) browsers[deviceInfo.browser] = (browsers[deviceInfo.browser] || 0) + 1
     }
@@ -475,7 +511,7 @@ export async function getTrackingStats(messageId: string): Promise<TrackingStats
 
 export async function getTrackingByThread(threadId: string): Promise<TrackingRecord[]> {
   const rows = db.select().from(emailTracking).where(eq(emailTracking.threadId, threadId)).all()
-  return rows.map(row => ({
+  return rows.map((row) => ({
     ...row,
     clickUrls: row.clickUrls ? JSON.parse(row.clickUrls) : [],
     deviceInfo: row.deviceInfo ? JSON.parse(row.deviceInfo) : undefined,
@@ -485,7 +521,7 @@ export async function getTrackingByThread(threadId: string): Promise<TrackingRec
 
 export async function getTrackingByLead(leadId: string): Promise<TrackingRecord[]> {
   const rows = db.select().from(emailTracking).where(eq(emailTracking.leadId, leadId)).all()
-  return rows.map(row => ({
+  return rows.map((row) => ({
     ...row,
     clickUrls: row.clickUrls ? JSON.parse(row.clickUrls) : [],
     deviceInfo: row.deviceInfo ? JSON.parse(row.deviceInfo) : undefined,
@@ -502,32 +538,44 @@ export async function getEngagementProfile(leadId: string): Promise<LeadEngageme
   const totalOpened = trackingRows.reduce((sum, t) => sum + t.opened, 0)
   const totalClicked = trackingRows.reduce((sum, t) => sum + t.clicked, 0)
 
-  const replyEvents = db.select().from(emailTrackingEvents).where(and(eq(emailTrackingEvents.leadId, leadId), eq(emailTrackingEvents.eventType, 'reply'))).all()
+  const replyEvents = db
+    .select()
+    .from(emailTrackingEvents)
+    .where(and(eq(emailTrackingEvents.leadId, leadId), eq(emailTrackingEvents.eventType, 'reply')))
+    .all()
   const totalReplied = replyEvents.length
 
-  const engagementScore = Math.min(100, Math.round((totalOpened * 10) + (totalClicked * 20) + (totalReplied * 50)))
+  const engagementScore = Math.min(
+    100,
+    Math.round(totalOpened * 10 + totalClicked * 20 + totalReplied * 50)
+  )
 
-  const allEvents = db.select().from(emailTrackingEvents).where(eq(emailTrackingEvents.leadId, leadId)).orderBy(desc(emailTrackingEvents.createdAt)).all()
+  const allEvents = db
+    .select()
+    .from(emailTrackingEvents)
+    .where(eq(emailTrackingEvents.leadId, leadId))
+    .orderBy(desc(emailTrackingEvents.createdAt))
+    .all()
   const lastEngagementAt = allEvents.length > 0 ? allEvents[0].createdAt : undefined
 
-  const engagementHistory = allEvents.slice(0, 50).map(e => ({
+  const engagementHistory = allEvents.slice(0, 50).map((e) => ({
     messageId: e.messageId,
     eventType: e.eventType,
     timestamp: e.createdAt
   }))
 
-  const openEvents = allEvents.filter(e => e.eventType === 'open')
+  const openEvents = allEvents.filter((e) => e.eventType === 'open')
   const hourCounts: Record<number, number> = {}
-  openEvents.forEach(e => {
+  openEvents.forEach((e) => {
     const hour = new Date(e.createdAt).getHours()
     hourCounts[hour] = (hourCounts[hour] || 0) + 1
   })
   const preferredSendTime = Object.entries(hourCounts).sort((a, b) => b[1] - a[1])[0]?.[0]
 
   const deviceCounts: Record<string, number> = {}
-  openEvents.forEach(e => {
+  openEvents.forEach((e) => {
     if (e.userAgent) {
-      const info = parseUserAgent(e.userAgent)
+      const info = JSON.parse(parseUserAgent(e.userAgent))
       if (info.device) deviceCounts[info.device] = (deviceCounts[info.device] || 0) + 1
     }
   })
@@ -558,7 +606,7 @@ export async function getCampaignTrackingStats(accountId?: string): Promise<{
   topPerformingMessages: Array<{ messageId: string; openRate: number; clickRate: number }>
   recentEvents: TrackingEvent[]
 }> {
-  let query = db.select().from(emailTracking)
+  let query: any = db.select().from(emailTracking)
   if (accountId) {
     query = query.where(eq(emailTracking.accountId, accountId))
   }
@@ -568,8 +616,13 @@ export async function getCampaignTrackingStats(accountId?: string): Promise<{
   const totalOpened = allTracking.reduce((sum, t) => sum + t.opened, 0)
   const totalClicked = allTracking.reduce((sum, t) => sum + t.clicked, 0)
 
-  const allEvents = db.select().from(emailTrackingEvents).orderBy(desc(emailTrackingEvents.createdAt)).limit(100).all()
-  const replyEvents = allEvents.filter(e => e.eventType === 'reply')
+  const allEvents = db
+    .select()
+    .from(emailTrackingEvents)
+    .orderBy(desc(emailTrackingEvents.createdAt))
+    .limit(100)
+    .all()
+  const replyEvents = allEvents.filter((e) => e.eventType === 'reply')
   const totalReplied = replyEvents.length
 
   const openRate = totalSent > 0 ? Math.round((totalOpened / totalSent) * 100) : 0
@@ -577,7 +630,7 @@ export async function getCampaignTrackingStats(accountId?: string): Promise<{
   const replyRate = totalSent > 0 ? Math.round((totalReplied / totalSent) * 100) : 0
 
   const topPerformingMessages = allTracking
-    .map(t => ({
+    .map((t) => ({
       messageId: t.messageId,
       openRate: t.opened > 0 ? Math.round((t.opened / 1) * 100) : 0,
       clickRate: t.clicked > 0 ? Math.round((t.clicked / t.opened) * 100) : 0
@@ -585,7 +638,7 @@ export async function getCampaignTrackingStats(accountId?: string): Promise<{
     .sort((a, b) => b.openRate - a.openRate)
     .slice(0, 10)
 
-  const recentEvents: TrackingEvent[] = allEvents.slice(0, 50).map(e => ({
+  const recentEvents: TrackingEvent[] = allEvents.slice(0, 50).map((e) => ({
     id: e.id,
     messageId: e.messageId,
     leadId: e.leadId || undefined,
@@ -614,9 +667,14 @@ export async function getLeadTrackingHistory(leadId: string): Promise<{
   stats: TrackingStats | null
   engagementProfile: LeadEngagementProfile | null
 }> {
-  const events = db.select().from(emailTrackingEvents).where(eq(emailTrackingEvents.leadId, leadId)).orderBy(desc(emailTrackingEvents.createdAt)).all()
+  const events = db
+    .select()
+    .from(emailTrackingEvents)
+    .where(eq(emailTrackingEvents.leadId, leadId))
+    .orderBy(desc(emailTrackingEvents.createdAt))
+    .all()
 
-  const trackingEvents: TrackingEvent[] = events.map(e => ({
+  const trackingEvents: TrackingEvent[] = events.map((e) => ({
     id: e.id,
     messageId: e.messageId,
     leadId: e.leadId || undefined,
@@ -628,8 +686,8 @@ export async function getLeadTrackingHistory(leadId: string): Promise<{
   }))
 
   const trackingRows = db.select().from(emailTracking).where(eq(emailTracking.leadId, leadId)).all()
-  const messageIds = trackingRows.map(t => t.messageId)
-  const statsPromises = messageIds.map(mid => getTrackingStats(mid))
+  const messageIds = trackingRows.map((t) => t.messageId)
+  const statsPromises = messageIds.map((mid) => getTrackingStats(mid))
   const statsList = await Promise.all(statsPromises)
   const combinedStats = statsList.length > 0 ? statsList[0] : null
 
@@ -653,14 +711,17 @@ export async function searchTrackingEvents(filters: {
   if (filters.startDate) conditions.push(gte(emailTrackingEvents.createdAt, filters.startDate))
   if (filters.endDate) conditions.push(eq(emailTrackingEvents.createdAt, filters.endDate))
 
-  let query = db.select().from(emailTrackingEvents)
+  let query: any = db.select().from(emailTrackingEvents)
   if (conditions.length > 0) {
     query = query.where(and(...conditions))
   }
 
-  const events = query.orderBy(desc(emailTrackingEvents.createdAt)).limit(filters.limit || 100).all()
+  const events = query
+    .orderBy(desc(emailTrackingEvents.createdAt))
+    .limit(filters.limit || 100)
+    .all()
 
-  return events.map(e => ({
+  return events.map((e) => ({
     id: e.id,
     messageId: e.messageId,
     leadId: e.leadId || undefined,
@@ -678,13 +739,17 @@ export async function getTrackingHeatmap(days: number = 30): Promise<{
   dayOfWeek: Record<number, number>
 }> {
   const startDate = Date.now() - days * 24 * 60 * 60 * 1000
-  const events = db.select().from(emailTrackingEvents).where(gte(emailTrackingEvents.createdAt, startDate)).all()
+  const events = db
+    .select()
+    .from(emailTrackingEvents)
+    .where(gte(emailTrackingEvents.createdAt, startDate))
+    .all()
 
   const hourly: Record<number, number> = {}
   const daily: Record<string, number> = {}
   const dayOfWeek: Record<number, number> = {}
 
-  events.forEach(e => {
+  events.forEach((e) => {
     if (e.eventType !== 'open') return
     const date = new Date(e.createdAt)
     const hour = date.getHours()
@@ -699,18 +764,22 @@ export async function getTrackingHeatmap(days: number = 30): Promise<{
   return { hourly, daily, dayOfWeek }
 }
 
-export async function getTopClickedLinks(limit: number = 20): Promise<{ url: string; clicks: number }[]> {
+export async function getTopClickedLinks(
+  limit: number = 20
+): Promise<{ url: string; clicks: number }[]> {
   const allTracking = db.select().from(emailTracking).all()
   const urlCounts: Record<string, number> = {}
 
-  allTracking.forEach(t => {
+  allTracking.forEach((t) => {
     if (t.clickUrls) {
       try {
         const urls = JSON.parse(t.clickUrls)
         urls.forEach((url: string) => {
           urlCounts[url] = (urlCounts[url] || 0) + 1
         })
-      } catch {}
+      } catch (e) {
+        console.error('[EmailTracking] Failed to parse clickUrls:', e)
+      }
     }
   })
 
@@ -720,10 +789,10 @@ export async function getTopClickedLinks(limit: number = 20): Promise<{ url: str
     .slice(0, limit)
 }
 
-function parseUserAgent(userAgent?: string): Record<string, any> {
-  if (!userAgent) return {}
+function parseUserAgent(userAgent?: string): string {
+  if (!userAgent) return '{}'
 
-  const info: Record<string, any> = {}
+  const info: Record<string, string> = {}
   const lower = userAgent.toLowerCase()
 
   if (lower.includes('mobile') || lower.includes('android') || lower.includes('iphone')) {
@@ -748,12 +817,16 @@ function parseUserAgent(userAgent?: string): Record<string, any> {
   else if (lower.includes('iphone') || lower.includes('ipad')) info.os = 'iOS'
   else info.os = 'unknown'
 
-  return info
+  return JSON.stringify(info)
 }
 
 export async function cleanupOldTrackingEvents(retentionDays: number = 90): Promise<number> {
   const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000
-  const oldEvents = db.select().from(emailTrackingEvents).where(eq(emailTrackingEvents.createdAt, cutoff)).all()
+  const oldEvents = db
+    .select()
+    .from(emailTrackingEvents)
+    .where(eq(emailTrackingEvents.createdAt, cutoff))
+    .all()
   for (const event of oldEvents) {
     db.delete(emailTrackingEvents).where(eq(emailTrackingEvents.id, event.id)).run()
   }

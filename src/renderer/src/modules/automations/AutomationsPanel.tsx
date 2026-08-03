@@ -296,7 +296,8 @@ export const AutomationsPanel: React.FC = () => {
       ])
 
       // Check for active email account
-      const emailAccounts = (await (window as any).electron?.ipcRenderer.invoke('email-accounts:list')) || []
+      const emailAccounts =
+        (await (window as any).electron?.ipcRenderer.invoke('email-accounts:list')) || []
       const activeAccount = emailAccounts.find((a: any) => a.status === 'active')
 
       if (!activeAccount) {

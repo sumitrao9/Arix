@@ -1,3 +1,5 @@
+import { isUrlSafe } from '../security'
+
 export interface ProxyConfig {
   id?: string
   host: string
@@ -42,6 +44,14 @@ export class ProxyHealthMonitor {
   }
 
   async checkProxy(proxy: ProxyConfig): Promise<HealthResult> {
+    if (!(await isUrlSafe(`http://${proxy.host}:${proxy.port}/`))) {
+      return {
+        latencyMs: 0,
+        isOnline: false,
+        responseTime: 0,
+        error: 'Proxy host blocked by security policy'
+      }
+    }
     const start = Date.now()
     const targetUrl = `http://${proxy.host}:${proxy.port}/`
 

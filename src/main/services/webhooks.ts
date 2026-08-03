@@ -1,4 +1,6 @@
 import Store from 'electron-store'
+import { createHmac } from 'crypto'
+import { isUrlSafe } from '../security'
 
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
@@ -30,6 +32,9 @@ export type WebhookEvent =
   | 'automation.started'
   | 'automation.completed'
   | 'automation.failed'
+  | 'automation.step_executed'
+  | 'nurture.step_executed'
+  | 'sla:escalation'
 
 export interface WebhookEndpoint {
   id: string
@@ -130,7 +135,7 @@ export function createWebhookEndpoint(options: {
 export async function saveWebhookEndpoint(endpoint: WebhookEndpoint): Promise<boolean> {
   try {
     const endpoints = getWebhookEndpoints()
-    const existingIndex = endpoints.findIndex(e => e.id === endpoint.id)
+    const existingIndex = endpoints.findIndex((e) => e.id === endpoint.id)
     if (existingIndex >= 0) endpoints[existingIndex] = endpoint
     else endpoints.push(endpoint)
     store.set('webhooks.endpoints', endpoints)
@@ -146,12 +151,12 @@ export function getWebhookEndpoints(): WebhookEndpoint[] {
 }
 
 export function getWebhookEndpoint(endpointId: string): WebhookEndpoint | undefined {
-  return getWebhookEndpoints().find(e => e.id === endpointId)
+  return getWebhookEndpoints().find((e) => e.id === endpointId)
 }
 
 export async function deleteWebhookEndpoint(endpointId: string): Promise<boolean> {
   try {
-    const endpoints = getWebhookEndpoints().filter(e => e.id !== endpointId)
+    const endpoints = getWebhookEndpoints().filter((e) => e.id !== endpointId)
     store.set('webhooks.endpoints', endpoints)
     return true
   } catch {
@@ -160,20 +165,38 @@ export async function deleteWebhookEndpoint(endpointId: string): Promise<boolean
 }
 
 export async function triggerWebhook(event: WebhookEvent, data: any): Promise<void> {
-  const endpoints = getWebhookEndpoints().filter(e => e.active && e.events.includes(event))
+  const endpoints = getWebhookEndpoints().filter((e) => e.active && e.events.includes(event))
 
   for (const endpoint of endpoints) {
     await sendWebhook(endpoint, event, data)
   }
 }
 
-async function sendWebhook(endpoint: WebhookEndpoint, event: WebhookEvent, data: any): Promise<WebhookLog> {
+async function sendWebhook(
+  endpoint: WebhookEndpoint,
+  event: WebhookEvent,
+  data: any
+): Promise<WebhookLog> {
   const payload = buildPayload(event, data, endpoint.secret)
   const startTime = Date.now()
   let success = false
   let responseStatus: number | undefined
   let responseBody: string | undefined
   let error: string | undefined
+
+  if (!(await isUrlSafe(endpoint.url))) {
+    error = 'Webhook URL blocked by security policy'
+    return {
+      id: `wh-log-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      endpointId: endpoint.id,
+      event,
+      status: 'failed',
+      statusCode: undefined,
+      responseBody: error,
+      timestamp: startTime,
+      error
+    } as any
+  }
 
   for (let attempt = 0; attempt <= endpoint.retryCount; attempt++) {
     try {
@@ -187,7 +210,9 @@ async function sendWebhook(endpoint: WebhookEndpoint, event: WebhookEvent, data:
           'X-Webhook-Event': event,
           'X-Webhook-ID': payload.id,
           'X-Webhook-Timestamp': payload.timestamp.toString(),
-          ...(endpoint.secret ? { 'X-Webhook-Signature': generateSignature(payload, endpoint.secret) } : {}),
+          ...(endpoint.secret
+            ? { 'X-Webhook-Signature': generateSignature(payload, endpoint.secret) }
+            : {}),
           ...endpoint.headers
         },
         body: JSON.stringify(payload),
@@ -211,7 +236,7 @@ async function sendWebhook(endpoint: WebhookEndpoint, event: WebhookEvent, data:
       success = false
 
       if (attempt < endpoint.retryCount) {
-        await new Promise(resolve => setTimeout(resolve, endpoint.retryDelayMs * (attempt + 1)))
+        await new Promise((resolve) => setTimeout(resolve, endpoint.retryDelayMs * (attempt + 1)))
       }
     }
   }
@@ -258,13 +283,15 @@ function buildPayload(event: WebhookEvent, data: any, secret?: string): WebhookP
 }
 
 function generateSignature(payload: WebhookPayload, secret: string): string {
-  const crypto = require('crypto')
-  const hmac = crypto.createHmac('sha256', secret)
+  const hmac = createHmac('sha256', secret)
   hmac.update(JSON.stringify(payload))
   return hmac.digest('hex')
 }
 
-export async function getWebhookLogs(endpointId?: string, limit: number = 100): Promise<WebhookLog[]> {
+export async function getWebhookLogs(
+  endpointId?: string,
+  limit: number = 100
+): Promise<WebhookLog[]> {
   try {
     const keys = Object.keys(store.store || {})
     const logs: WebhookLog[] = []
@@ -296,16 +323,21 @@ export async function getWebhookStats(): Promise<{
   const endpoints = getWebhookEndpoints()
   const logs = await getWebhookLogs(undefined, 500)
 
-  const activeEndpoints = endpoints.filter(e => e.active).length
+  const activeEndpoints = endpoints.filter((e) => e.active).length
   const totalTriggers = logs.length
-  const successCount = logs.filter(l => l.success).length
+  const successCount = logs.filter((l) => l.success).length
   const successRate = totalTriggers > 0 ? Math.round((successCount / totalTriggers) * 100) : 0
-  const avgResponseTime = totalTriggers > 0 ? Math.round(logs.reduce((sum, l) => sum + l.durationMs, 0) / totalTriggers) : 0
+  const avgResponseTime =
+    totalTriggers > 0
+      ? Math.round(logs.reduce((sum, l) => sum + l.durationMs, 0) / totalTriggers)
+      : 0
 
-  const recentFailures = logs.filter(l => !l.success).slice(0, 10)
+  const recentFailures = logs.filter((l) => !l.success).slice(0, 10)
 
   const eventCounts: Record<string, number> = {}
-  logs.forEach(l => { eventCounts[l.event] = (eventCounts[l.event] || 0) + 1 })
+  logs.forEach((l) => {
+    eventCounts[l.event] = (eventCounts[l.event] || 0) + 1
+  })
   const topEvents = Object.entries(eventCounts)
     .map(([event, count]) => ({ event: event as WebhookEvent, count }))
     .sort((a, b) => b.count - a.count)
@@ -330,7 +362,15 @@ export function getZapierTemplates(): ZapierTemplate[] {
       description: 'Triggered when a new lead is added to Arix',
       triggerEvent: 'lead.created',
       zapierUrl: 'https://hooks.zapier.com/hooks/catch/{{zapier_hook_id}}/',
-      samplePayload: { event: 'lead.created', data: { leadId: 'lead-123', businessName: 'Acme Corp', email: 'john@acme.com', status: 'New' } },
+      samplePayload: {
+        event: 'lead.created',
+        data: {
+          leadId: 'lead-123',
+          businessName: 'Acme Corp',
+          email: 'john@acme.com',
+          status: 'New'
+        }
+      },
       category: 'CRM',
       active: true
     },
@@ -340,7 +380,10 @@ export function getZapierTemplates(): ZapierTemplate[] {
       description: 'Triggered when a prospect opens an email',
       triggerEvent: 'email.opened',
       zapierUrl: 'https://hooks.zapier.com/hooks/catch/{{zapier_hook_id}}/',
-      samplePayload: { event: 'email.opened', data: { messageId: 'msg-123', leadId: 'lead-123', openedAt: Date.now() } },
+      samplePayload: {
+        event: 'email.opened',
+        data: { messageId: 'msg-123', leadId: 'lead-123', openedAt: Date.now() }
+      },
       category: 'Email',
       active: true
     },
@@ -350,7 +393,10 @@ export function getZapierTemplates(): ZapierTemplate[] {
       description: 'Triggered when a prospect replies to an email',
       triggerEvent: 'email.replied',
       zapierUrl: 'https://hooks.zapier.com/hooks/catch/{{zapier_hook_id}}/',
-      samplePayload: { event: 'email.replied', data: { messageId: 'msg-123', leadId: 'lead-123', replyText: 'Yes, I am interested' } },
+      samplePayload: {
+        event: 'email.replied',
+        data: { messageId: 'msg-123', leadId: 'lead-123', replyText: 'Yes, I am interested' }
+      },
       category: 'Email',
       active: true
     },
@@ -360,7 +406,15 @@ export function getZapierTemplates(): ZapierTemplate[] {
       description: 'Triggered when a new meeting is booked',
       triggerEvent: 'booking.created',
       zapierUrl: 'https://hooks.zapier.com/hooks/catch/{{zapier_hook_id}}/',
-      samplePayload: { event: 'booking.created', data: { bookingId: 'booking-123', pageId: 'page-1', attendeeName: 'John Doe', startTime: Date.now() } },
+      samplePayload: {
+        event: 'booking.created',
+        data: {
+          bookingId: 'booking-123',
+          pageId: 'page-1',
+          attendeeName: 'John Doe',
+          startTime: Date.now()
+        }
+      },
       category: 'Calendar',
       active: true
     },
@@ -370,7 +424,10 @@ export function getZapierTemplates(): ZapierTemplate[] {
       description: 'Triggered when an email campaign finishes',
       triggerEvent: 'campaign.completed',
       zapierUrl: 'https://hooks.zapier.com/hooks/catch/{{zapier_hook_id}}/',
-      samplePayload: { event: 'campaign.completed', data: { campaignId: 'camp-123', sent: 100, replies: 15, conversions: 5 } },
+      samplePayload: {
+        event: 'campaign.completed',
+        data: { campaignId: 'camp-123', sent: 100, replies: 15, conversions: 5 }
+      },
       category: 'Campaigns',
       active: true
     },
@@ -380,14 +437,20 @@ export function getZapierTemplates(): ZapierTemplate[] {
       description: 'Triggered when a lead is marked as won',
       triggerEvent: 'lead.status_changed',
       zapierUrl: 'https://hooks.zapier.com/hooks/catch/{{zapier_hook_id}}/',
-      samplePayload: { event: 'lead.status_changed', data: { leadId: 'lead-123', oldStatus: 'Contacted', newStatus: 'Won' } },
+      samplePayload: {
+        event: 'lead.status_changed',
+        data: { leadId: 'lead-123', oldStatus: 'Contacted', newStatus: 'Won' }
+      },
       category: 'CRM',
       active: true
     }
   ]
 }
 
-export async function createZapierWebhook(zapierHookId: string, events: WebhookEvent[]): Promise<WebhookEndpoint> {
+export async function createZapierWebhook(
+  zapierHookId: string,
+  events: WebhookEvent[]
+): Promise<WebhookEndpoint> {
   const endpoint = createWebhookEndpoint({
     name: `Zapier Integration ${zapierHookId}`,
     url: `https://hooks.zapier.com/hooks/catch/${zapierHookId}/`,
@@ -407,17 +470,41 @@ export async function testWebhook(endpointId: string): Promise<WebhookLog> {
     throw new Error('Webhook endpoint not found')
   }
 
-  const testData = { test: true, message: 'This is a test webhook from Arix', timestamp: Date.now() }
+  const testData = {
+    test: true,
+    message: 'This is a test webhook from Arix',
+    timestamp: Date.now()
+  }
   return await sendWebhook(endpoint, 'lead.created', testData)
 }
 
 export function getWebhookEventCategories(): Record<string, WebhookEvent[]> {
   return {
-    'Lead Events': ['lead.created', 'lead.updated', 'lead.status_changed', 'lead.assigned', 'lead.scored', 'lead.enriched'],
-    'Email Events': ['email.sent', 'email.opened', 'email.clicked', 'email.replied', 'email.bounced', 'email.unsubscribed'],
+    'Lead Events': [
+      'lead.created',
+      'lead.updated',
+      'lead.status_changed',
+      'lead.assigned',
+      'lead.scored',
+      'lead.enriched'
+    ],
+    'Email Events': [
+      'email.sent',
+      'email.opened',
+      'email.clicked',
+      'email.replied',
+      'email.bounced',
+      'email.unsubscribed'
+    ],
     'Campaign Events': ['campaign.created', 'campaign.completed', 'campaign.stats_updated'],
     'Booking Events': ['booking.created', 'booking.cancelled', 'booking.completed'],
     'Messaging Events': ['message.sent', 'message.delivered', 'message.failed'],
-    'System Events': ['dsr.created', 'dsr.completed', 'automation.started', 'automation.completed', 'automation.failed']
+    'System Events': [
+      'dsr.created',
+      'dsr.completed',
+      'automation.started',
+      'automation.completed',
+      'automation.failed'
+    ]
   }
 }

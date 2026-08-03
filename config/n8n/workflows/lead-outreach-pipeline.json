@@ -121,19 +121,13 @@
   ],
   "connections": {
     "Webhook Trigger": {
-      "main": [
-        [{ "node": "Select Niche Template", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "Select Niche Template", "type": "main", "index": 0 }]]
     },
     "Select Niche Template": {
-      "main": [
-        [{ "node": "AI Enhancement (LiteLLM)", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "AI Enhancement (LiteLLM)", "type": "main", "index": 0 }]]
     },
     "AI Enhancement (LiteLLM)": {
-      "main": [
-        [{ "node": "AI Success?", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "AI Success?", "type": "main", "index": 0 }]]
     },
     "AI Success?": {
       "main": [
@@ -142,14 +136,10 @@
       ]
     },
     "Parse AI Response": {
-      "main": [
-        [{ "node": "Send Outreach Email", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "Send Outreach Email", "type": "main", "index": 0 }]]
     },
     "Send Outreach Email": {
-      "main": [
-        [{ "node": "Track Outreach", "type": "main", "index": 0 }]
-      ]
+      "main": [[{ "node": "Track Outreach", "type": "main", "index": 0 }]]
     }
   },
   "active": false,

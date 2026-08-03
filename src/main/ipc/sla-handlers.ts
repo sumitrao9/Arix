@@ -36,7 +36,11 @@ export function setupSLAHandlers() {
   ]
 
   for (const ch of ALL_CHANNELS) {
-    try { ipcMain.removeHandler(ch) } catch { /* already removed */ }
+    try {
+      ipcMain.removeHandler(ch)
+    } catch {
+      /* already removed */
+    }
   }
 
   ipcMain.handle('sla:templates', async () => {

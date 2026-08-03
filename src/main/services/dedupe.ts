@@ -217,7 +217,9 @@ export function mergeLeads(leadGroup: any[]): any {
       try {
         const parsed = typeof lead.tags === 'string' ? JSON.parse(lead.tags) : lead.tags
         if (Array.isArray(parsed)) parsed.forEach((t) => tagSet.add(t))
-      } catch {}
+      } catch (e) {
+        console.error('[Dedupe] Failed to parse lead tags:', e)
+      }
     }
   })
   merged.tags = Array.from(tagSet)
@@ -233,7 +235,9 @@ export function mergeLeads(leadGroup: any[]): any {
             if (h.at) historyMap.set(h.at, h)
           })
         }
-      } catch {}
+      } catch (e) {
+        console.error('[Dedupe] Failed to parse lead history:', e)
+      }
     }
   })
   merged.history = Array.from(historyMap.values()).sort((a, b) => a.at - b.at)

@@ -1,7 +1,14 @@
 import { db } from '../db/client'
-import { leads, emailSequences, scheduledSends, emailBounces, emailUnsubscribes } from '../db/schema'
+import {
+  leads,
+  emailSequences,
+  scheduledSends,
+  emailBounces,
+  emailUnsubscribes
+} from '../db/schema'
 import { eq, desc, gte, lt, and, count } from 'drizzle-orm'
 import Store from 'electron-store'
+import log from 'electron-log'
 import { eventBus } from './event-bus'
 
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
@@ -83,7 +90,13 @@ export interface CampaignStats {
   activeEnrollments: number
   completedCampaigns: number
   byStatus: Record<string, number>
-  topPerforming: Array<{ campaignId: string; name: string; openRate: number; replyRate: number; conversionRate: number }>
+  topPerforming: Array<{
+    campaignId: string
+    name: string
+    openRate: number
+    replyRate: number
+    conversionRate: number
+  }>
 }
 
 export function createDripCampaign(options: {
@@ -119,7 +132,7 @@ export function createDripCampaign(options: {
 export async function saveDripCampaign(campaign: DripCampaign): Promise<boolean> {
   try {
     const campaigns = getDripCampaigns()
-    const idx = campaigns.findIndex(c => c.id === campaign.id)
+    const idx = campaigns.findIndex((c) => c.id === campaign.id)
     if (idx >= 0) campaigns[idx] = campaign
     else campaigns.push(campaign)
     store.set('drip.campaigns', campaigns)
@@ -134,19 +147,25 @@ export function getDripCampaigns(): DripCampaign[] {
 }
 
 export function getDripCampaign(campaignId: string): DripCampaign | undefined {
-  return getDripCampaigns().find(c => c.id === campaignId)
+  return getDripCampaigns().find((c) => c.id === campaignId)
 }
 
 export async function deleteDripCampaign(campaignId: string): Promise<boolean> {
   try {
-    store.set('drip.campaigns', getDripCampaigns().filter(c => c.id !== campaignId))
+    store.set(
+      'drip.campaigns',
+      getDripCampaigns().filter((c) => c.id !== campaignId)
+    )
     return true
   } catch {
     return false
   }
 }
 
-export async function updateCampaignStatus(campaignId: string, status: CampaignStatus): Promise<boolean> {
+export async function updateCampaignStatus(
+  campaignId: string,
+  status: CampaignStatus
+): Promise<boolean> {
   const campaign = getDripCampaign(campaignId)
   if (!campaign) return false
   campaign.status = status
@@ -160,12 +179,20 @@ export async function updateCampaignStatus(campaignId: string, status: CampaignS
   return true
 }
 
-export async function enrollLead(campaignId: string, leadId: string): Promise<CampaignEnrollment | null> {
+export async function enrollLead(
+  campaignId: string,
+  leadId: string
+): Promise<CampaignEnrollment | null> {
   const campaign = getDripCampaign(campaignId)
   if (!campaign || campaign.status !== 'active') return null
 
   const enrollments = getEnrollments()
-  if (enrollments.some(e => e.campaignId === campaignId && e.leadId === leadId && e.status === 'active')) return null
+  if (
+    enrollments.some(
+      (e) => e.campaignId === campaignId && e.leadId === leadId && e.status === 'active'
+    )
+  )
+    return null
 
   const now = Date.now()
   const enrollment: CampaignEnrollment = {
@@ -196,9 +223,13 @@ export async function enrollLead(campaignId: string, leadId: string): Promise<Ca
   return enrollment
 }
 
-export async function unenrollLead(campaignId: string, leadId: string, reason?: string): Promise<boolean> {
+export async function unenrollLead(
+  campaignId: string,
+  leadId: string,
+  reason?: string
+): Promise<boolean> {
   const enrollments = getEnrollments()
-  const idx = enrollments.findIndex(e => e.campaignId === campaignId && e.leadId === leadId)
+  const idx = enrollments.findIndex((e) => e.campaignId === campaignId && e.leadId === leadId)
   if (idx < 0) return false
 
   enrollments[idx].status = 'dropped'
@@ -218,9 +249,13 @@ export async function unenrollLead(campaignId: string, leadId: string, reason?: 
   return true
 }
 
-export async function executeStep(enrollment: CampaignEnrollment, step: DripStep, campaign: DripCampaign): Promise<void> {
+export async function executeStep(
+  enrollment: CampaignEnrollment,
+  step: DripStep,
+  campaign: DripCampaign
+): Promise<void> {
   const enrollments = getEnrollments()
-  const idx = enrollments.findIndex(e => e.id === enrollment.id)
+  const idx = enrollments.findIndex((e) => e.id === enrollment.id)
   if (idx < 0) return
 
   enrollment.stepHistory.push({ stepId: step.id, action: 'started', timestamp: Date.now() })
@@ -238,7 +273,7 @@ export async function executeStep(enrollment: CampaignEnrollment, step: DripStep
           to: step.config.to || '',
           subject: step.config.subject || '',
           body: step.config.body || '',
-          sendAt: Date.now() + (step.delayMinutes * 60 * 1000),
+          sendAt: Date.now() + step.delayMinutes * 60 * 1000,
           timezone: step.config.timezone || 'UTC',
           status: 'scheduled',
           createdAt: now,
@@ -255,10 +290,15 @@ export async function executeStep(enrollment: CampaignEnrollment, step: DripStep
         return
       }
       case 'condition': {
-        const lead = await db.select().from(leads).where(eq(leads.id, enrollment.leadId)).then(r => r[0])
+        const lead = await db
+          .select()
+          .from(leads)
+          .where(eq(leads.id, enrollment.leadId))
+          .then((r) => r[0])
         if (lead && step.condition) {
           const result = evaluateCondition(lead, step.condition)
-          if (step.branchTo) enrollment.currentStepIndex = campaign.steps.findIndex(s => s.id === step.branchTo)
+          if (step.branchTo)
+            enrollment.currentStepIndex = campaign.steps.findIndex((s) => s.id === step.branchTo)
           if (result && step.abortIfTrue) {
             enrollment.status = 'dropped'
             enrollment.droppedReason = `Condition matched: ${step.condition.field}`
@@ -275,10 +315,19 @@ export async function executeStep(enrollment: CampaignEnrollment, step: DripStep
         break
       }
       case 'tag': {
-        const lead = await db.select().from(leads).where(eq(leads.id, enrollment.leadId)).then(r => r[0])
+        const lead = await db
+          .select()
+          .from(leads)
+          .where(eq(leads.id, enrollment.leadId))
+          .then((r) => r[0])
         if (lead) {
-          const tags = lead.tags ? [...(JSON.parse(lead.tags) || []), ...(step.config.tags || [])] : step.config.tags
-          await db.update(leads).set({ tags: JSON.stringify([...new Set(tags)]), updatedAt: Date.now() }).where(eq(leads.id, enrollment.leadId))
+          const tags = lead.tags
+            ? [...(JSON.parse(lead.tags) || []), ...(step.config.tags || [])]
+            : step.config.tags
+          await db
+            .update(leads)
+            .set({ tags: JSON.stringify([...new Set(tags)]), updatedAt: Date.now() })
+            .where(eq(leads.id, enrollment.leadId))
         }
         break
       }
@@ -293,7 +342,11 @@ export async function executeStep(enrollment: CampaignEnrollment, step: DripStep
         enrollment.droppedReason = 'Exit condition met'
         enrollment.droppedAt = Date.now()
         store.set('drip.enrollments', getEnrollments())
-        eventBus.publish('drip:enrollment:dropped', { campaignId: campaign.id, leadId: enrollment.leadId, reason: 'Exit condition' })
+        eventBus.publish('drip:enrollment:dropped', {
+          campaignId: campaign.id,
+          leadId: enrollment.leadId,
+          reason: 'Exit condition'
+        })
         return
       }
     }
@@ -301,15 +354,22 @@ export async function executeStep(enrollment: CampaignEnrollment, step: DripStep
     await advanceEnrollment(enrollment, campaign)
   } catch (err: any) {
     log.error('[Drip] Step execution error:', err.message)
-    enrollment.stepHistory.push({ stepId: step.id, action: 'failed', timestamp: Date.now(), result: err.message })
+    enrollment.stepHistory.push({
+      stepId: step.id,
+      action: 'failed',
+      timestamp: Date.now(),
+      result: err.message
+    })
     store.set('drip.enrollments', getEnrollments())
   }
 }
 
 export async function processPendingEnrollments(): Promise<void> {
   const now = Date.now()
-  const enrollments = getEnrollments().filter(e => e.status === 'active' && e.nextStepAt && e.nextStepAt <= now)
-  const campaigns = new Map(getDripCampaigns().map(c => [c.id, c]))
+  const enrollments = getEnrollments().filter(
+    (e) => e.status === 'active' && e.nextStepAt && e.nextStepAt <= now
+  )
+  const campaigns = new Map(getDripCampaigns().map((c) => [c.id, c]))
 
   for (const enrollment of enrollments) {
     const campaign = campaigns.get(enrollment.campaignId)
@@ -321,36 +381,43 @@ export async function processPendingEnrollments(): Promise<void> {
 }
 
 export function getEnrollments(campaignId?: string, leadId?: string): CampaignEnrollment[] {
-  const enrollments = store.get('drip.enrollments') as CampaignEnrollment[] || []
+  const enrollments = (store.get('drip.enrollments') as CampaignEnrollment[]) || []
   let filtered = enrollments
-  if (campaignId) filtered = filtered.filter(e => e.campaignId === campaignId)
-  if (leadId) filtered = filtered.filter(e => e.leadId === leadId)
+  if (campaignId) filtered = filtered.filter((e) => e.campaignId === campaignId)
+  if (leadId) filtered = filtered.filter((e) => e.leadId === leadId)
   return filtered.sort((a, b) => b.enrolledAt - a.enrolledAt)
 }
 
 export async function getDripStats(): Promise<CampaignStats> {
   const campaigns = getDripCampaigns()
   const enrollments = getEnrollments()
-  const activeEnrollments = enrollments.filter(e => e.status === 'active').length
-  const completed = enrollments.filter(e => e.status === 'completed' || e.status === 'dropped').length
+  const activeEnrollments = enrollments.filter((e) => e.status === 'active').length
+  const completed = enrollments.filter(
+    (e) => e.status === 'completed' || e.status === 'dropped'
+  ).length
 
   const byStatus: Record<string, number> = {}
-  campaigns.forEach(c => { byStatus[c.status] = (byStatus[c.status] || 0) + 1 })
+  campaigns.forEach((c) => {
+    byStatus[c.status] = (byStatus[c.status] || 0) + 1
+  })
 
   return {
     totalCampaigns: campaigns.length,
-    activeCampaigns: campaigns.filter(c => c.status === 'active').length,
+    activeCampaigns: campaigns.filter((c) => c.status === 'active').length,
     totalEnrollments: enrollments.length,
     activeEnrollments,
-    completedCampaigns: campaigns.filter(c => c.status === 'completed').length,
+    completedCampaigns: campaigns.filter((c) => c.status === 'completed').length,
     byStatus,
-    topPerforming: campaigns.map(c => ({
-      campaignId: c.id,
-      name: c.name,
-      openRate: 0,
-      replyRate: 0,
-      conversionRate: 0
-    })).sort((a, b) => b.conversionRate - a.conversionRate).slice(0, 10)
+    topPerforming: campaigns
+      .map((c) => ({
+        campaignId: c.id,
+        name: c.name,
+        openRate: 0,
+        replyRate: 0,
+        conversionRate: 0
+      }))
+      .sort((a, b) => b.conversionRate - a.conversionRate)
+      .slice(0, 10)
   }
 }
 
@@ -360,7 +427,10 @@ export function getDripTemplates(): DripStep[] {
       id: `tpl-${Date.now()}-1`,
       name: 'Welcome Email',
       type: 'email',
-      config: { subject: 'Welcome to {{company}}!', body: 'Hi {{name}},\n\nThanks for signing up...' },
+      config: {
+        subject: 'Welcome to {{company}}!',
+        body: 'Hi {{name}},\n\nThanks for signing up...'
+      },
       delayMinutes: 0,
       stepOrder: 0
     },
@@ -391,7 +461,10 @@ export function getDripTemplates(): DripStep[] {
   ]
 }
 
-async function advanceEnrollment(enrollment: CampaignEnrollment, campaign: DripCampaign): Promise<void> {
+async function advanceEnrollment(
+  enrollment: CampaignEnrollment,
+  campaign: DripCampaign
+): Promise<void> {
   const nextIdx = enrollment.currentStepIndex + 1
   if (nextIdx >= campaign.steps.length) {
     enrollment.status = 'completed'
@@ -413,13 +486,24 @@ async function advanceEnrollment(enrollment: CampaignEnrollment, campaign: DripC
   }
 }
 
-async function checkExitConditions(enrollment: CampaignEnrollment, campaign: DripCampaign): Promise<boolean> {
+async function checkExitConditions(
+  enrollment: CampaignEnrollment,
+  campaign: DripCampaign
+): Promise<boolean> {
   if (campaign.settings.exitOnReply) {
-    const replies = await db.select().from(emailSequences).where(eq(emailSequences.leadId, enrollment.leadId)).all()
+    const replies = await db
+      .select()
+      .from(emailSequences)
+      .where(eq(emailSequences.leadId, enrollment.leadId))
+      .all()
     if (replies.length > 0) return true
   }
   if (campaign.settings.exitOnConversion) {
-    const lead = await db.select().from(leads).where(eq(leads.id, enrollment.leadId)).then(r => r[0])
+    const lead = await db
+      .select()
+      .from(leads)
+      .where(eq(leads.id, enrollment.leadId))
+      .then((r) => r[0])
     if (lead && lead.status === 'Won') return true
   }
   return false
@@ -429,13 +513,23 @@ function evaluateCondition(lead: any, condition: NonNullable<DripStep['condition
   const val = String(lead[condition.field] || '').toLowerCase()
   const compare = String(condition.value).toLowerCase()
   switch (condition.operator) {
-    case 'eq': return val === compare
-    case 'contains': return val.includes(compare)
-    case 'gte': return Number(lead[condition.field]) >= Number(condition.value)
-    case 'lt': return Number(lead[condition.field]) < Number(condition.value)
-    case 'in': return compare.split(',').map(s => s.trim()).includes(val)
-    case 'exists': return lead[condition.field] !== undefined && lead[condition.field] !== null
-    default: return false
+    case 'eq':
+      return val === compare
+    case 'contains':
+      return val.includes(compare)
+    case 'gte':
+      return Number(lead[condition.field]) >= Number(condition.value)
+    case 'lt':
+      return Number(lead[condition.field]) < Number(condition.value)
+    case 'in':
+      return compare
+        .split(',')
+        .map((s) => s.trim())
+        .includes(val)
+    case 'exists':
+      return lead[condition.field] !== undefined && lead[condition.field] !== null
+    default:
+      return false
   }
 }
 
@@ -451,9 +545,11 @@ export function getDripCampaignsSorted(): DripCampaign[] {
 }
 
 export async function triggerOnLeadEvent(event: string, leadId: string): Promise<void> {
-  const campaigns = getDripCampaigns().filter(c => c.status === 'active' && c.trigger.event === event)
+  const campaigns = getDripCampaigns().filter(
+    (c) => c.status === 'active' && c.trigger.event === event
+  )
   for (const campaign of campaigns) {
-    const existing = getEnrollments(campaign.id, leadId).find(e => e.status === 'active')
+    const existing = getEnrollments(campaign.id, leadId).find((e) => e.status === 'active')
     if (!existing && campaign.settings.allowReEnroll) {
       await enrollLead(campaign.id, leadId)
     }

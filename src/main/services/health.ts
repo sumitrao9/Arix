@@ -1,4 +1,5 @@
 import { performance } from 'perf_hooks'
+import { isUrlSafe } from '../security'
 
 interface HealthResult {
   ok: boolean
@@ -39,6 +40,15 @@ export class HealthService {
     }
 
     const httpsUrl = url.startsWith('http') ? url : `https://${url}`
+    if (!(await isUrlSafe(httpsUrl))) {
+      return {
+        ok: false,
+        status: 0,
+        responseTime: 0,
+        error: 'URL blocked by security policy',
+        lastChecked: new Date().toISOString()
+      }
+    }
     const startTime = performance.now()
 
     try {

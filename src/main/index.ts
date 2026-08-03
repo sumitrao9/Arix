@@ -27,6 +27,8 @@ import { PluginRegistry } from './plugin-registry'
 import { TerminalManager } from './terminal-manager'
 import { DirectoryWatcherService } from './services/directory-watcher'
 import { RestApiServer } from './services/rest-api'
+import { WebhookServer } from './services/webhook-server'
+import { workflowEngine } from './services/workflow-engine'
 import { autoUpdater } from 'electron-updater'
 import { db } from './db/client'
 import { leads, emailAccounts, crmSyncQueue } from './db/schema'
@@ -52,6 +54,7 @@ let sessionManager: SessionManager | null = null
 let pluginRegistry: PluginRegistry | null = null
 let directoryWatcher: DirectoryWatcherService | null = null
 let restApi: RestApiServer | null = null
+let webhookServer: WebhookServer | null = null
 let tray: Tray | null = null
 
 function createTray(mainWindow: BrowserWindow) {
@@ -266,9 +269,11 @@ app.whenReady().then(() => {
     restApi = new RestApiServer()
     restApi.setMainWindow(mainWindow)
     restApi.start()
+    webhookServer = new WebhookServer(workflowEngine)
+    webhookServer.start()
     tabManager = new TabManager(mainWindow, sessionManager)
     // setupIpcHandlers is called after window creation since tabManager requires a window
-    setupIpcHandlers({ tabManager, workspaceManager, sessionManager, db, store })
+    setupIpcHandlers({ tabManager, workspaceManager, sessionManager, db, store, pluginRegistry })
 
     // Handle proxy login authentication
     app.on('login', (event, webContents, _request, authInfo, callback) => {
@@ -329,25 +334,19 @@ app.whenReady().then(() => {
           )
 
           // Register lead:scrape task
-          queue.registerHandler(
-            'lead:scrape',
-            async (payload: { leadId: string; url: string }) => {
-              console.log(`[Queue Worker] Scraping website for lead: ${payload.leadId}`)
-              const { ScraperService } = await import('./services/scraper')
-              await ScraperService.scrapeWebsite(payload.url)
-              await ScraperService.enrichLead(payload.leadId)
-            }
-          )
+          queue.registerHandler('lead:scrape', async (payload: { leadId: string; url: string }) => {
+            console.log(`[Queue Worker] Scraping website for lead: ${payload.leadId}`)
+            const { ScraperService } = await import('./services/scraper')
+            await ScraperService.scrapeWebsite(payload.url)
+            await ScraperService.enrichLead(payload.leadId)
+          })
 
           // Register lead:crawl task
-          queue.registerHandler(
-            'lead:crawl',
-            async (payload: { domain: string }) => {
-              console.log(`[Queue Worker] Crawling domain: ${payload.domain}`)
-              const { executeDomainCrawl } = await import('./services/crawler')
-              await executeDomainCrawl(payload.domain)
-            }
-          )
+          queue.registerHandler('lead:crawl', async (payload: { domain: string }) => {
+            console.log(`[Queue Worker] Crawling domain: ${payload.domain}`)
+            const { executeDomainCrawl } = await import('./services/crawler')
+            await executeDomainCrawl(payload.domain)
+          })
 
           // Register automation:pipeline task (scrape → enrich → email → follow-up)
           queue.registerHandler(
@@ -365,23 +364,28 @@ app.whenReady().then(() => {
               if (payload.leadId) {
                 const lead = (await db.select().from(leads).where(eq(leads.id, payload.leadId)))[0]
                 if (lead && lead.email) {
-                  const activeAccount = await db.select().from(emailAccounts).where(eq(emailAccounts.status, 'active')).limit(1)
+                  const activeAccount = await db
+                    .select()
+                    .from(emailAccounts)
+                    .where(eq(emailAccounts.status, 'active'))
+                    .limit(1)
                   if (activeAccount.length) {
                     const account = activeAccount[0]
-                    await EmailService.sendEmail(
-                      {
-                        email: account.email,
-                        provider: account.provider,
-                        authType: account.authType,
-                        credentials: account.credentials
-                      },
-                      lead.email,
-                      `Following up on our connection`,
-                      `Hi,\n\nI wanted to reach out regarding ${lead.businessName}. I believe there's a strong opportunity to work together.\n\nWould you be open to a brief conversation?\n\nBest regards`
-                    )
+                    const { MailEngine } = await import('./services/mail-engine')
+                    const engine = new MailEngine()
 
-                    if (sent) {
-                      await db.update(leads).set({ status: 'Contacted', updatedAt: Date.now() }).where(eq(leads.id, payload.leadId))
+                    const result = await engine.send(account.id, {
+                      to: lead.email,
+                      subject: `Following up on our connection`,
+                      body: `Hi,\n\nI wanted to reach out regarding ${lead.businessName}. I believe there's a strong opportunity to work together.\n\nWould you be open to a brief conversation?\n\nBest regards`,
+                      leadId: payload.leadId
+                    })
+
+                    if (result.ok) {
+                      await db
+                        .update(leads)
+                        .set({ status: 'Contacted', updatedAt: Date.now() })
+                        .where(eq(leads.id, payload.leadId))
                     }
 
                     await createSequence({
@@ -389,9 +393,19 @@ app.whenReady().then(() => {
                       accountId: account.id,
                       name: 'Follow-up Sequence',
                       steps: [
-                        { type: 'email', delay: 0, subject: 'Following up', body: 'Just checking in...' },
+                        {
+                          type: 'email',
+                          delay: 0,
+                          subject: 'Following up',
+                          body: 'Just checking in...'
+                        },
                         { type: 'wait', delay: 3, delayUnit: 'days' },
-                        { type: 'email', delay: 0, subject: 'Second follow-up', body: 'Still interested?' },
+                        {
+                          type: 'email',
+                          delay: 0,
+                          subject: 'Second follow-up',
+                          body: 'Still interested?'
+                        },
                         { type: 'wait', delay: 7, delayUnit: 'days' },
                         { type: 'email', delay: 0, subject: 'Final check-in', body: 'Last note...' }
                       ]
@@ -414,7 +428,11 @@ app.whenReady().then(() => {
           queue.registerHandler('automation:syncCRM', async () => {
             console.log('[Queue Worker] Syncing leads to CRM')
             const { syncLeadToCRM } = await import('./services/automation-extension')
-            const unsynced = await db.select().from(crmSyncQueue).where(eq(crmSyncQueue.status, 'queued')).limit(10)
+            const unsynced = await db
+              .select()
+              .from(crmSyncQueue)
+              .where(eq(crmSyncQueue.status, 'queued'))
+              .limit(10)
             for (const item of unsynced) {
               await syncLeadToCRM(item.leadId, item.crmType as any)
             }
@@ -428,9 +446,14 @@ app.whenReady().then(() => {
               const { checkDomainReputation } = await import('./services/automation-extension')
               const domains = payload.domain
                 ? [payload.domain]
-                : await db.select({ website: leads.website }).from(leads).where(eq(leads.status, 'Contacted'))
+                : (
+                    await db
+                      .select({ website: leads.website })
+                      .from(leads)
+                      .where(eq(leads.status, 'Contacted'))
+                  ).map((d: any) => d.website)
               for (const d of domains) {
-                if (d.website) await checkDomainReputation(d.website)
+                if (d) await checkDomainReputation(d)
               }
             }
           )
@@ -439,10 +462,12 @@ app.whenReady().then(() => {
           console.log('Background JobQueue started and registered automation event pipeline')
 
           // Schedule automation monitoring (reply checks, CRM sync, reputation)
-          Promise.all([import('./services/automation-extension')]).then(([{ scheduleAutomationMonitoring }]) => {
-            scheduleAutomationMonitoring(queue).catch(console.error)
-            console.log('[Automation] Scheduled monitoring tasks (replies, CRM sync, reputation)')
-          })
+          Promise.all([import('./services/automation-extension')]).then(
+            ([{ scheduleAutomationMonitoring }]) => {
+              scheduleAutomationMonitoring(queue).catch(console.error)
+              console.log('[Automation] Scheduled monitoring tasks (replies, CRM sync, reputation)')
+            }
+          )
 
           // Start background IMAP reply synchronization loop
           Promise.all([

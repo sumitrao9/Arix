@@ -20,7 +20,10 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
     return (
       <div
         ref={ref}
-        className={cn('inline-flex items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground', className)}
+        className={cn(
+          'inline-flex items-center gap-1 rounded-lg bg-muted p-1 text-muted-foreground',
+          className
+        )}
         {...props}
       >
         {tabs.map((tab) => (

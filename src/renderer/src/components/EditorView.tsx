@@ -1,6 +1,22 @@
-import React from 'react'
-import Editor from '@monaco-editor/react'
+import React, { lazy, Suspense } from 'react'
+
+const Editor = lazy(() => import('@monaco-editor/react'))
 import { useUIStore } from '../stores/ui.store'
+
+const loadingFallback = (
+  <div
+    style={{
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      height: '100%',
+      color: 'var(--arix-text-secondary)',
+      fontSize: 13
+    }}
+  >
+    Loading editor…
+  </div>
+)
 
 export const EditorView: React.FC = () => {
   const { themeMode, activeFilePath, activeFileContent, updateFileContent } = useUIStore()
@@ -38,20 +54,22 @@ export const EditorView: React.FC = () => {
         </span>
       </div>
       <div style={{ flex: 1, position: 'relative' }}>
-        <Editor
-          height="100%"
-          defaultLanguage={isTypeScript ? 'typescript' : 'javascript'}
-          theme={themeMode === 'dark' ? 'vs-dark' : 'light'}
-          value={activeFileContent}
-          onChange={(value) => handleSave(value || '')}
-          options={{
-            minimap: { enabled: true },
-            fontSize: 14,
-            wordWrap: 'on',
-            padding: { top: 16 },
-            fontFamily: 'Consolas, "Courier New", monospace'
-          }}
-        />
+        <Suspense fallback={loadingFallback}>
+          <Editor
+            height="100%"
+            defaultLanguage={isTypeScript ? 'typescript' : 'javascript'}
+            theme={themeMode === 'dark' ? 'vs-dark' : 'light'}
+            value={activeFileContent}
+            onChange={(value) => handleSave(value || '')}
+            options={{
+              minimap: { enabled: true },
+              fontSize: 14,
+              wordWrap: 'on',
+              padding: { top: 16 },
+              fontFamily: 'Consolas, "Courier New", monospace'
+            }}
+          />
+        </Suspense>
       </div>
     </div>
   )

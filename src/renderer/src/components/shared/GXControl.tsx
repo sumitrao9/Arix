@@ -1,12 +1,8 @@
 import React, { useEffect, useState } from 'react'
 
 export const GXControl: React.FC = () => {
-  const [cpuLimit, setCpuLimit] = useState(
-    () => Number(localStorage.getItem('gx-cpu-limit')) || 75
-  )
-  const [ramLimit, setRamLimit] = useState(
-    () => Number(localStorage.getItem('gx-ram-limit')) || 4
-  )
+  const [cpuLimit, setCpuLimit] = useState(() => Number(localStorage.getItem('gx-cpu-limit')) || 75)
+  const [ramLimit, setRamLimit] = useState(() => Number(localStorage.getItem('gx-ram-limit')) || 4)
   const [soundEnabled, setSoundEnabled] = useState(
     () => localStorage.getItem('gx-sound-enabled') === 'true'
   )

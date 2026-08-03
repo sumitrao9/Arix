@@ -20,7 +20,14 @@ interface RepStats {
 const TERRITORIES_KEY = 'arix-territories'
 const REP_STATS_KEY = 'arix-rep-stats'
 
-const REGIONS = ['North America', 'Europe', 'Asia Pacific', 'Latin America', 'Middle East', 'Africa']
+const REGIONS = [
+  'North America',
+  'Europe',
+  'Asia Pacific',
+  'Latin America',
+  'Middle East',
+  'Africa'
+]
 
 export const TerritoriesPanel: React.FC = () => {
   const [territories, setTerritories] = useState<Territory[]>([])
@@ -344,7 +351,8 @@ export const TerritoriesPanel: React.FC = () => {
                   style={{
                     height: '100%',
                     width: `${Math.min(progress, 100)}%`,
-                    background: progress >= 100 ? '#22c55e' : progress >= 50 ? '#f59e0b' : '#ef4444',
+                    background:
+                      progress >= 100 ? '#22c55e' : progress >= 50 ? '#f59e0b' : '#ef4444',
                     borderRadius: 3
                   }}
                 />
@@ -357,7 +365,9 @@ export const TerritoriesPanel: React.FC = () => {
                   color: 'var(--arix-text-secondary)'
                 }}
               >
-                <span>${territory.current.toLocaleString()} / ${territory.quota.toLocaleString()}</span>
+                <span>
+                  ${territory.current.toLocaleString()} / ${territory.quota.toLocaleString()}
+                </span>
                 <span>{progress.toFixed(1)}%</span>
               </div>
             </div>

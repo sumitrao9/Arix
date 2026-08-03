@@ -37,11 +37,7 @@ export const LeadSourceAttribution: React.FC = () => {
   }
 
   const recordSource = (source: string) => {
-    persist(
-      stats.map((s) =>
-        s.source === source ? { ...s, count: s.count + 1 } : s
-      )
-    )
+    persist(stats.map((s) => (s.source === source ? { ...s, count: s.count + 1 } : s)))
   }
 
   const totalLeads = stats.reduce((sum, s) => sum + s.count, 0)

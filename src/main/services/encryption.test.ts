@@ -1,4 +1,17 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+
+vi.mock('electron', () => ({
+  safeStorage: {
+    isEncryptionAvailable: () => true,
+    encryptString: (plaintext: string) => Buffer.from(`arix-enc::${plaintext}`),
+    decryptString: (buffer: Buffer) => {
+      const s = buffer.toString('utf-8')
+      if (!s.startsWith('arix-enc::')) throw new Error('invalid ciphertext')
+      return s.slice('arix-enc::'.length)
+    }
+  }
+}))
+
 import { EncryptionService } from '../services/encryption'
 
 describe('EncryptionService', () => {

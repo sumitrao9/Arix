@@ -72,7 +72,9 @@ export const CallsPanel: React.FC = () => {
       timestamp: Date.now(),
       status: Math.random() > 0.3 ? 'completed' : 'missed',
       transcription: 'Hello, this is a simulated call transcription...',
-      sentiment: ['positive', 'neutral', 'negative'][Math.floor(Math.random() * 3)] as CallLog['sentiment']
+      sentiment: ['positive', 'neutral', 'negative'][
+        Math.floor(Math.random() * 3)
+      ] as CallLog['sentiment']
     }
     persistCallLogs([call, ...callLogs])
     setLeadName('')
@@ -301,7 +303,9 @@ export const CallsPanel: React.FC = () => {
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                    <div
+                      style={{ fontSize: 13, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+                    >
                       {call.leadName}
                     </div>
                     <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>

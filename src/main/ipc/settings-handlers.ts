@@ -196,10 +196,14 @@ export function setupSettingsHandlers(container: any, db: any, store: any) {
     let openAiKey = process.env.OPENAI_API_KEY || undefined
 
     if (encryptedRouterKey) {
-      try { openRouterKey = EncryptionService.decrypt(encryptedRouterKey) } catch {}
+      try {
+        openRouterKey = EncryptionService.decrypt(encryptedRouterKey) ?? undefined
+      } catch {}
     }
     if (encryptedOpenAiKey) {
-      try { openAiKey = EncryptionService.decrypt(encryptedOpenAiKey) } catch {}
+      try {
+        openAiKey = EncryptionService.decrypt(encryptedOpenAiKey) ?? undefined
+      } catch {}
     }
 
     if (!openRouterKey && !openAiKey) {

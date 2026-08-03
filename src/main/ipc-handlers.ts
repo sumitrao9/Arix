@@ -33,7 +33,7 @@ export function setupIpcHandlers(container: any) {
   setupSystemHandlers(container, db, store)
   setupGitHandlers(container, db, store)
   setupAppLockHandlers(container, db, store)
-  setupHealthHandlers(container, db, store)
+  setupHealthHandlers()
   setupBrowserConfigHandlers(container, db, store)
   setupWidgetsHandlers(container, db, store)
   setupPluginsHandlers(container, db, store)

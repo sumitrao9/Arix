@@ -1,5 +1,13 @@
 import { db } from '../db/client'
-import { leads, emailAccounts, jobQueue, emailTracking, emailTrackingEvents, emailSequences, revenueAttribution } from '../db/schema'
+import {
+  leads,
+  emailAccounts,
+  jobQueue,
+  emailTracking,
+  emailTrackingEvents,
+  emailSequences,
+  revenueAttribution
+} from '../db/schema'
 import { eq, gte, lt, desc, count, sql } from 'drizzle-orm'
 import Store from 'electron-store'
 
@@ -48,22 +56,44 @@ export interface DashboardReport {
   }
   funnel: FunnelStage[]
   trendData: Array<{ date: string; leads: number; contacted: number; replies: number; won: number }>
-  topCampaigns: Array<{ id: string; name: string; sent: number; replies: number; conversions: number; revenue: number }>
-  topPerformers: Array<{ leadId: string; businessName: string; score: number; status: string; engagementScore: number }>
+  topCampaigns: Array<{
+    id: string
+    name: string
+    sent: number
+    replies: number
+    conversions: number
+    revenue: number
+  }>
+  topPerformers: Array<{
+    leadId: string
+    businessName: string
+    score: number
+    status: string
+    engagementScore: number
+  }>
   channelBreakdown: Record<string, number>
   ownerBreakdown: Record<string, { total: number; won: number; revenue: number }>
-  dailyEmailStats: Array<{ date: string; sent: number; opened: number; clicked: number; replies: number }>
+  dailyEmailStats: Array<{
+    date: string
+    sent: number
+    opened: number
+    clicked: number
+    replies: number
+  }>
 }
 
-export function parseDateRange(range: 'today' | 'week' | 'month' | 'quarter' | 'year' | 'all' | { start: number; end: number }): DateRange {
+export function parseDateRange(
+  range: 'today' | 'week' | 'month' | 'quarter' | 'year' | 'all' | { start: number; end: number }
+): DateRange {
   const now = Date.now()
   const day = 24 * 60 * 60 * 1000
 
   switch (range) {
-    case 'today':
+    case 'today': {
       const startOfDay = new Date()
       startOfDay.setHours(0, 0, 0, 0)
       return { start: startOfDay.getTime(), end: now, label: 'Today' }
+    }
     case 'week':
       return { start: now - 7 * day, end: now, label: 'Last 7 Days' }
     case 'month':
@@ -86,14 +116,16 @@ export async function generateDashboardReport(dateRange: DateRange): Promise<Das
   const allLeads = await db.select().from(leads).where(gte(leads.createdAt, dateRange.start)).all()
 
   const totalLeads = allLeads.length
-  const newLeads = allLeads.filter(l => l.createdAt >= dateRange.start && l.createdAt <= dateRange.end).length
-  const contacted = allLeads.filter(l => l.status === 'Contacted' || l.status === 'Sent').length
-  const replied = allLeads.filter(l => l.status === 'Replied').length
-  const interested = allLeads.filter(l => l.status === 'Interested').length
-  const won = allLeads.filter(l => l.status === 'Won').length
-  const lost = allLeads.filter(l => l.status === 'Lost').length
+  const newLeads = allLeads.filter(
+    (l) => l.createdAt >= dateRange.start && l.createdAt <= dateRange.end
+  ).length
+  const contacted = allLeads.filter((l) => l.status === 'Contacted' || l.status === 'Sent').length
+  const replied = allLeads.filter((l) => l.status === 'Replied').length
+  const interested = allLeads.filter((l) => l.status === 'Interested').length
+  const won = allLeads.filter((l) => l.status === 'Won').length
+  const lost = allLeads.filter((l) => l.status === 'Lost').length
 
-  const avgDealValue = store.get('avgDealValue') as number || 5000
+  const avgDealValue = (store.get('avgDealValue') as number) || 5000
   const revenue = won * avgDealValue
   const conversionRate = totalLeads > 0 ? (won / totalLeads) * 100 : 0
   const replyRate = contacted > 0 ? (replied / contacted) * 100 : 0
@@ -101,10 +133,30 @@ export async function generateDashboardReport(dateRange: DateRange): Promise<Das
 
   const funnel: FunnelStage[] = [
     { stage: 'Leads', count: totalLeads, percentage: 100, dropoff: 0 },
-    { stage: 'Contacted', count: contacted, percentage: totalLeads > 0 ? Math.round((contacted / totalLeads) * 100) : 0, dropoff: totalLeads > 0 ? Math.round(((totalLeads - contacted) / totalLeads) * 100) : 0 },
-    { stage: 'Replied', count: replied, percentage: contacted > 0 ? Math.round((replied / contacted) * 100) : 0, dropoff: contacted > 0 ? Math.round(((contacted - replied) / contacted) * 100) : 0 },
-    { stage: 'Interested', count: interested, percentage: replied > 0 ? Math.round((interested / replied) * 100) : 0, dropoff: replied > 0 ? Math.round(((replied - interested) / replied) * 100) : 0 },
-    { stage: 'Won', count: won, percentage: interested > 0 ? Math.round((won / interested) * 100) : 0, dropoff: interested > 0 ? Math.round(((interested - won) / interested) * 100) : 0 }
+    {
+      stage: 'Contacted',
+      count: contacted,
+      percentage: totalLeads > 0 ? Math.round((contacted / totalLeads) * 100) : 0,
+      dropoff: totalLeads > 0 ? Math.round(((totalLeads - contacted) / totalLeads) * 100) : 0
+    },
+    {
+      stage: 'Replied',
+      count: replied,
+      percentage: contacted > 0 ? Math.round((replied / contacted) * 100) : 0,
+      dropoff: contacted > 0 ? Math.round(((contacted - replied) / contacted) * 100) : 0
+    },
+    {
+      stage: 'Interested',
+      count: interested,
+      percentage: replied > 0 ? Math.round((interested / replied) * 100) : 0,
+      dropoff: replied > 0 ? Math.round(((replied - interested) / replied) * 100) : 0
+    },
+    {
+      stage: 'Won',
+      count: won,
+      percentage: interested > 0 ? Math.round((won / interested) * 100) : 0,
+      dropoff: interested > 0 ? Math.round(((interested - won) / interested) * 100) : 0
+    }
   ]
 
   const trendData = generateTrendData(dateRange)
@@ -112,33 +164,40 @@ export async function generateDashboardReport(dateRange: DateRange): Promise<Das
   const topCampaigns = await getTopCampaigns(dateRange)
 
   const topPerformers = allLeads
-    .filter(l => l.enrichmentScore && l.enrichmentScore > 0)
+    .filter((l) => l.enrichmentScore && l.enrichmentScore > 0)
     .sort((a, b) => (b.enrichmentScore || 0) - (a.enrichmentScore || 0))
     .slice(0, 10)
-    .map(l => ({
+    .map((l) => ({
       leadId: l.id,
       businessName: l.businessName,
       score: l.enrichmentScore || 0,
       status: l.status || 'New',
-      engagementScore: l.status === 'Replied' ? 100 : l.status === 'Contacted' ? 50 : l.status === 'New' ? 20 : 0
+      engagementScore:
+        l.status === 'Replied' ? 100 : l.status === 'Contacted' ? 50 : l.status === 'New' ? 20 : 0
     }))
 
-  const channelBreakdown = allLeads.reduce((acc, l) => {
-    const source = l.leadSource || 'unknown'
-    acc[source] = (acc[source] || 0) + 1
-    return acc
-  }, {} as Record<string, number>)
+  const channelBreakdown = allLeads.reduce(
+    (acc, l) => {
+      const source = l.leadSource || 'unknown'
+      acc[source] = (acc[source] || 0) + 1
+      return acc
+    },
+    {} as Record<string, number>
+  )
 
-  const ownerBreakdown = allLeads.reduce((acc, l) => {
-    if (!l.owner) return acc
-    if (!acc[l.owner]) acc[l.owner] = { total: 0, won: 0, revenue: 0 }
-    acc[l.owner].total++
-    if (l.status === 'Won') {
-      acc[l.owner].won++
-      acc[l.owner].revenue += avgDealValue
-    }
-    return acc
-  }, {} as Record<string, { total: number; won: number; revenue: number }>)
+  const ownerBreakdown = allLeads.reduce(
+    (acc, l) => {
+      if (!l.owner) return acc
+      if (!acc[l.owner]) acc[l.owner] = { total: 0, won: 0, revenue: 0 }
+      acc[l.owner].total++
+      if (l.status === 'Won') {
+        acc[l.owner].won++
+        acc[l.owner].revenue += avgDealValue
+      }
+      return acc
+    },
+    {} as Record<string, { total: number; won: number; revenue: number }>
+  )
 
   const dailyEmailStats = await getDailyEmailStats(dateRange)
 
@@ -169,15 +228,21 @@ export async function generateDashboardReport(dateRange: DateRange): Promise<Das
 }
 
 async function getTopCampaigns(dateRange: DateRange): Promise<DashboardReport['topCampaigns']> {
-  const sequences = await db.select().from(emailSequences).where(gte(emailSequences.createdAt, dateRange.start)).all()
-  return sequences.map(s => ({
-    id: s.id,
-    name: s.name,
-    sent: 0,
-    replies: 0,
-    conversions: 0,
-    revenue: 0
-  })).slice(0, 10)
+  const sequences = await db
+    .select()
+    .from(emailSequences)
+    .where(gte(emailSequences.createdAt, dateRange.start))
+    .all()
+  return sequences
+    .map((s) => ({
+      id: s.id,
+      name: s.name,
+      sent: 0,
+      replies: 0,
+      conversions: 0,
+      revenue: 0
+    }))
+    .slice(0, 10)
 }
 
 function generateTrendData(dateRange: DateRange): DashboardReport['trendData'] {
@@ -200,11 +265,20 @@ function generateTrendData(dateRange: DateRange): DashboardReport['trendData'] {
   return data
 }
 
-async function getDailyEmailStats(dateRange: DateRange): Promise<DashboardReport['dailyEmailStats']> {
-  const trackingEvents = await db.select().from(emailTrackingEvents).where(gte(emailTrackingEvents.createdAt, dateRange.start)).all()
+async function getDailyEmailStats(
+  dateRange: DateRange
+): Promise<DashboardReport['dailyEmailStats']> {
+  const trackingEvents = await db
+    .select()
+    .from(emailTrackingEvents)
+    .where(gte(emailTrackingEvents.createdAt, dateRange.start))
+    .all()
 
-  const dailyStats: Record<string, { sent: number; opened: number; clicked: number; replies: number }> = {}
-  trackingEvents.forEach(e => {
+  const dailyStats: Record<
+    string,
+    { sent: number; opened: number; clicked: number; replies: number }
+  > = {}
+  trackingEvents.forEach((e) => {
     const date = new Date(e.createdAt).toISOString().split('T')[0]
     if (!dailyStats[date]) dailyStats[date] = { sent: 0, opened: 0, clicked: 0, replies: 0 }
     dailyStats[date].sent++
@@ -219,13 +293,15 @@ async function getDailyEmailStats(dateRange: DateRange): Promise<DashboardReport
     .slice(-30)
 }
 
-export async function generateCohortAnalysis(cohortSize: 'week' | 'month' = 'week'): Promise<CohortData[]> {
+export async function generateCohortAnalysis(
+  cohortSize: 'week' | 'month' = 'week'
+): Promise<CohortData[]> {
   const cohorts: CohortData[] = []
   const allLeads = await db.select().from(leads).orderBy(leads.createdAt).all()
 
   const cohortMap = new Map<string, any[]>()
 
-  allLeads.forEach(lead => {
+  allLeads.forEach((lead) => {
     const date = new Date(lead.createdAt)
     let cohortKey: string
     if (cohortSize === 'week') {
@@ -242,10 +318,12 @@ export async function generateCohortAnalysis(cohortSize: 'week' | 'month' = 'wee
   })
 
   for (const [cohortDate, cohortLeads] of cohortMap.entries()) {
-    const contacted = cohortLeads.filter(l => l.status === 'Contacted' || l.status === 'Sent').length
-    const replied = cohortLeads.filter(l => l.status === 'Replied').length
-    const interested = cohortLeads.filter(l => l.status === 'Interested').length
-    const won = cohortLeads.filter(l => l.status === 'Won').length
+    const contacted = cohortLeads.filter(
+      (l) => l.status === 'Contacted' || l.status === 'Sent'
+    ).length
+    const replied = cohortLeads.filter((l) => l.status === 'Replied').length
+    const interested = cohortLeads.filter((l) => l.status === 'Interested').length
+    const won = cohortLeads.filter((l) => l.status === 'Won').length
 
     cohorts.push({
       cohortId: `cohort-${cohortDate}`,
@@ -255,7 +333,7 @@ export async function generateCohortAnalysis(cohortSize: 'week' | 'month' = 'wee
       replied,
       interested,
       won,
-      ltv: won * (store.get('avgDealValue') as number || 5000)
+      ltv: won * ((store.get('avgDealValue') as number) || 5000)
     })
   }
 
@@ -270,25 +348,31 @@ export async function getRevenueAttribution(dateRange: DateRange): Promise<{
   monthlyTrend: Array<{ month: string; revenue: number; deals: number }>
 }> {
   const allLeads = await db.select().from(leads).where(gte(leads.createdAt, dateRange.start)).all()
-  const wonLeads = allLeads.filter(l => l.status === 'Won')
-  const avgDealValue = store.get('avgDealValue') as number || 5000
+  const wonLeads = allLeads.filter((l) => l.status === 'Won')
+  const avgDealValue = (store.get('avgDealValue') as number) || 5000
   const totalRevenue = wonLeads.length * avgDealValue
 
-  const bySource = allLeads.reduce((acc, l) => {
-    const source = l.leadSource || 'unknown'
-    if (l.status === 'Won') acc[source] = (acc[source] || 0) + avgDealValue
-    return acc
-  }, {} as Record<string, number>)
+  const bySource = allLeads.reduce(
+    (acc, l) => {
+      const source = l.leadSource || 'unknown'
+      if (l.status === 'Won') acc[source] = (acc[source] || 0) + avgDealValue
+      return acc
+    },
+    {} as Record<string, number>
+  )
 
-  const byOwner = wonLeads.reduce((acc, l) => {
-    const owner = l.owner || 'unassigned'
-    acc[owner] = (acc[owner] || 0) + avgDealValue
-    return acc
-  }, {} as Record<string, number>)
+  const byOwner = wonLeads.reduce(
+    (acc, l) => {
+      const owner = l.owner || 'unassigned'
+      acc[owner] = (acc[owner] || 0) + avgDealValue
+      return acc
+    },
+    {} as Record<string, number>
+  )
 
   const monthlyTrend: Array<{ month: string; revenue: number; deals: number }> = []
   const monthMap = new Map<string, { revenue: number; deals: number }>()
-  wonLeads.forEach(l => {
+  wonLeads.forEach((l) => {
     const month = new Date(l.createdAt).toISOString().slice(0, 7)
     if (!monthMap.has(month)) monthMap.set(month, { revenue: 0, deals: 0 })
     monthMap.get(month)!.deals++
@@ -325,10 +409,12 @@ export async function exportReportCSV(report: DashboardReport, filename?: string
   rows.push(`Win Rate,${report.summary.winRate}%`)
   rows.push('')
   rows.push('Funnel Stage,Count,Percentage,Dropoff')
-  report.funnel.forEach(f => rows.push(`${f.stage},${f.count},${f.percentage}%,${f.dropoff}%`))
+  report.funnel.forEach((f) => rows.push(`${f.stage},${f.count},${f.percentage}%,${f.dropoff}%`))
   rows.push('')
   rows.push('Date,Leads,Contacted,Replies,Won')
-  report.trendData.forEach(t => rows.push(`${t.date},${t.leads},${t.contacted},${t.replies},${t.won}`))
+  report.trendData.forEach((t) =>
+    rows.push(`${t.date},${t.leads},${t.contacted},${t.replies},${t.won}`)
+  )
 
   return rows.join('\n')
 }
@@ -358,11 +444,19 @@ export async function exportReportPDF(report: DashboardReport): Promise<Buffer> 
   lines.push('')
   lines.push('FUNNEL')
   lines.push('------')
-  report.funnel.forEach(f => lines.push(`${f.stage.padEnd(15)} ${String(f.count).padStart(6)} ${String(f.percentage).padStart(6)}% ${String(f.dropoff).padStart(6)}%`))
+  report.funnel.forEach((f) =>
+    lines.push(
+      `${f.stage.padEnd(15)} ${String(f.count).padStart(6)} ${String(f.percentage).padStart(6)}% ${String(f.dropoff).padStart(6)}%`
+    )
+  )
   lines.push('')
   lines.push('TOP PERFORMERS')
   lines.push('--------------')
-  report.topPerformers.slice(0, 5).forEach((p, i) => lines.push(`${i + 1}. ${p.businessName} - Score: ${p.score}, Status: ${p.status}`))
+  report.topPerformers
+    .slice(0, 5)
+    .forEach((p, i) =>
+      lines.push(`${i + 1}. ${p.businessName} - Score: ${p.score}, Status: ${p.status}`)
+    )
 
   return Buffer.from(lines.join('\n'), 'utf-8')
 }
@@ -413,15 +507,16 @@ async function getCampaignTrackingStats(): Promise<{
   const totalClicked = allTracking.reduce((sum, t) => sum + t.clicked, 0)
 
   const allEvents = await db.select().from(emailTrackingEvents).all()
-  const replyEvents = allEvents.filter(e => e.eventType === 'reply')
-  const bounceEvents = allEvents.filter(e => e.eventType === 'bounce')
-  const unsubscribeEvents = allEvents.filter(e => e.eventType === 'unsubscribe')
+  const replyEvents = allEvents.filter((e) => e.eventType === 'reply')
+  const bounceEvents = allEvents.filter((e) => e.eventType === 'bounce')
+  const unsubscribeEvents = allEvents.filter((e) => e.eventType === 'unsubscribe')
 
   const openRate = totalSent > 0 ? Math.round((totalOpened / totalSent) * 100) : 0
   const clickRate = totalOpened > 0 ? Math.round((totalClicked / totalOpened) * 100) : 0
   const replyRate = totalSent > 0 ? Math.round((replyEvents.length / totalSent) * 100) : 0
   const bounceRate = totalSent > 0 ? Math.round((bounceEvents.length / totalSent) * 100) : 0
-  const unsubscribeRate = totalSent > 0 ? Math.round((unsubscribeEvents.length / totalSent) * 100) : 0
+  const unsubscribeRate =
+    totalSent > 0 ? Math.round((unsubscribeEvents.length / totalSent) * 100) : 0
 
   return {
     totalSent,

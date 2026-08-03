@@ -99,7 +99,6 @@ function detectTimezoneFromDomain(domain: string): string {
     '.my': 'Asia/Kuala_Lumpur',
     '.id': 'Asia/Jakarta',
     '.ph': 'Asia/Manila',
-    '.nz': 'Pacific/Auckland',
     '.fj': 'Pacific/Fiji'
   }
 
@@ -131,16 +130,16 @@ export async function detectLeadTimezone(leadId: string): Promise<TimezoneResult
     offset = getTimezoneOffset(timezone)
   } else if (lead.category) {
     const categoryTimezones: Record<string, string> = {
-      'tech': 'America/Los_Angeles',
-      'finance': 'America/New_York',
-      'healthcare': 'America/Chicago',
-      'legal': 'America/New_York',
-      'manufacturing': 'America/Chicago',
-      'retail': 'America/New_York',
-      'education': 'America/New_York',
-      'government': 'America/New_York',
+      tech: 'America/Los_Angeles',
+      finance: 'America/New_York',
+      healthcare: 'America/Chicago',
+      legal: 'America/New_York',
+      manufacturing: 'America/Chicago',
+      retail: 'America/New_York',
+      education: 'America/New_York',
+      government: 'America/New_York',
       'real-estate': 'America/Los_Angeles',
-      'media': 'America/New_York'
+      media: 'America/New_York'
     }
     timezone = categoryTimezones[lead.category.toLowerCase()] || 'America/New_York'
     offset = getTimezoneOffset(timezone)
@@ -148,16 +147,16 @@ export async function detectLeadTimezone(leadId: string): Promise<TimezoneResult
 
   const now = new Date()
   const utcHour = now.getUTCHours()
-  const localHour = ((utcHour + offset) % 24 + 24) % 24
+  const localHour = (((utcHour + offset) % 24) + 24) % 24
   const isBusinessHours = localHour >= BUSINESS_HOURS.start && localHour < BUSINESS_HOURS.end
 
   let bestSendHour = 10
   if (localHour >= BUSINESS_HOURS.end) {
-    bestSendHour = ((BUSINESS_HOURS.start - offset) % 24 + 24) % 24
+    bestSendHour = (((BUSINESS_HOURS.start - offset) % 24) + 24) % 24
   } else if (localHour < BUSINESS_HOURS.start) {
-    bestSendHour = ((BUSINESS_HOURS.start - offset) % 24 + 24) % 24
+    bestSendHour = (((BUSINESS_HOURS.start - offset) % 24) + 24) % 24
   } else {
-    bestSendHour = ((10 - offset) % 24 + 24) % 24
+    bestSendHour = (((10 - offset) % 24) + 24) % 24
   }
 
   const nextSendAt = new Date(now)
@@ -184,26 +183,28 @@ export async function scheduleSendAtOptimalTime(
     const tz = await detectLeadTimezone(leadId)
 
     if (!tz.isBusinessHours) {
-      const account = (await db.select().from(emailAccounts).where(eq(emailAccounts.status, 'active')).limit(1))[0]
+      const account = (
+        await db.select().from(emailAccounts).where(eq(emailAccounts.status, 'active')).limit(1)
+      )[0]
       if (!account) {
         return { success: false, error: 'No active email account' }
       }
 
       const { JobQueue } = await import('../job-queue')
+      const jobQueueTable = (await import('../db/schema')).jobQueue
       const queue = (global as any).jobQueue || new JobQueue()
 
-      await db.insert(jobQueue).values({
+      await db.insert(jobQueueTable).values({
         id: `scheduled-send-${leadId}-${Date.now()}`,
         type: 'lead:outreach',
         payload: JSON.stringify({ leadId, accountId: account.id, to: emailData.to }),
         status: 'queued',
+        attempts: 0,
+        maxAttempts: 3,
         runAt: tz.nextSendAt,
-        accountId: account.id,
-        priority: 3,
-        maxRetries: 3,
         createdAt: Date.now(),
         updatedAt: Date.now()
-      })
+      } as any)
 
       return { success: true, scheduledAt: tz.nextSendAt }
     }
@@ -214,8 +215,11 @@ export async function scheduleSendAtOptimalTime(
   }
 }
 
-export async function getOptimalSendTimes(leadIds: string[]): Promise<Array<{ leadId: string; timezone: string; bestHour: number; nextSendAt: number }>> {
-  const results: Array<{ leadId: string; timezone: string; bestHour: number; nextSendAt: number }> = []
+export async function getOptimalSendTimes(
+  leadIds: string[]
+): Promise<Array<{ leadId: string; timezone: string; bestHour: number; nextSendAt: number }>> {
+  const results: Array<{ leadId: string; timezone: string; bestHour: number; nextSendAt: number }> =
+    []
 
   for (const leadId of leadIds) {
     try {

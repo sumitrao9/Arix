@@ -194,13 +194,28 @@ export function setupWidgetsHandlers(container: any, db: any, store: any) {
   ipcMain.handle('attachments:list', async (_, { messageId, threadId, accountId }) => {
     let query = db.select().from(attachments)
     if (messageId && threadId && accountId) {
-      query = query.where(and(eqDrizzle(attachments.messageId, messageId), eqDrizzle(attachments.threadId, threadId), eqDrizzle(attachments.accountId, accountId)))
+      query = query.where(
+        and(
+          eqDrizzle(attachments.messageId, messageId),
+          eqDrizzle(attachments.threadId, threadId),
+          eqDrizzle(attachments.accountId, accountId)
+        )
+      )
     } else if (messageId && threadId) {
-      query = query.where(and(eqDrizzle(attachments.messageId, messageId), eqDrizzle(attachments.threadId, threadId)))
+      query = query.where(
+        and(eqDrizzle(attachments.messageId, messageId), eqDrizzle(attachments.threadId, threadId))
+      )
     } else if (messageId && accountId) {
-      query = query.where(and(eqDrizzle(attachments.messageId, messageId), eqDrizzle(attachments.accountId, accountId)))
+      query = query.where(
+        and(
+          eqDrizzle(attachments.messageId, messageId),
+          eqDrizzle(attachments.accountId, accountId)
+        )
+      )
     } else if (threadId && accountId) {
-      query = query.where(and(eqDrizzle(attachments.threadId, threadId), eqDrizzle(attachments.accountId, accountId)))
+      query = query.where(
+        and(eqDrizzle(attachments.threadId, threadId), eqDrizzle(attachments.accountId, accountId))
+      )
     } else if (messageId) {
       query = query.where(eqDrizzle(attachments.messageId, messageId))
     } else if (threadId) {

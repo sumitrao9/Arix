@@ -34,7 +34,11 @@ export function setupDripCampaignHandlers() {
   ]
 
   for (const ch of ALL_CHANNELS) {
-    try { ipcMain.removeHandler(ch) } catch { /* already removed */ }
+    try {
+      ipcMain.removeHandler(ch)
+    } catch {
+      /* already removed */
+    }
   }
 
   ipcMain.handle('drip:list', async () => {
@@ -94,7 +98,7 @@ export function setupDripCampaignHandlers() {
 
   ipcMain.handle('drip:enroll', async (_, { campaignId, leadIds }) => {
     try {
-      const results = []
+      const results: Array<{ leadId: string; enrollment: any }> = []
       for (const leadId of leadIds) {
         const enrollment = await enrollLead(campaignId, leadId)
         results.push({ leadId, enrollment })

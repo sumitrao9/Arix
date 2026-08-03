@@ -54,9 +54,20 @@ export interface ReferralStats {
   totalRewardsValue: number
   conversionRate: number
   avgReferralValue: number
-  topReferrers: Array<{ referrerId: string; referrerName: string; referrals: number; conversions: number; rewards: number }>
+  topReferrers: Array<{
+    referrerId: string
+    referrerName: string
+    referrals: number
+    conversions: number
+    rewards: number
+  }>
   bySource: Array<{ source: string; count: number; conversions: number }>
-  byProgram: Array<{ programId: string; programName: string; referrals: number; conversions: number }>
+  byProgram: Array<{
+    programId: string
+    programName: string
+    referrals: number
+    conversions: number
+  }>
   trend: Array<{ date: string; referrals: number; conversions: number }>
 }
 
@@ -92,7 +103,7 @@ export function createReferralProgram(options: {
 export async function saveReferralProgram(program: ReferralProgram): Promise<boolean> {
   try {
     const programs = getReferralPrograms()
-    const idx = programs.findIndex(p => p.id === program.id)
+    const idx = programs.findIndex((p) => p.id === program.id)
     if (idx >= 0) programs[idx] = program
     else programs.push(program)
     store.set('referrals.programs', programs)
@@ -107,12 +118,15 @@ export function getReferralPrograms(): ReferralProgram[] {
 }
 
 export function getReferralProgram(programId: string): ReferralProgram | undefined {
-  return getReferralPrograms().find(p => p.id === programId)
+  return getReferralPrograms().find((p) => p.id === programId)
 }
 
 export async function deleteReferralProgram(programId: string): Promise<boolean> {
   try {
-    store.set('referrals.programs', getReferralPrograms().filter(p => p.id !== programId))
+    store.set(
+      'referrals.programs',
+      getReferralPrograms().filter((p) => p.id !== programId)
+    )
     return true
   } catch {
     return false
@@ -172,7 +186,7 @@ export function createReferral(options: {
 export async function saveReferral(referral: Referral): Promise<boolean> {
   try {
     const referrals = getReferrals()
-    const idx = referrals.findIndex(r => r.id === referral.id)
+    const idx = referrals.findIndex((r) => r.id === referral.id)
     if (idx >= 0) referrals[idx] = referral
     else referrals.push(referral)
     store.set('referrals.referrals', referrals)
@@ -183,18 +197,22 @@ export async function saveReferral(referral: Referral): Promise<boolean> {
 }
 
 export function getReferrals(programId?: string, referrerId?: string): Referral[] {
-  const referrals = store.get('referrals.referrals') as Referral[] || []
+  const referrals = (store.get('referrals.referrals') as Referral[]) || []
   let filtered = referrals
-  if (programId) filtered = filtered.filter(r => r.programId === programId)
-  if (referrerId) filtered = filtered.filter(r => r.referrerLeadId === referrerId)
+  if (programId) filtered = filtered.filter((r) => r.programId === programId)
+  if (referrerId) filtered = filtered.filter((r) => r.referrerLeadId === referrerId)
   return filtered.sort((a, b) => b.referredAt - a.referredAt)
 }
 
 export function getReferral(referralId: string): Referral | undefined {
-  return getReferrals().find(r => r.id === referralId)
+  return getReferrals().find((r) => r.id === referralId)
 }
 
-export async function updateReferralStatus(referralId: string, status: Referral['status'], convertedAt?: number): Promise<boolean> {
+export async function updateReferralStatus(
+  referralId: string,
+  status: Referral['status'],
+  convertedAt?: number
+): Promise<boolean> {
   const referral = getReferral(referralId)
   if (!referral) return false
   referral.status = status
@@ -216,7 +234,10 @@ export async function issueReferralReward(referralId: string): Promise<boolean> 
 
 export async function deleteReferral(referralId: string): Promise<boolean> {
   try {
-    store.set('referrals.referrals', getReferrals().filter(r => r.id !== referralId))
+    store.set(
+      'referrals.referrals',
+      getReferrals().filter((r) => r.id !== referralId)
+    )
     return true
   } catch {
     return false
@@ -226,17 +247,26 @@ export async function deleteReferral(referralId: string): Promise<boolean> {
 export async function getReferralStats(): Promise<ReferralStats> {
   const referrals = getReferrals()
   const programs = getReferralPrograms()
-  const converted = referrals.filter(r => r.status === 'converted')
-  const rewarded = referrals.filter(r => r.rewardStatus === 'issued' || r.rewardStatus === 'redeemed')
-  const expired = referrals.filter(r => r.status === 'expired')
-  const pending = referrals.filter(r => r.status === 'pending' || r.status === 'contacted')
+  const converted = referrals.filter((r) => r.status === 'converted')
+  const rewarded = referrals.filter(
+    (r) => r.rewardStatus === 'issued' || r.rewardStatus === 'redeemed'
+  )
+  const expired = referrals.filter((r) => r.status === 'expired')
+  const pending = referrals.filter((r) => r.status === 'pending' || r.status === 'contacted')
 
   const totalRewardsValue = rewarded.reduce((sum, r) => sum + r.rewardAmount, 0)
-  const avgReferralValue = referrals.length > 0 ? Math.round(referrals.reduce((sum, r) => sum + r.value, 0) / referrals.length) : 0
-  const conversionRate = referrals.length > 0 ? Math.round((converted.length / referrals.length) * 100) : 0
+  const avgReferralValue =
+    referrals.length > 0
+      ? Math.round(referrals.reduce((sum, r) => sum + r.value, 0) / referrals.length)
+      : 0
+  const conversionRate =
+    referrals.length > 0 ? Math.round((converted.length / referrals.length) * 100) : 0
 
-  const referrerMap = new Map<string, { name: string; referrals: number; conversions: number; rewards: number }>()
-  referrals.forEach(r => {
+  const referrerMap = new Map<
+    string,
+    { name: string; referrals: number; conversions: number; rewards: number }
+  >()
+  referrals.forEach((r) => {
     const key = r.referrerLeadId
     if (!referrerMap.has(key)) {
       referrerMap.set(key, { name: r.referrerName, referrals: 0, conversions: 0, rewards: 0 })
@@ -248,23 +278,31 @@ export async function getReferralStats(): Promise<ReferralStats> {
   })
 
   const topReferrers = Array.from(referrerMap.entries())
-    .map(([id, data]) => ({ referrerId: id, ...data }))
+    .map(([id, data]) => ({
+      referrerId: id,
+      referrerName: data.name,
+      referrals: data.referrals,
+      conversions: data.conversions,
+      rewards: data.rewards
+    }))
     .sort((a, b) => b.referrals - a.referrals)
     .slice(0, 10)
 
   const sourceMap = new Map<string, { count: number; conversions: number }>()
-  referrals.forEach(r => {
+  referrals.forEach((r) => {
     if (!sourceMap.has(r.source)) sourceMap.set(r.source, { count: 0, conversions: 0 })
     const data = sourceMap.get(r.source)!
     data.count++
     if (r.status === 'converted') data.conversions++
   })
 
-  const bySource = Array.from(sourceMap.entries()).map(([source, data]) => ({ source, ...data })).sort((a, b) => b.count - a.count)
+  const bySource = Array.from(sourceMap.entries())
+    .map(([source, data]) => ({ source, ...data }))
+    .sort((a, b) => b.count - a.count)
 
   const programMap = new Map<string, { name: string; referrals: number; conversions: number }>()
-  referrals.forEach(r => {
-    const program = programs.find(p => p.id === r.programId)
+  referrals.forEach((r) => {
+    const program = programs.find((p) => p.id === r.programId)
     const name = program?.name || 'Unknown'
     if (!programMap.has(r.programId)) {
       programMap.set(r.programId, { name, referrals: 0, conversions: 0 })
@@ -274,7 +312,14 @@ export async function getReferralStats(): Promise<ReferralStats> {
     if (r.status === 'converted') data.conversions++
   })
 
-  const byProgram = Array.from(programMap.entries()).map(([programId, data]) => ({ programId, ...data })).sort((a, b) => b.referrals - a.referrals)
+  const byProgram = Array.from(programMap.entries())
+    .map(([programId, data]) => ({
+      programId,
+      programName: data.name,
+      referrals: data.referrals,
+      conversions: data.conversions
+    }))
+    .sort((a, b) => b.referrals - a.referrals)
 
   const trend = calculateReferralTrend(referrals)
 
@@ -329,11 +374,13 @@ export async function getDefaultPrograms(): Promise<ReferralProgram[]> {
   ]
 }
 
-export async function getReferralsForLead(leadId: string): Promise<{ asReferrer: Referral[]; asReferee: Referral[] }> {
+export async function getReferralsForLead(
+  leadId: string
+): Promise<{ asReferrer: Referral[]; asReferee: Referral[] }> {
   const allReferrals = getReferrals()
   return {
-    asReferrer: allReferrals.filter(r => r.referrerLeadId === leadId),
-    asReferee: allReferrals.filter(r => r.refereeLeadId === leadId)
+    asReferrer: allReferrals.filter((r) => r.referrerLeadId === leadId),
+    asReferee: allReferrals.filter((r) => r.refereeLeadId === leadId)
   }
 }
 
@@ -343,7 +390,11 @@ export async function checkExpiredReferrals(): Promise<number> {
   let expiredCount = 0
 
   for (const referral of referrals) {
-    if ((referral.status === 'pending' || referral.status === 'contacted') && referral.expiresAt && referral.expiresAt < now) {
+    if (
+      (referral.status === 'pending' || referral.status === 'contacted') &&
+      referral.expiresAt &&
+      referral.expiresAt < now
+    ) {
       referral.status = 'expired'
       referral.updatedAt = now
       await saveReferral(referral)
@@ -354,10 +405,12 @@ export async function checkExpiredReferrals(): Promise<number> {
   return expiredCount
 }
 
-function calculateReferralTrend(referrals: Referral[]): Array<{ date: string; referrals: number; conversions: number }> {
+function calculateReferralTrend(
+  referrals: Referral[]
+): Array<{ date: string; referrals: number; conversions: number }> {
   const dayMap = new Map<string, { referrals: number; conversions: number }>()
 
-  referrals.forEach(r => {
+  referrals.forEach((r) => {
     const date = new Date(r.referredAt).toISOString().split('T')[0]
     if (!dayMap.has(date)) dayMap.set(date, { referrals: 0, conversions: 0 })
     const data = dayMap.get(date)!

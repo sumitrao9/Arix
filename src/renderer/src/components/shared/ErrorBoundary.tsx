@@ -1,4 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react'
+import { SmartErrorMessage } from '../../modules/feedback/SmartErrorMessage'
 
 interface Props {
   children: ReactNode
@@ -27,28 +28,30 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback
       return (
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100vh',
-          gap: 16,
-          padding: 24,
-          background: 'var(--arix-bg-surface)',
-          color: 'var(--arix-text-primary)'
-        }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            height: '100vh',
+            gap: 16,
+            padding: 24,
+            background: 'var(--arix-bg-surface)',
+            color: 'var(--arix-text-primary)'
+          }}
+        >
           <div style={{ fontSize: 48 }}>⚠️</div>
           <h1 style={{ fontSize: 20, fontWeight: 700 }}>Something went wrong</h1>
-          <p style={{ fontSize: 13, color: 'var(--arix-text-secondary)', maxWidth: 400, textAlign: 'center' }}>
-            {this.state.error?.message || 'An unexpected error occurred'}
-          </p>
-          <button
-            className="arix-btn arix-btn-primary"
-            onClick={() => this.setState({ hasError: false, error: null })}
-          >
-            Try Again
-          </button>
+          <div style={{ width: '100%', maxWidth: 440 }}>
+            <SmartErrorMessage
+              title="Unexpected error"
+              message={this.state.error?.message || 'An unexpected error occurred'}
+              category="unknown"
+              onRetry={async () => this.setState({ hasError: false, error: null })}
+              retryLabel="Try Again"
+            />
+          </div>
         </div>
       )
     }

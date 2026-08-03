@@ -111,7 +111,7 @@ export async function saveBookingPage(page: BookingPage): Promise<boolean> {
 
 export async function loadBookingPage(pageId: string): Promise<BookingPage | null> {
   try {
-    return store.get(`bookingPage:${pageId}`) as BookingPage || null
+    return (store.get(`bookingPage:${pageId}`) as BookingPage) || null
   } catch {
     return null
   }
@@ -173,14 +173,14 @@ export function getAvailableSlots(
       continue
     }
 
-    const hasBuffer = existingBookings.some(b => {
+    const hasBuffer = existingBookings.some((b) => {
       if (b.status === 'cancelled') return false
       const bookingStart = b.startTime
       const bookingEnd = b.endTime
-      return (slotStart < bookingEnd + bufferMs && slotEnd + bufferMs > bookingStart)
+      return slotStart < bookingEnd + bufferMs && slotEnd + bufferMs > bookingStart
     })
 
-    const bookingsOnSameDay = existingBookings.filter(b => {
+    const bookingsOnSameDay = existingBookings.filter((b) => {
       const bookingDate = new Date(b.startTime).toISOString().split('T')[0]
       return bookingDate === date && b.status !== 'cancelled'
     }).length
@@ -216,13 +216,19 @@ export async function createBooking(
     const dateStr = new Date(startTime).toISOString().split('T')[0]
     const existingBookings = await getBookingsForDate(pageId, dateStr)
     const slots = getAvailableSlots(page, dateStr, existingBookings)
-    const slot = slots.find(s => s.start === startTime && s.available)
+    const slot = slots.find((s) => s.start === startTime && s.available)
 
     if (!slot) {
       return null
     }
 
-    const calendarEventId = await createCalendarEvent(page, attendeeName, attendeeEmail, startTime, endTime)
+    const calendarEventId = await createCalendarEvent(
+      page,
+      attendeeName,
+      attendeeEmail,
+      startTime,
+      endTime
+    )
 
     const booking: Booking = {
       id: bookingId,
@@ -309,13 +315,17 @@ export async function getBookingsForPage(pageId: string): Promise<Booking[]> {
 
 export async function getBookingsForDate(pageId: string, date: string): Promise<Booking[]> {
   const all = await getBookingsForPage(pageId)
-  return all.filter(b => new Date(b.startTime).toISOString().split('T')[0] === date && b.status !== 'cancelled')
+  return all.filter(
+    (b) => new Date(b.startTime).toISOString().split('T')[0] === date && b.status !== 'cancelled'
+  )
 }
 
 export async function getUpcomingBookings(pageId?: string): Promise<Booking[]> {
   const all = pageId ? await getBookingsForPage(pageId) : await getAllBookings()
   const now = Date.now()
-  return all.filter(b => b.startTime > now && b.status === 'confirmed').sort((a, b) => a.startTime - b.startTime)
+  return all
+    .filter((b) => b.startTime > now && b.status === 'confirmed')
+    .sort((a, b) => a.startTime - b.startTime)
 }
 
 export async function getAllBookings(): Promise<Booking[]> {
@@ -344,21 +354,24 @@ async function createCalendarEvent(
 
   try {
     if (page.calendarType === 'google') {
-      const response = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${page.accessToken}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          summary: `Meeting with ${attendeeName}`,
-          description: `Booked via ${page.name}`,
-          start: { dateTime: new Date(startTime).toISOString(), timeZone: page.timezone },
-          end: { dateTime: new Date(endTime).toISOString(), timeZone: page.timezone },
-          attendees: [{ email: attendeeEmail, displayName: attendeeName }],
-          reminders: { useDefault: false, overrides: [{ method: 'email', minutes: 30 }] }
-        })
-      })
+      const response = await fetch(
+        'https://www.googleapis.com/calendar/v3/calendars/primary/events',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${page.accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            summary: `Meeting with ${attendeeName}`,
+            description: `Booked via ${page.name}`,
+            start: { dateTime: new Date(startTime).toISOString(), timeZone: page.timezone },
+            end: { dateTime: new Date(endTime).toISOString(), timeZone: page.timezone },
+            attendees: [{ email: attendeeEmail, displayName: attendeeName }],
+            reminders: { useDefault: false, overrides: [{ method: 'email', minutes: 30 }] }
+          })
+        }
+      )
 
       if (!response.ok) return undefined
       const result = await response.json()
@@ -373,10 +386,13 @@ async function createCalendarEvent(
 
 async function deleteCalendarEvent(calendarEventId: string): Promise<boolean> {
   try {
-    const response = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${calendarEventId}`, {
-      method: 'DELETE',
-      headers: { Authorization: `Bearer ${store.get('google.accessToken') as string || ''}` }
-    })
+    const response = await fetch(
+      `https://www.googleapis.com/calendar/v3/calendars/primary/events/${calendarEventId}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${(store.get('google.accessToken') as string) || ''}` }
+      }
+    )
     return response.ok || response.status === 204
   } catch {
     return false
@@ -395,8 +411,22 @@ async function scheduleBookingReminders(booking: Booking, page: BookingPage): Pr
   const reminder2 = booking.startTime - 1 * 60 * 60 * 1000
 
   const reminders: BookingReminder[] = [
-    { id: `reminder-${booking.id}-1`, bookingId: booking.id, type: 'email', sendAt: reminder1, sent: false, createdAt: Date.now() },
-    { id: `reminder-${booking.id}-2`, bookingId: booking.id, type: 'email', sendAt: reminder2, sent: false, createdAt: Date.now() }
+    {
+      id: `reminder-${booking.id}-1`,
+      bookingId: booking.id,
+      type: 'email',
+      sendAt: reminder1,
+      sent: false,
+      createdAt: Date.now()
+    },
+    {
+      id: `reminder-${booking.id}-2`,
+      bookingId: booking.id,
+      type: 'email',
+      sendAt: reminder2,
+      sent: false,
+      createdAt: Date.now()
+    }
   ]
 
   for (const reminder of reminders) {
@@ -405,16 +435,21 @@ async function scheduleBookingReminders(booking: Booking, page: BookingPage): Pr
 }
 
 export function getBookingPageUrl(pageId: string): string {
-  const baseUrl = store.get('booking.baseUrl') as string || 'http://localhost:3725'
+  const baseUrl = (store.get('booking.baseUrl') as string) || 'http://localhost:3725'
   return `${baseUrl}/booking/${pageId}`
 }
 
 export function generateBookingPageHtml(page: BookingPage, slots: TimeSlot[]): string {
   const slotsHtml = slots
-    .filter(s => s.available)
-    .map(s => {
+    .filter((s) => s.available)
+    .map((s) => {
       const date = new Date(s.start)
-      const timeStr = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: page.timezone })
+      const timeStr = date.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: page.timezone
+      })
       return `<button class="slot-btn" data-time="${s.start}">${timeStr}</button>`
     })
     .join('')
@@ -500,7 +535,7 @@ export function generateBookingPageHtml(page: BookingPage, slots: TimeSlot[]): s
           if (result.success) {
             document.getElementById('booking-form').classList.add('hidden')
             document.getElementById('success-message').classList.remove('hidden')
-            document.getElementById('success-message').innerHTML = '<h3>Booking Confirmed!</h3><p>Check your email for the calendar invite.</p>'
+            document.getElementById('success-message').textContent = 'Booking Confirmed! Check your email for the calendar invite.'
           } else {
             document.getElementById('error-message').classList.remove('hidden')
             document.getElementById('error-message').textContent = result.error || 'Booking failed'
@@ -514,17 +549,34 @@ export function generateBookingPageHtml(page: BookingPage, slots: TimeSlot[]): s
   `
 }
 
-export async function sendBookingConfirmationEmail(booking: Booking, page: BookingPage): Promise<boolean> {
+export async function sendBookingConfirmationEmail(
+  booking: Booking,
+  page: BookingPage
+): Promise<boolean> {
   try {
-    const accounts = await db.select().from(emailAccounts).where(eq(emailAccounts.status, 'active')).limit(1)
+    const accounts = await db
+      .select()
+      .from(emailAccounts)
+      .where(eq(emailAccounts.status, 'active'))
+      .limit(1)
     if (!accounts.length) return false
 
-    const { EmailService } = await import('./email')
-    const emailService = new EmailService()
+    const { MailEngine } = await import('./mail-engine')
+    const engine = new MailEngine()
 
     const date = new Date(booking.startTime)
-    const formattedDate = date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-    const formattedTime = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: booking.timezone })
+    const formattedDate = date.toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    })
+    const formattedTime = date.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: booking.timezone
+    })
 
     const subject = `Meeting Confirmed: ${page.name}`
     const body = `Hi ${booking.attendeeName},
@@ -542,34 +594,47 @@ Need to reschedule? Reply to this email.
 Best regards,
 ${page.ownerEmail}`
 
-    return await emailService.sendEmail(
-      {
-        email: accounts[0].email,
-        provider: accounts[0].provider,
-        authType: accounts[0].authType,
-        credentials: accounts[0].credentials
-      },
-      booking.attendeeEmail,
+    const result = await engine.send(accounts[0].id, {
+      to: booking.attendeeEmail,
       subject,
-      body
-    )
+      body,
+      leadId: booking.leadId
+    })
+    return result.ok
   } catch (err) {
     console.error('[Booking] Confirmation email failed:', err)
     return false
   }
 }
 
-export async function sendBookingReminderEmail(booking: Booking, page: BookingPage): Promise<boolean> {
+export async function sendBookingReminderEmail(
+  booking: Booking,
+  page: BookingPage
+): Promise<boolean> {
   try {
-    const accounts = await db.select().from(emailAccounts).where(eq(emailAccounts.status, 'active')).limit(1)
+    const accounts = await db
+      .select()
+      .from(emailAccounts)
+      .where(eq(emailAccounts.status, 'active'))
+      .limit(1)
     if (!accounts.length) return false
 
-    const { EmailService } = await import('./email')
-    const emailService = new EmailService()
+    const { MailEngine } = await import('./mail-engine')
+    const engine = new MailEngine()
 
     const date = new Date(booking.startTime)
-    const formattedDate = date.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
-    const formattedTime = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: booking.timezone })
+    const formattedDate = date.toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    })
+    const formattedTime = date.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+      timeZone: booking.timezone
+    })
 
     const subject = `Reminder: Meeting in 24 hours`
     const body = `Hi ${booking.attendeeName},
@@ -587,17 +652,13 @@ See you soon!
 Best regards,
 ${page.ownerEmail}`
 
-    return await emailService.sendEmail(
-      {
-        email: accounts[0].email,
-        provider: accounts[0].provider,
-        authType: accounts[0].authType,
-        credentials: accounts[0].credentials
-      },
-      booking.attendeeEmail,
+    const result = await engine.send(accounts[0].id, {
+      to: booking.attendeeEmail,
       subject,
-      body
-    )
+      body,
+      leadId: booking.leadId
+    })
+    return result.ok
   } catch (err) {
     console.error('[Booking] Reminder email failed:', err)
     return false
@@ -617,26 +678,36 @@ export async function getBookingStats(pageId?: string): Promise<{
   const allBookings = pageId ? await getBookingsForPage(pageId) : await getAllBookings()
   const now = Date.now()
 
-  const confirmed = allBookings.filter(b => b.status === 'confirmed').length
-  const cancelled = allBookings.filter(b => b.status === 'cancelled').length
-  const completed = allBookings.filter(b => b.status === 'completed').length
-  const noShow = allBookings.filter(b => b.status === 'no_show').length
-  const upcomingBookings = allBookings.filter(b => b.startTime > now && b.status === 'confirmed').length
+  const confirmed = allBookings.filter((b) => b.status === 'confirmed').length
+  const cancelled = allBookings.filter((b) => b.status === 'cancelled').length
+  const completed = allBookings.filter((b) => b.status === 'completed').length
+  const noShow = allBookings.filter((b) => b.status === 'no_show').length
+  const upcomingBookings = allBookings.filter(
+    (b) => b.startTime > now && b.status === 'confirmed'
+  ).length
 
   const dayCounts = new Map<string, number>()
   const hourCounts = new Map<number, number>()
-  allBookings.forEach(b => {
+  allBookings.forEach((b) => {
     if (b.status === 'cancelled') return
     const date = new Date(b.startTime).toISOString().split('T')[0]
     dayCounts.set(date, (dayCounts.get(date) || 0) + 1)
-    hourCounts.set(new Date(b.startTime).getHours(), (hourCounts.get(new Date(b.startTime).getHours()) || 0) + 1)
+    hourCounts.set(
+      new Date(b.startTime).getHours(),
+      (hourCounts.get(new Date(b.startTime).getHours()) || 0) + 1
+    )
   })
 
   const uniqueDays = dayCounts.size
-  const avgBookingsPerDay = uniqueDays > 0 ? Math.round(allBookings.filter(b => b.status !== 'cancelled').length / uniqueDays) : 0
+  const avgBookingsPerDay =
+    uniqueDays > 0
+      ? Math.round(allBookings.filter((b) => b.status !== 'cancelled').length / uniqueDays)
+      : 0
 
   const peakHours: Record<number, number> = {}
-  hourCounts.forEach((count, hour) => { peakHours[hour] = count })
+  hourCounts.forEach((count, hour) => {
+    peakHours[hour] = count
+  })
 
   return {
     totalBookings: allBookings.length,

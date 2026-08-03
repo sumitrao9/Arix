@@ -331,6 +331,29 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
                 </div>
               )}
 
+              <div
+                style={{
+                  marginTop: 6,
+                  padding: 4,
+                  background: 'rgba(251,191,36,0.08)',
+                  border: '1px solid rgba(251,191,36,0.2)',
+                  borderRadius: 4,
+                  fontSize: 8,
+                  color: 'var(--arix-text-secondary)'
+                }}
+              >
+                <span style={{ fontWeight: 600, color: '#fbbf24' }}>Trust Boundary:</span>{' '}
+                {plugin.active
+                  ? 'Active — has access to IPC, file system, and configured permissions'
+                  : 'Inactive — no access to host resources'}
+                {plugin.manifest.permissions && plugin.manifest.permissions.includes('fs') && (
+                  <span style={{ color: '#f59e0b', marginLeft: 4 }}>⚠ File access</span>
+                )}
+                {plugin.manifest.permissions && plugin.manifest.permissions.includes('network') && (
+                  <span style={{ color: '#f59e0b', marginLeft: 4 }}>⚠ Network access</span>
+                )}
+              </div>
+
               {plugin.manifest.commands && plugin.manifest.commands.length > 0 && (
                 <div style={{ marginTop: 6 }}>
                   <div

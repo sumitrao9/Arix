@@ -1,4 +1,4 @@
-import { BrowserWindow, app } from 'electron'
+import { BrowserWindow, app, desktopCapturer } from 'electron'
 import * as path from 'path'
 import * as fs from 'fs'
 
@@ -62,6 +62,29 @@ export class ScreenshotService {
       if (win) {
         win.destroy()
       }
+    }
+  }
+
+  static async captureScreenshot(): Promise<{ success: boolean; path?: string; error?: string }> {
+    try {
+      const mainWindow = BrowserWindow.getAllWindows()[0]
+      if (!mainWindow) {
+        return { success: false, error: 'No active window' }
+      }
+
+      const image = await mainWindow.webContents.capturePage()
+      const screenshotsDir = path.join(app.getPath('userData'), 'screenshots')
+      if (!fs.existsSync(screenshotsDir)) {
+        fs.mkdirSync(screenshotsDir, { recursive: true })
+      }
+
+      const fileName = `screenshot-${Date.now()}.png`
+      const filePath = path.join(screenshotsDir, fileName)
+      fs.writeFileSync(filePath, image.toPNG())
+
+      return { success: true, path: `file://${filePath}` }
+    } catch (e: any) {
+      return { success: false, error: e.message }
     }
   }
 }

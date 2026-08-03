@@ -7,6 +7,8 @@ import { eq as eqDrizzle } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 import { JobQueue } from '../job-queue'
 import { AutomationService } from '../services/automation'
+import { ScreenshotService } from '../services/screenshot'
+import { screenshotDiffTool } from '../services/screenshot-diff'
 import {
   SCRAPE_PAGE_JS,
   AUTO_SCROLL_JS,
@@ -24,7 +26,10 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
     'browser:readerMode',
     'browser:screenshot',
     'browser:autoScrape',
-    'browser:stopAutoScrape'
+    'browser:stopAutoScrape',
+    'screenshot:capture',
+    'screenshot:compare',
+    'screenshot:history'
   ]
 
   for (const ch of ALL_CHANNELS) {
@@ -71,7 +76,7 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
         clone.querySelectorAll('script, style, iframe, img, ad-component').forEach(el => el.remove());
         sanitize(clone);
         wrapper.appendChild(clone);
-        document.body.innerHTML = '';
+        document.body.replaceChildren();
         document.body.appendChild(wrapper);
         document.body.style.background = '#0d0a1b';
       })();
@@ -132,8 +137,8 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
         emit({ status: 'running', round, totalSaved })
 
         try {
-          const hasCaptcha = await container
-            .tabManager.executeScriptInActiveTab(DETECT_CAPTCHA_JS)
+          const hasCaptcha = await container.tabManager
+            .executeScriptInActiveTab(DETECT_CAPTCHA_JS)
             .catch(() => false)
           if (hasCaptcha) {
             emit({
@@ -210,12 +215,15 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
 
         if (useUniversal && round > 2) {
           try {
-            const nextUrl = await container.tabManager.executeScriptInActiveTab(UNIVERSAL_NEXT_PAGE_JS)
+            const nextUrl =
+              await container.tabManager.executeScriptInActiveTab(UNIVERSAL_NEXT_PAGE_JS)
             if (nextUrl) {
               emit({ status: 'nextPage', round, totalSaved, url: nextUrl })
               await container.tabManager.navigate(container.tabManager.getActiveId()!, nextUrl)
               await new Promise((r) => setTimeout(r, delayMs + 1500))
-              await container.tabManager.executeScriptInActiveTab(UNIVERSAL_DISMISS_JS).catch(() => {})
+              await container.tabManager
+                .executeScriptInActiveTab(UNIVERSAL_DISMISS_JS)
+                .catch(() => {})
             }
           } catch (e) {
             console.warn('browser:autoScrape next page error', e)
@@ -231,4 +239,36 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
       return { success: true, totalSaved, rounds: round }
     }
   )
+
+  // --- Screenshot Capture/Compare (used by ScreenshotDiff component) ---
+  ipcMain.handle('screenshot:capture', async () => {
+    try {
+      const result = await ScreenshotService.captureScreenshot()
+      return result
+    } catch (e: any) {
+      return { success: false, error: e.message }
+    }
+  })
+
+  ipcMain.handle('screenshot:compare', async (_, { imageA, imageB }) => {
+    try {
+      const normalizePath = (p: string) => p.replace(/^file:\/\//, '')
+      const result = await screenshotDiffTool.compareScreenshots(
+        normalizePath(imageA),
+        normalizePath(imageB)
+      )
+      return result
+    } catch (e: any) {
+      return { success: false, error: e.message }
+    }
+  })
+
+  ipcMain.handle('screenshot:history', async (_, { leadId }) => {
+    try {
+      const result = await screenshotDiffTool.getHistory(leadId)
+      return result
+    } catch (e: any) {
+      return { success: false, error: e.message }
+    }
+  })
 }

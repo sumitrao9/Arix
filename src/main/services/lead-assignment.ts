@@ -6,7 +6,8 @@ import Store from 'electron-store'
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
 
-export type AssignmentStrategy = 'round_robin' | 'territory' | 'skill' | 'balanced' | 'manual' | 'random'
+export type AssignmentStrategy =
+  'round_robin' | 'territory' | 'skill' | 'balanced' | 'manual' | 'random'
 
 export interface Owner {
   id: string
@@ -107,7 +108,7 @@ export function createRule(options: {
 export async function saveOwner(owner: Owner): Promise<boolean> {
   try {
     const owners = getOwners()
-    const existingIndex = owners.findIndex(o => o.id === owner.id)
+    const existingIndex = owners.findIndex((o) => o.id === owner.id)
     if (existingIndex >= 0) {
       owners[existingIndex] = owner
     } else {
@@ -124,7 +125,7 @@ export async function saveOwner(owner: Owner): Promise<boolean> {
 export async function saveRule(rule: AssignmentRule): Promise<boolean> {
   try {
     const rules = getRules()
-    const existingIndex = rules.findIndex(r => r.id === rule.id)
+    const existingIndex = rules.findIndex((r) => r.id === rule.id)
     if (existingIndex >= 0) {
       rules[existingIndex] = rule
     } else {
@@ -147,16 +148,16 @@ export function getRules(): AssignmentRule[] {
 }
 
 export function getOwner(ownerId: string): Owner | undefined {
-  return getOwners().find(o => o.id === ownerId)
+  return getOwners().find((o) => o.id === ownerId)
 }
 
 export function getRule(ruleId: string): AssignmentRule | undefined {
-  return getRules().find(r => r.id === ruleId)
+  return getRules().find((r) => r.id === ruleId)
 }
 
 export async function deleteOwner(ownerId: string): Promise<boolean> {
   try {
-    const owners = getOwners().filter(o => o.id !== ownerId)
+    const owners = getOwners().filter((o) => o.id !== ownerId)
     store.set('assignment.owners', owners)
     return true
   } catch {
@@ -166,7 +167,7 @@ export async function deleteOwner(ownerId: string): Promise<boolean> {
 
 export async function deleteRule(ruleId: string): Promise<boolean> {
   try {
-    const rules = getRules().filter(r => r.id !== ruleId)
+    const rules = getRules().filter((r) => r.id !== ruleId)
     store.set('assignment.rules', rules)
     return true
   } catch {
@@ -174,23 +175,48 @@ export async function deleteRule(ruleId: string): Promise<boolean> {
   }
 }
 
-export async function assignLead(leadId: string, strategy?: AssignmentStrategy): Promise<AssignmentResult> {
+export async function assignLead(
+  leadId: string,
+  strategy?: AssignmentStrategy
+): Promise<AssignmentResult> {
   const lead = (await db.select().from(leads).where(eq(leads.id, leadId)).limit(1))[0]
   if (!lead) {
-    return { leadId, ownerId: '', ruleId: '', strategy: strategy || 'manual', reason: '', success: false, error: 'Lead not found' }
+    return {
+      leadId,
+      ownerId: '',
+      ruleId: '',
+      strategy: strategy || 'manual',
+      reason: '',
+      success: false,
+      error: 'Lead not found'
+    }
   }
 
-  const rules = getRules().filter(r => r.active).sort((a, b) => a.priority - b.priority)
+  const rules = getRules()
+    .filter((r) => r.active)
+    .sort((a, b) => a.priority - b.priority)
   const matchingRule = findMatchingRule(lead, rules)
   const resolvedStrategy = strategy || matchingRule?.strategy || 'round_robin'
-  const resolvedOwners = matchingRule?.owners || matchingRule?.ownerId ? [matchingRule.ownerId!] : undefined
+  const resolvedOwners =
+    matchingRule?.owners || matchingRule?.ownerId ? [matchingRule.ownerId!] : undefined
 
   const owner = await selectOwner(lead, resolvedStrategy, resolvedOwners)
   if (!owner) {
-    return { leadId, ownerId: '', ruleId: matchingRule?.id || '', strategy: resolvedStrategy, reason: 'No available owner found', success: false, error: 'No available owner' }
+    return {
+      leadId,
+      ownerId: '',
+      ruleId: matchingRule?.id || '',
+      strategy: resolvedStrategy,
+      reason: 'No available owner found',
+      success: false,
+      error: 'No available owner'
+    }
   }
 
-  await db.update(leads).set({ owner: owner.name, updatedAt: Date.now() }).where(eq(leads.id, leadId))
+  await db
+    .update(leads)
+    .set({ owner: owner.name, updatedAt: Date.now() })
+    .where(eq(leads.id, leadId))
 
   owner.currentLeads = (owner.currentLeads || 0) + 1
   await saveOwner(owner)
@@ -205,7 +231,10 @@ export async function assignLead(leadId: string, strategy?: AssignmentStrategy):
   }
 }
 
-export async function assignLeadsBulk(leadIds: string[], strategy?: AssignmentStrategy): Promise<AssignmentResult[]> {
+export async function assignLeadsBulk(
+  leadIds: string[],
+  strategy?: AssignmentStrategy
+): Promise<AssignmentResult[]> {
   const results: AssignmentResult[] = []
   for (const leadId of leadIds) {
     const result = await assignLead(leadId, strategy)
@@ -217,12 +246,28 @@ export async function assignLeadsBulk(leadIds: string[], strategy?: AssignmentSt
 export async function reassignLead(leadId: string, newOwnerId: string): Promise<AssignmentResult> {
   const lead = (await db.select().from(leads).where(eq(leads.id, leadId)).limit(1))[0]
   if (!lead) {
-    return { leadId, ownerId: '', ruleId: '', strategy: 'manual', reason: '', success: false, error: 'Lead not found' }
+    return {
+      leadId,
+      ownerId: '',
+      ruleId: '',
+      strategy: 'manual',
+      reason: '',
+      success: false,
+      error: 'Lead not found'
+    }
   }
 
   const newOwner = getOwner(newOwnerId)
   if (!newOwner) {
-    return { leadId, ownerId: '', ruleId: '', strategy: 'manual', reason: '', success: false, error: 'Owner not found' }
+    return {
+      leadId,
+      ownerId: '',
+      ruleId: '',
+      strategy: 'manual',
+      reason: '',
+      success: false,
+      error: 'Owner not found'
+    }
   }
 
   const oldOwnerId = lead.owner
@@ -234,7 +279,10 @@ export async function reassignLead(leadId: string, newOwnerId: string): Promise<
     }
   }
 
-  await db.update(leads).set({ owner: newOwner.name, updatedAt: Date.now() }).where(eq(leads.id, leadId))
+  await db
+    .update(leads)
+    .set({ owner: newOwner.name, updatedAt: Date.now() })
+    .where(eq(leads.id, leadId))
   newOwner.currentLeads = (newOwner.currentLeads || 0) + 1
   await saveOwner(newOwner)
 
@@ -248,7 +296,9 @@ export async function reassignLead(leadId: string, newOwnerId: string): Promise<
   }
 }
 
-export async function autoAssignUnassignedLeads(strategy?: AssignmentStrategy): Promise<AssignmentResult[]> {
+export async function autoAssignUnassignedLeads(
+  strategy?: AssignmentStrategy
+): Promise<AssignmentResult[]> {
   const unassignedLeads = await db.select().from(leads).where(eq(leads.owner, '')).all()
   const results: AssignmentResult[] = []
   for (const lead of unassignedLeads) {
@@ -279,7 +329,7 @@ function matchesConditions(lead: any, conditions: AssignmentRule['conditions']):
 
   if (conditions.tags && conditions.tags.length > 0) {
     const leadTags = lead.tags ? JSON.parse(lead.tags) : []
-    if (!conditions.tags.some(tag => leadTags.includes(tag))) return false
+    if (!conditions.tags.some((tag) => leadTags.includes(tag))) return false
   }
 
   if (conditions.minScore !== undefined && (lead.enrichmentScore || 0) < conditions.minScore) {
@@ -298,14 +348,14 @@ async function selectOwner(
   strategy: AssignmentStrategy,
   preferredOwnerIds?: string[]
 ): Promise<Owner | undefined> {
-  const owners = getOwners().filter(o => o.active)
+  const owners = getOwners().filter((o) => o.active)
   if (owners.length === 0) return undefined
 
-  const availableOwners = owners.filter(o => (o.currentLeads || 0) < o.maxLeads)
+  const availableOwners = owners.filter((o) => (o.currentLeads || 0) < o.maxLeads)
   if (availableOwners.length === 0) return owners[0]
 
   const candidatePool = preferredOwnerIds
-    ? availableOwners.filter(o => preferredOwnerIds.includes(o.id))
+    ? availableOwners.filter((o) => preferredOwnerIds.includes(o.id))
     : availableOwners
 
   if (candidatePool.length === 0) return availableOwners[0]
@@ -347,14 +397,14 @@ function balancedSelect(owners: Owner[]): Owner {
 
 function territorySelect(lead: any, owners: Owner[]): Owner | undefined {
   const leadTerritory = inferTerritory(lead)
-  const territoryMatch = owners.filter(o => o.territories.includes(leadTerritory))
+  const territoryMatch = owners.filter((o) => o.territories.includes(leadTerritory))
   if (territoryMatch.length > 0) return roundRobinSelect(territoryMatch)
   return owners[0]
 }
 
 function skillSelect(lead: any, owners: Owner[]): Owner | undefined {
   const leadCategory = lead.category || 'general'
-  const skillMatch = owners.filter(o => o.skills.includes(leadCategory))
+  const skillMatch = owners.filter((o) => o.skills.includes(leadCategory))
   if (skillMatch.length > 0) return roundRobinSelect(skillMatch)
   return owners[0]
 }
@@ -372,7 +422,8 @@ function inferTerritory(lead: any): string {
   }
   if (lead.address) {
     const lower = lead.address.toLowerCase()
-    if (lower.includes('united states') || lower.includes('usa') || lower.includes('us')) return 'US'
+    if (lower.includes('united states') || lower.includes('usa') || lower.includes('us'))
+      return 'US'
     if (lower.includes('united kingdom') || lower.includes('uk')) return 'UK'
     if (lower.includes('canada')) return 'CA'
     if (lower.includes('australia')) return 'AU'
@@ -388,14 +439,20 @@ export async function getAssignmentStats(): Promise<{
   totalRules: number
   activeRules: number
   unassignedLeads: number
-  ownerLoad: Array<{ ownerId: string; name: string; currentLeads: number; maxLeads: number; utilization: number }>
+  ownerLoad: Array<{
+    ownerId: string
+    name: string
+    currentLeads: number
+    maxLeads: number
+    utilization: number
+  }>
   recentAssignments: AssignmentResult[]
 }> {
   const owners = getOwners()
   const rules = getRules()
   const unassignedLeads = (await db.select().from(leads).where(eq(leads.owner, '')).all()).length
 
-  const ownerLoad = owners.map(o => ({
+  const ownerLoad = owners.map((o) => ({
     ownerId: o.id,
     name: o.name,
     currentLeads: o.currentLeads || 0,
@@ -405,9 +462,9 @@ export async function getAssignmentStats(): Promise<{
 
   return {
     totalOwners: owners.length,
-    activeOwners: owners.filter(o => o.active).length,
+    activeOwners: owners.filter((o) => o.active).length,
     totalRules: rules.length,
-    activeRules: rules.filter(r => r.active).length,
+    activeRules: rules.filter((r) => r.active).length,
     unassignedLeads,
     ownerLoad,
     recentAssignments: []

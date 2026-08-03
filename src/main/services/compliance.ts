@@ -3,7 +3,8 @@ import Store from 'electron-store'
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
 
-export type ConsentType = 'email_marketing' | 'sms' | 'whatsapp' | 'data_processing' | 'profiling' | 'third_party_sharing'
+export type ConsentType =
+  'email_marketing' | 'sms' | 'whatsapp' | 'data_processing' | 'profiling' | 'third_party_sharing'
 export type ConsentStatus = 'granted' | 'denied' | 'withdrawn' | 'pending'
 export type ComplianceFramework = 'GDPR' | 'CCPA' | 'CAN_SPAM' | 'PIPEDA' | 'LGPD'
 
@@ -120,7 +121,8 @@ export async function checkConsent(
       const matchesEmail = email && record.email === email.toLowerCase()
       const matchesPhone = phone && record.phone === phone
       const matchesType = consentTypes.includes(record.consentType)
-      const isActive = record.status === 'granted' && (!record.expiresAt || record.expiresAt > Date.now())
+      const isActive =
+        record.status === 'granted' && (!record.expiresAt || record.expiresAt > Date.now())
 
       if ((matchesEmail || matchesPhone) && matchesType && isActive) {
         results.push(record)
@@ -131,12 +133,20 @@ export async function checkConsent(
   return results
 }
 
-export async function withdrawConsent(leadId: string, consentType: ConsentType): Promise<ConsentRecord | null> {
+export async function withdrawConsent(
+  leadId: string,
+  consentType: ConsentType
+): Promise<ConsentRecord | null> {
   const keys = Object.keys(store.store || {})
   for (const key of keys) {
     if (key.startsWith('consent:')) {
       const record = store.get(key) as ConsentRecord | undefined
-      if (record && record.leadId === leadId && record.consentType === consentType && record.status === 'granted') {
+      if (
+        record &&
+        record.leadId === leadId &&
+        record.consentType === consentType &&
+        record.status === 'granted'
+      ) {
         record.status = 'withdrawn'
         record.withdrawnAt = Date.now()
         record.updatedAt = Date.now()
@@ -169,7 +179,9 @@ export async function createDataSubjectRequest(options: {
   return request
 }
 
-export async function processDataSubjectRequest(requestId: string): Promise<DataSubjectRequest | null> {
+export async function processDataSubjectRequest(
+  requestId: string
+): Promise<DataSubjectRequest | null> {
   const request = store.get(`dsr:${requestId}`) as DataSubjectRequest | undefined
   if (!request) return null
 
@@ -218,7 +230,9 @@ export async function exportLeadData(leadId: string): Promise<any> {
       if (value && typeof value === 'object' && (value as any).leadId === leadId) {
         leadData[key] = value
       }
-    } catch {}
+    } catch (e) {
+      console.error(`[Compliance] Failed to read store key ${key}:`, e)
+    }
   }
 
   return {
@@ -236,12 +250,16 @@ export async function deleteLeadData(leadId: string): Promise<boolean> {
       if (value && typeof value === 'object' && (value as any).leadId === leadId) {
         store.delete(key)
       }
-    } catch {}
+    } catch (e) {
+      console.error(`[Compliance] Failed to delete store key ${key}:`, e)
+    }
   }
   return true
 }
 
-export async function runComplianceCheck(framework: ComplianceFramework): Promise<ComplianceReport> {
+export async function runComplianceCheck(
+  framework: ComplianceFramework
+): Promise<ComplianceReport> {
   const checks: ComplianceCheckResult[] = []
 
   const emailUnsubscribes = await getConsentRecords(['email_marketing'])
@@ -252,7 +270,8 @@ export async function runComplianceCheck(framework: ComplianceFramework): Promis
   checks.push({
     rule: 'Email Consent',
     status: emailUnsubscribes.length > 0 ? 'pass' : 'fail',
-    message: emailUnsubscribes.length > 0 ? 'Email consent records found' : 'No email consent records',
+    message:
+      emailUnsubscribes.length > 0 ? 'Email consent records found' : 'No email consent records',
     recommendation: emailUnsubscribes.length === 0 ? 'Implement email consent tracking' : undefined
   })
 
@@ -300,9 +319,9 @@ export async function runComplianceCheck(framework: ComplianceFramework): Promis
     recommendation: 'Create and store DPAs with third-party processors'
   })
 
-  const passedChecks = checks.filter(c => c.status === 'pass').length
-  const failedChecks = checks.filter(c => c.status === 'fail').length
-  const warningChecks = checks.filter(c => c.status === 'warning').length
+  const passedChecks = checks.filter((c) => c.status === 'pass').length
+  const failedChecks = checks.filter((c) => c.status === 'fail').length
+  const warningChecks = checks.filter((c) => c.status === 'warning').length
   const score = Math.round((passedChecks / checks.length) * 100)
 
   let grade: 'A' | 'B' | 'C' | 'D' | 'F'
@@ -312,9 +331,7 @@ export async function runComplianceCheck(framework: ComplianceFramework): Promis
   else if (score >= 40) grade = 'D'
   else grade = 'F'
 
-  const recommendations = checks
-    .filter(c => c.recommendation)
-    .map(c => c.recommendation!)
+  const recommendations = checks.filter((c) => c.recommendation).map((c) => c.recommendation!)
 
   return {
     framework,
@@ -329,7 +346,9 @@ export async function runComplianceCheck(framework: ComplianceFramework): Promis
   }
 }
 
-export async function getConsentRecords(consentTypes: ConsentType[] = []): Promise<ConsentRecord[]> {
+export async function getConsentRecords(
+  consentTypes: ConsentType[] = []
+): Promise<ConsentRecord[]> {
   const keys = Object.keys(store.store || {})
   const results: ConsentRecord[] = []
 
@@ -361,27 +380,34 @@ export async function getDataSubjectRequests(leadId?: string): Promise<DataSubje
   return results.sort((a, b) => b.requestedAt - a.requestedAt)
 }
 
-export function generateConsentText(consentType: ConsentType, framework: ComplianceFramework): string {
+export function generateConsentText(
+  consentType: ConsentType,
+  framework: ComplianceFramework
+): string {
   const texts: Record<ConsentType, Record<ComplianceFramework, string>> = {
     email_marketing: {
       GDPR: 'We would like to send you marketing emails about our products and services. You can unsubscribe at any time by clicking the link in the footer of our emails.',
       CCPA: 'We may share your email address with our marketing partners. You may opt out of this sharing by contacting us.',
-      CAN_SPAM: 'You are receiving this email because you opted in to receive communications from us.',
-      PIPEDA: 'We need your consent to send you marketing emails. You may withdraw this consent at any time.',
+      CAN_SPAM:
+        'You are receiving this email because you opted in to receive communications from us.',
+      PIPEDA:
+        'We need your consent to send you marketing emails. You may withdraw this consent at any time.',
       LGPD: 'Autorizamos o envio de e-mails marketing sobre nossos produtos e serviços. Você pode cancelar a qualquer momento.'
     },
     sms: {
       GDPR: 'We would like to send you SMS messages about our products and services. Message and data rates may apply. Text STOP to unsubscribe.',
       CCPA: 'We may send you SMS messages. You may opt out by replying STOP.',
       CAN_SPAM: 'You are receiving SMS messages because you opted in.',
-      PIPEDA: 'We need your consent to send SMS messages. You may withdraw this consent at any time.',
+      PIPEDA:
+        'We need your consent to send SMS messages. You may withdraw this consent at any time.',
       LGPD: 'Autorizamos o envio de SMS sobre nossos produtos e serviços. Responda STOP para cancelar.'
     },
     whatsapp: {
       GDPR: 'We would like to send you WhatsApp messages about our products and services. You can block us at any time.',
       CCPA: 'We may send you WhatsApp messages. You may opt out by replying STOP.',
       CAN_SPAM: 'You are receiving WhatsApp messages because you opted in.',
-      PIPEDA: 'We need your consent to send WhatsApp messages. You may withdraw this consent at any time.',
+      PIPEDA:
+        'We need your consent to send WhatsApp messages. You may withdraw this consent at any time.',
       LGPD: 'Autorizamos o envio de mensagens WhatsApp sobre nossos produtos e serviços.'
     },
     data_processing: {
@@ -407,5 +433,9 @@ export function generateConsentText(consentType: ConsentType, framework: Complia
     }
   }
 
-  return texts[consentType]?.[framework] || texts[consentType]?.['GDPR'] || 'Please provide your consent.'
+  return (
+    texts[consentType]?.[framework] ||
+    texts[consentType]?.['GDPR'] ||
+    'Please provide your consent.'
+  )
 }
