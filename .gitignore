@@ -14,6 +14,7 @@ playwright-report/
 .nyc_output/
 .husky/_
 *.tsbuildinfo
+.eslintcache
 *.db
 *.sqlite
 *.sqlite3
