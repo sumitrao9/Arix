@@ -43,7 +43,7 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
     const READER_JS = `
       (() => {
         const DANGEROUS_TAGS = /^(script|iframe|object|embed|form|input|button|textarea|select|style|link|meta|base)$/i;
-        const DANGEROUS_ATTRS = /^on\w+$/i;
+        const DANGEROUS_ATTRS = /^on[a-zA-Z0-9_]+$/i;
         function sanitize(node) {
           if (node.nodeType === Node.ELEMENT_NODE) {
             if (DANGEROUS_TAGS.test(node.tagName)) {
@@ -113,7 +113,9 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
       const emit = (data: object) => {
         try {
           container.tabManager.sendToMainWorld('browser:scrapeProgress', data)
-        } catch {}
+        } catch (e) {
+          console.warn('browser:scrapeProgress emit error', e)
+        }
       }
 
       emit({ status: 'started', totalSaved: 0, round: 0 })
@@ -121,7 +123,9 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
       try {
         await container.tabManager.executeScriptInActiveTab(UNIVERSAL_DISMISS_JS).catch(() => {})
         await new Promise((r) => setTimeout(r, 800))
-      } catch {}
+      } catch (e) {
+        console.warn('browser:autoScrape dismiss error', e)
+      }
 
       while (autoScrapeActive && round < maxRounds) {
         round++
@@ -136,16 +140,20 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
               status: 'captcha',
               round,
               totalSaved,
-              message: 'CAPTCHA detected â please solve it manually and the scraper will resume.'
+              message: 'CAPTCHA detected — please solve it manually and the scraper will resume.'
             })
             await new Promise((r) => setTimeout(r, 8000))
             continue
           }
-        } catch {}
+        } catch (e) {
+          console.warn('browser:autoScrape captcha check error', e)
+        }
 
         try {
           await container.tabManager.executeScriptInActiveTab(HOVER_JS)
-        } catch {}
+        } catch (e) {
+          console.warn('browser:autoScrape hover error', e)
+        }
 
         try {
           if (useUniversal) {
@@ -153,7 +161,9 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
           } else {
             await container.tabManager.executeScriptInActiveTab(AUTO_SCROLL_JS)
           }
-        } catch {}
+        } catch (e) {
+          console.warn('browser:autoScrape scroll error', e)
+        }
 
         let rows: any[] = []
         try {
@@ -191,7 +201,9 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
 
             roundSaved++
             totalSaved++
-          } catch {}
+          } catch (e) {
+            console.warn('browser:autoScrape lead insert error', e)
+          }
         }
 
         emit({ status: 'running', round, totalSaved, roundSaved, rowsFound: rows.length })
@@ -205,7 +217,9 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
               await new Promise((r) => setTimeout(r, delayMs + 1500))
               await container.tabManager.executeScriptInActiveTab(UNIVERSAL_DISMISS_JS).catch(() => {})
             }
-          } catch {}
+          } catch (e) {
+            console.warn('browser:autoScrape next page error', e)
+          }
         }
 
         const jitter = Math.random() * 800

@@ -28,6 +28,7 @@ import { TerminalManager } from './terminal-manager'
 import { DirectoryWatcherService } from './services/directory-watcher'
 import { RestApiServer } from './services/rest-api'
 import { autoUpdater } from 'electron-updater'
+import { db } from './db/client'
 
 let mainWindowRef: BrowserWindow | null = null
 
@@ -265,7 +266,7 @@ app.whenReady().then(() => {
     restApi.start()
     tabManager = new TabManager(mainWindow, sessionManager)
     // setupIpcHandlers is called after window creation since tabManager requires a window
-    setupIpcHandlers(tabManager, workspaceManager, sessionManager)
+    setupIpcHandlers({ tabManager, workspaceManager, sessionManager, db, store })
 
     // Handle proxy login authentication
     app.on('login', (event, webContents, _request, authInfo, callback) => {
