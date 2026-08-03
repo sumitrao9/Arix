@@ -1,16 +1,19 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState, useCallback } from 'react'
 import {
   GitBranch,
-  Radio,
-  CheckCircle,
-  PanelRight,
-  PanelBottom,
   Cloud,
   CloudOff,
   Loader2,
   AlertCircle,
   Folder,
-  Clock
+  Clock,
+  PanelRight,
+  PanelBottom,
+  ChevronUp,
+  Users,
+  Send,
+  Inbox,
+  Activity
 } from 'lucide-react'
 import { useSyncStore } from '../../stores/sync.store'
 
@@ -21,6 +24,24 @@ interface StatusBarProps {
   onToggleBottomPanel: () => void
 }
 
+const itemStyle: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6,
+  fontSize: 11,
+  padding: '0 8px',
+  cursor: 'pointer',
+  height: '100%',
+  color: 'var(--arix-text-secondary)',
+  transition: 'background 0.2s'
+}
+
+const activeItemStyle: React.CSSProperties = {
+  ...itemStyle,
+  background: 'rgba(255,255,255,0.1)',
+  color: 'var(--arix-text-primary)'
+}
+
 export const StatusBar: React.FC<StatusBarProps> = ({
   rightPanelOpen,
   bottomPanelOpen,
@@ -28,8 +49,10 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onToggleBottomPanel
 }) => {
   const { status, lastSyncAt, pendingChanges, isOnline, triggerSync } = useSyncStore()
-  const [time, setTime] = React.useState(new Date().toLocaleTimeString())
-  const [queueSize, setQueueSize] = React.useState(0)
+  const [time, setTime] = useState(new Date().toLocaleTimeString())
+  const [showDetails, setShowDetails] = useState(false)
+  const [queueSize, setQueueSize] = useState(0)
+  const [stats, setStats] = useState({ leads: 0, sentToday: 0, unread: 0 })
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -38,76 +61,44 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     return () => clearInterval(timer)
   }, [])
 
+  const fetchStats = useCallback(async () => {
+    try {
+      const [leadsList, jobsList, threadsList] = await Promise.all([
+        (window as any).electron?.ipcRenderer.invoke('leads:list'),
+        (window as any).electron?.ipcRenderer.invoke('jobs:list'),
+        (window as any).electron?.ipcRenderer.invoke('threads:list')
+      ])
+
+      const todayStr = new Date().toISOString().slice(0, 10)
+      const sentTodayCount = (jobsList || []).filter((j: any) => {
+        if (j.jobType !== 'send_email' || j.status !== 'completed') return false
+        const jobDate = new Date(j.runAt || j.updatedAt).toISOString().slice(0, 10)
+        return jobDate === todayStr
+      }).length
+
+      setQueueSize(
+        (jobsList || []).filter((j: any) => j.status === 'queued' || j.status === 'running').length
+      )
+      setStats({
+        leads: (leadsList || []).length,
+        sentToday: sentTodayCount,
+        unread: (threadsList || []).filter((t: any) => !t.read).length
+      })
+    } catch {}
+  }, [])
+
   useEffect(() => {
-    const checkJobs = async () => {
-      try {
-        const jobs = (await (window as any).electron?.ipcRenderer.invoke('jobs:list')) || []
-        setQueueSize(
-          jobs.filter((j: any) => j.status === 'queued' || j.status === 'running').length
-        )
-      } catch (e) {}
-    }
-    checkJobs()
-    const interval = setInterval(checkJobs, 10000)
+    fetchStats()
+    const interval = setInterval(fetchStats, 60000)
     return () => clearInterval(interval)
-  }, [])
-
-  const [stats, setStats] = React.useState({ leads: 0, sentToday: 0, unread: 0 })
+  }, [fetchStats])
 
   useEffect(() => {
-    const checkStats = async () => {
-      try {
-        // @ts-ignore
-        const leadsList = (await window.electron?.ipcRenderer.invoke('leads:list')) || []
-        // @ts-ignore
-        const jobsList = (await window.electron?.ipcRenderer.invoke('jobs:list')) || []
-        // @ts-ignore
-        const threadsList = (await window.electron?.ipcRenderer.invoke('threads:list')) || []
-
-        const todayStr = new Date().toISOString().slice(0, 10)
-        const sentTodayCount = jobsList.filter((j: any) => {
-          if (j.jobType !== 'send_email' || j.status !== 'completed') return false
-          const jobDate = new Date(j.runAt || j.updatedAt).toISOString().slice(0, 10)
-          return jobDate === todayStr
-        }).length
-
-        setStats({
-          leads: leadsList.length,
-          sentToday: sentTodayCount,
-          unread: threadsList.filter((t: any) => !t.read).length
-        })
-      } catch (e) {}
-    }
-    checkStats()
-    const statsInterval = setInterval(checkStats, 30000)
-    return () => clearInterval(statsInterval)
-  }, [])
-
-  useEffect(() => {
-    // Simulate periodic background sync
     const interval = setInterval(() => {
       if (isOnline && pendingChanges > 0) triggerSync()
     }, 30000)
     return () => clearInterval(interval)
   }, [isOnline, pendingChanges])
-
-  const itemStyle: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 6,
-    fontSize: 11,
-    padding: '0 8px',
-    cursor: 'pointer',
-    height: '100%',
-    color: 'var(--arix-text-secondary)',
-    transition: 'background 0.2s'
-  }
-
-  const activePanelStyle: React.CSSProperties = {
-    ...itemStyle,
-    background: 'rgba(255,255,255,0.1)',
-    color: 'var(--arix-text-primary)'
-  }
 
   const SyncIndicator = () => {
     switch (status) {
@@ -115,7 +106,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         return (
           <div style={{ ...itemStyle, color: '#60a5fa' }} title="Syncing…">
             <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} />
-            <span className="sync-syncing">Syncing…</span>
+            <span>Syncing…</span>
           </div>
         )
       case 'offline':
@@ -140,9 +131,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         return (
           <div
             style={{ ...itemStyle, color: '#22c55e' }}
-            title={
-              lastSyncAt ? `Last synced: ${new Date(lastSyncAt).toLocaleTimeString()}` : 'Synced'
-            }
+            title={lastSyncAt ? `Last synced: ${new Date(lastSyncAt).toLocaleTimeString()}` : 'Synced'}
             onClick={triggerSync}
           >
             <Cloud size={12} />
@@ -152,111 +141,139 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     }
   }
 
+  const OnlineIndicator = () => (
+    <div style={{ ...itemStyle, gap: 4 }}>
+      <div
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: '50%',
+          background: isOnline ? '#22c55e' : '#ef4444',
+          boxShadow: isOnline ? '0 0 4px #22c55e' : 'none'
+        }}
+      />
+      <span style={{ color: isOnline ? '#22c55e' : '#ef4444' }}>
+        {isOnline ? 'Online' : 'Offline'}
+      </span>
+    </div>
+  )
+
   return (
     <div
       style={{
-        height: 26,
+        height: showDetails ? 80 : 26,
         background: 'var(--arix-bg)',
         borderTop: '1px solid rgba(255,255,255,0.05)',
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0 8px',
-        fontFamily: 'Inter, sans-serif'
+        flexDirection: 'column',
+        overflow: 'hidden',
+        fontFamily: 'Inter, sans-serif',
+        transition: 'height 0.2s ease'
       }}
     >
-      {/* Left Side */}
-      <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-        <div style={itemStyle} title="Current Workspace">
-          <Folder size={12} />
-          <span>sumitrao9/Arix</span>
-        </div>
-        <div style={itemStyle}>
-          <GitBranch size={13} />
-          <span>main</span>
-        </div>
-        <div style={itemStyle}>
-          <span>Arix v1.0.0</span>
-        </div>
-        <div style={itemStyle} title="Electron Version">
-          <span>Electron v39.8.10</span>
-        </div>
-        <div style={itemStyle} title="Database Status">
-          <CheckCircle size={12} color="#10b981" />
-          <span>DB: Connected</span>
-        </div>
-        <div style={itemStyle} title="CRM Total Leads">
-          <span>👥 {stats.leads} Leads</span>
-        </div>
-        <div style={itemStyle} title="Emails Sent Today">
-          <span>✉️ {stats.sentToday} Sent Today</span>
-        </div>
-        <div style={itemStyle} title="Unread Inbound Thread Messages">
-          <span>📨 {stats.unread} Unread</span>
-        </div>
-        <div style={itemStyle} title="Active background jobs in queue">
-          <Radio size={13} />
-          <span>Jobs: {queueSize} Active</span>
-        </div>
-        {/* Sync Status */}
-        <SyncIndicator />
-        {/* Online indicator */}
-        <div style={{ ...itemStyle, gap: 4 }}>
-          <div
+      {/* Main status bar — essentials only */}
+      <div
+        style={{
+          height: 26,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          padding: '0 8px'
+        }}
+      >
+        {/* Left: Workspace + Git + Sync + Online */}
+        <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
+          <div style={itemStyle} title="Current Workspace">
+            <Folder size={12} />
+            <span>sumitrao9/Arix</span>
+          </div>
+          <SyncIndicator />
+          <OnlineIndicator />
+          <div style={itemStyle} title="Local System Time">
+            <Clock size={12} />
+            <span>{time}</span>
+          </div>
+          <button
+            onClick={() => setShowDetails(!showDetails)}
             style={{
-              width: 6,
-              height: 6,
-              borderRadius: '50%',
-              background: isOnline ? '#22c55e' : '#ef4444',
-              boxShadow: isOnline ? '0 0 4px #22c55e' : 'none'
+              ...itemStyle,
+              color: showDetails ? 'var(--arix-accent)' : 'var(--arix-text-secondary)'
             }}
-          />
-          <span style={{ color: isOnline ? '#22c55e' : '#ef4444' }}>
-            {isOnline ? 'Online' : 'Offline'}
-          </span>
+            title="Toggle system details"
+          >
+            <ChevronUp
+              size={12}
+              style={{ transform: showDetails ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}
+            />
+          </button>
         </div>
-        <div style={itemStyle} title="Local System Time">
-          <Clock size={12} />
-          <span>{time}</span>
+
+        {/* Right: Panel toggles only */}
+        <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
+          <div
+            style={rightPanelOpen ? activeItemStyle : itemStyle}
+            onClick={onToggleRightPanel}
+            onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
+            onMouseOut={(e) =>
+              (e.currentTarget.style.background = rightPanelOpen ? 'rgba(255,255,255,0.1)' : 'transparent')
+            }
+            title="Toggle right panel"
+          >
+            <PanelRight size={13} />
+          </div>
+          <div
+            style={bottomPanelOpen ? activeItemStyle : itemStyle}
+            onClick={onToggleBottomPanel}
+            onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
+            onMouseOut={(e) =>
+              (e.currentTarget.style.background = bottomPanelOpen ? 'rgba(255,255,255,0.1)' : 'transparent')
+            }
+            title="Toggle bottom panel"
+          >
+            <PanelBottom size={13} />
+          </div>
         </div>
       </div>
 
-      {/* Right Side */}
-      <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-        <div style={itemStyle}>Spaces: 2</div>
-        <div style={itemStyle}>UTF-8</div>
-        <div style={{ ...itemStyle, color: '#e2e0ed' }}>
-          <span>{'{ }'} TypeScript React</span>
-        </div>
-        <div style={itemStyle}>
-          <CheckCircle size={12} color="#10b981" />
-          <span>Prettier</span>
-        </div>
+      {/* Expandable system details panel */}
+      {showDetails && (
         <div
-          style={rightPanelOpen ? activePanelStyle : itemStyle}
-          onClick={onToggleRightPanel}
-          onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
-          onMouseOut={(e) =>
-            (e.currentTarget.style.background = rightPanelOpen
-              ? 'rgba(255,255,255,0.1)'
-              : 'transparent')
-          }
+          style={{
+            height: 54,
+            padding: '8px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 16,
+            overflowX: 'auto',
+            borderBottom: '1px solid rgba(255,255,255,0.05)'
+          }}
         >
-          <PanelRight size={13} />
+          <div style={itemStyle} title="Git branch">
+            <GitBranch size={13} />
+            <span>main</span>
+          </div>
+          <div style={itemStyle}>
+            <span>Arix v1.0.0</span>
+          </div>
+          <div style={itemStyle} title="CRM Total Leads">
+            <Users size={12} />
+            <span>{stats.leads} Leads</span>
+          </div>
+          <div style={itemStyle} title="Emails Sent Today">
+            <Send size={12} />
+            <span>{stats.sentToday} Sent</span>
+          </div>
+          <div style={itemStyle} title="Unread Inbound Thread Messages">
+            <Inbox size={12} />
+            <span>{stats.unread} Unread</span>
+          </div>
+          <div style={itemStyle} title="Active background jobs in queue">
+            <Activity size={12} />
+            <span>Jobs: {queueSize} Active</span>
+          </div>
         </div>
-        <div
-          style={bottomPanelOpen ? activePanelStyle : itemStyle}
-          onClick={onToggleBottomPanel}
-          onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
-          onMouseOut={(e) =>
-            (e.currentTarget.style.background = bottomPanelOpen
-              ? 'rgba(255,255,255,0.1)'
-              : 'transparent')
-          }
-        >
-          <PanelBottom size={13} />
-        </div>
-      </div>
+      )}
+
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   )

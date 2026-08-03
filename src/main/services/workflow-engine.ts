@@ -252,8 +252,8 @@ export class WorkflowEngine extends EventEmitter {
   async activateWorkflow(id: string, active: boolean): Promise<void> {
     if (!db) return
     await db.update(workflows).set({ active, updatedAt: Date.now() }).where(eq(workflows.id, id))
-     this.emit('workflow:activated', { id, active })
-     eventBus.publish('workflow:activated', { id, active })
+    this.emit('workflow:activated', { id, active })
+    eventBus.publish('workflow:activated', { id, active })
   }
 
   async triggerWorkflow(

@@ -3,7 +3,6 @@ import { leads, emailAccounts, jobQueue } from '../db/schema'
 import { eq } from 'drizzle-orm'
 import { CampaignService } from './campaign'
 import { scoreToPriority } from './scoring'
-import { EncryptionService } from './encryption'
 
 import Store from 'electron-store'
 
@@ -322,89 +321,6 @@ export class AutomationService {
 
     let emailSubject = fallback.subject
     let emailBody = fallback.body
-
-    // AI Enhancement — only for Touch 1 to save API credits
-    if (touchIndex === 0) {
-      const encryptedRouterKey = store.get('arix-openrouter-api-key') as string | undefined
-      const encryptedOpenAiKey = store.get('arix-openai-api-key') as string | undefined
-
-      let openRouterKey = process.env.OPENROUTER_API_KEY || undefined
-      let openAiKey = process.env.OPENAI_API_KEY || undefined
-
-      if (encryptedRouterKey) {
-        try { openRouterKey = EncryptionService.decrypt(encryptedRouterKey) } catch {}
-      }
-      if (encryptedOpenAiKey) {
-        try { openAiKey = EncryptionService.decrypt(encryptedOpenAiKey) } catch {}
-      }
-
-      if (openRouterKey || openAiKey) {
-        try {
-          console.log(`[Automation Drip] Generating AI pitch for touch 1: ${lead.businessName}`)
-
-          let customObservationText = ''
-          try {
-            const cf = lead.customFields ? JSON.parse(lead.customFields) : {}
-            if (cf.aiEnrichment?.personalizedObservation) {
-              customObservationText = `Specific website observation: "${cf.aiEnrichment.personalizedObservation}". Tech Stack: "${cf.aiEnrichment.techStack || 'Unknown'}".`
-            }
-          } catch {}
-
-          const prompt = `Write a high-converting, personalized cold outreach B2B email to a business named "${lead.businessName}".
-Their category/niche is "${lead.category || 'local business'}".
-${customObservationText ? `${customObservationText}\nNaturally use this observation in the email opening to show genuine research.` : ''}
-I am offering software engineering and tech automation services (custom automation tools, modern web dev, ad dev, OS dev, and AI infrastructure to help businesses grow revenue).
-Keep it concise, professional, under 150 words.
-Return a JSON object with exactly two keys: "subject" and "body". Return raw JSON only, no markdown.`
-
-          let url = 'https://api.openai.com/v1/chat/completions'
-          const headers: Record<string, string> = { 'Content-Type': 'application/json' }
-          const requestBody: any = {
-            messages: [{ role: 'user', content: prompt }],
-            temperature: 0.7
-          }
-
-          if (openRouterKey) {
-            url = 'https://openrouter.ai/api/v1/chat/completions'
-            headers['Authorization'] = `Bearer ${openRouterKey}`
-            headers['HTTP-Referer'] = 'https://arix.local'
-            headers['X-Title'] = 'Arix Personal OS'
-            requestBody.model = 'meta-llama/llama-3-8b-instruct:free'
-          } else {
-            headers['Authorization'] = `Bearer ${openAiKey}`
-            requestBody.model = 'gpt-4o-mini'
-            requestBody.response_format = { type: 'json_object' }
-          }
-
-          const response = await fetch(url, {
-            method: 'POST',
-            headers,
-            body: JSON.stringify(requestBody)
-          })
-          const data: any = await response.json()
-          const contentText = data.choices?.[0]?.message?.content || '{}'
-          const cleanJson = contentText
-            .replace(/^```json\s*/i, '')
-            .replace(/```\s*$/, '')
-            .trim()
-          const content = JSON.parse(cleanJson)
-
-          if (content.subject && content.body) {
-            emailSubject = content.subject
-            emailBody = content.body
-          }
-        } catch (err: any) {
-          console.warn(
-            '[Automation Drip] AI generation failed, using template fallback:',
-            err.message
-          )
-        }
-      }
-    } else {
-      console.log(
-        `[Automation Drip] Touch ${touchIndex + 1} using niche template (no AI to save credits)`
-      )
-    }
 
     console.log(
       `[Automation Drip] Sending touch ${touchIndex + 1}/3 to ${toEmail} via ${sender.email}`

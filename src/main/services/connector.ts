@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events'
+import { eventBus } from './event-bus'
 import { RateLimiter } from './rate-limiter'
 import { withRetry, CircuitBreaker } from './retry'
 
@@ -177,6 +178,7 @@ export abstract class Connector extends EventEmitter {
     }
     this.lastHealthCheck = result
     this.emit('health', result)
+    eventBus.publish('connector:health', result)
     return result
   }
 

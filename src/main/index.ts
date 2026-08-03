@@ -29,6 +29,8 @@ import { DirectoryWatcherService } from './services/directory-watcher'
 import { RestApiServer } from './services/rest-api'
 import { autoUpdater } from 'electron-updater'
 import { db } from './db/client'
+import { leads, emailAccounts, crmSyncQueue } from './db/schema'
+import { eq } from 'drizzle-orm'
 
 let mainWindowRef: BrowserWindow | null = null
 
@@ -326,8 +328,121 @@ app.whenReady().then(() => {
             }
           )
 
+          // Register lead:scrape task
+          queue.registerHandler(
+            'lead:scrape',
+            async (payload: { leadId: string; url: string }) => {
+              console.log(`[Queue Worker] Scraping website for lead: ${payload.leadId}`)
+              const { ScraperService } = await import('./services/scraper')
+              await ScraperService.scrapeWebsite(payload.url)
+              await ScraperService.enrichLead(payload.leadId)
+            }
+          )
+
+          // Register lead:crawl task
+          queue.registerHandler(
+            'lead:crawl',
+            async (payload: { domain: string }) => {
+              console.log(`[Queue Worker] Crawling domain: ${payload.domain}`)
+              const { executeDomainCrawl } = await import('./services/crawler')
+              await executeDomainCrawl(payload.domain)
+            }
+          )
+
+          // Register automation:pipeline task (scrape → enrich → email → follow-up)
+          queue.registerHandler(
+            'automation:pipeline',
+            async (payload: { domain?: string; leadId?: string }) => {
+              console.log(`[Queue Worker] Running automation pipeline`)
+              const { ScraperService } = await import('./services/scraper')
+              const { EmailService } = await import('./services/email')
+              const { createSequence } = await import('./services/email-sequences')
+
+              if (payload.domain) {
+                await ScraperService.scrapeWebsite(payload.domain)
+              }
+
+              if (payload.leadId) {
+                const lead = (await db.select().from(leads).where(eq(leads.id, payload.leadId)))[0]
+                if (lead && lead.email) {
+                  const activeAccount = await db.select().from(emailAccounts).where(eq(emailAccounts.status, 'active')).limit(1)
+                  if (activeAccount.length) {
+                    const account = activeAccount[0]
+                    await EmailService.sendEmail(
+                      {
+                        email: account.email,
+                        provider: account.provider,
+                        authType: account.authType,
+                        credentials: account.credentials
+                      },
+                      lead.email,
+                      `Following up on our connection`,
+                      `Hi,\n\nI wanted to reach out regarding ${lead.businessName}. I believe there's a strong opportunity to work together.\n\nWould you be open to a brief conversation?\n\nBest regards`
+                    )
+
+                    if (sent) {
+                      await db.update(leads).set({ status: 'Contacted', updatedAt: Date.now() }).where(eq(leads.id, payload.leadId))
+                    }
+
+                    await createSequence({
+                      leadId: payload.leadId,
+                      accountId: account.id,
+                      name: 'Follow-up Sequence',
+                      steps: [
+                        { type: 'email', delay: 0, subject: 'Following up', body: 'Just checking in...' },
+                        { type: 'wait', delay: 3, delayUnit: 'days' },
+                        { type: 'email', delay: 0, subject: 'Second follow-up', body: 'Still interested?' },
+                        { type: 'wait', delay: 7, delayUnit: 'days' },
+                        { type: 'email', delay: 0, subject: 'Final check-in', body: 'Last note...' }
+                      ]
+                    })
+                  }
+                }
+              }
+            }
+          )
+
+          // Register automation:checkReplies task (reply detection & sentiment)
+          queue.registerHandler('automation:checkReplies', async () => {
+            console.log('[Queue Worker] Checking for prospect replies')
+            const { checkReplySentiments } = await import('./services/automation-extension')
+            const results = await checkReplySentiments()
+            console.log(`[Queue Worker] Processed ${results.length} replies`)
+          })
+
+          // Register automation:syncCRM task
+          queue.registerHandler('automation:syncCRM', async () => {
+            console.log('[Queue Worker] Syncing leads to CRM')
+            const { syncLeadToCRM } = await import('./services/automation-extension')
+            const unsynced = await db.select().from(crmSyncQueue).where(eq(crmSyncQueue.status, 'queued')).limit(10)
+            for (const item of unsynced) {
+              await syncLeadToCRM(item.leadId, item.crmType as any)
+            }
+          })
+
+          // Register automation:checkReputation task
+          queue.registerHandler(
+            'automation:checkReputation',
+            async (payload: { domain?: string }) => {
+              console.log('[Queue Worker] Checking domain reputation')
+              const { checkDomainReputation } = await import('./services/automation-extension')
+              const domains = payload.domain
+                ? [payload.domain]
+                : await db.select({ website: leads.website }).from(leads).where(eq(leads.status, 'Contacted'))
+              for (const d of domains) {
+                if (d.website) await checkDomainReputation(d.website)
+              }
+            }
+          )
+
           queue.start()
           console.log('Background JobQueue started and registered automation event pipeline')
+
+          // Schedule automation monitoring (reply checks, CRM sync, reputation)
+          Promise.all([import('./services/automation-extension')]).then(([{ scheduleAutomationMonitoring }]) => {
+            scheduleAutomationMonitoring(queue).catch(console.error)
+            console.log('[Automation] Scheduled monitoring tasks (replies, CRM sync, reputation)')
+          })
 
           // Start background IMAP reply synchronization loop
           Promise.all([

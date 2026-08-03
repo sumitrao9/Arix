@@ -3,6 +3,8 @@ import { Command } from 'cmdk'
 import { useUIStore } from '../../stores/ui.store'
 import { useBrowserStore } from '../../modules/browser/BrowserStore'
 import Fuse from 'fuse.js'
+import { SearchHistory } from './SearchHistory'
+import { SearchPreviews } from './SearchPreviews'
 
 interface CommandPaletteItem {
   id: string
@@ -348,6 +350,20 @@ export const CommandPalette: React.FC = () => {
                 ))}
               </Command.Group>
             )}
+
+            <SearchHistory
+              onSelect={(query) => {
+                setSearchQuery(query)
+              }}
+            />
+
+            <SearchPreviews
+              onNavigate={(resultId) => {
+                setActiveModule('leads')
+                setCommandPaletteOpen(false)
+                setSearchQuery('')
+              }}
+            />
           </Command.List>
         </Command>
       </div>

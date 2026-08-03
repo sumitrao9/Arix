@@ -304,29 +304,7 @@ export const DashboardPanel: React.FC = () => {
       return {}
     }
   })
-  const [timeline, setTimeline] = useState<any[]>([
-    {
-      id: '1',
-      title: 'Lead enrichment task finished',
-      time: '2m ago',
-      module: 'leads',
-      color: '#10b981'
-    },
-    {
-      id: '2',
-      title: 'Synced 12 threads from outreach@test.local',
-      time: '10m ago',
-      module: 'settings',
-      color: '#3b82f6'
-    },
-    {
-      id: '3',
-      title: 'Chrome isolated profile session configured',
-      time: '30m ago',
-      module: 'browser',
-      color: '#f59e0b'
-    }
-  ])
+  const [timeline, setTimeline] = useState<any[]>([])
   const [systemStats, setSystemStats] = useState({
     totalLeads: 0,
     activeCampaigns: 0,
@@ -352,7 +330,7 @@ export const DashboardPanel: React.FC = () => {
       setNotes(savedNotes)
     }
 
-    const loadStats = async () => {
+   const loadStats = async () => {
       try {
         // @ts-ignore
         const leadsList = (await window.electron?.ipcRenderer.invoke('leads:list')) || []
@@ -360,6 +338,8 @@ export const DashboardPanel: React.FC = () => {
         const emailsList = (await window.electron?.ipcRenderer.invoke('email-accounts:list')) || []
         // @ts-ignore
         const jobsList = (await window.electron?.ipcRenderer.invoke('jobs:list')) || []
+        // @ts-ignore
+        const automationStats = (await window.electron?.ipcRenderer.invoke('automation:stats')) || { success: false, stats: {} }
 
         setSystemStats({
           totalLeads: leadsList.length,
@@ -371,7 +351,7 @@ export const DashboardPanel: React.FC = () => {
 
         const qualified = leadsList.filter((l: any) => l.status === 'Qualified').length
         const replied = leadsList.filter((l: any) => l.status === 'Replied').length
-        const contacted = leadsList.filter((l: any) => l.status === 'Sent').length
+        const contacted = leadsList.filter((l: any) => l.status === 'Sent' || l.status === 'Contacted').length
         setLeadsCount({
           total: leadsList.length,
           qualified,
@@ -380,6 +360,48 @@ export const DashboardPanel: React.FC = () => {
         })
 
         setRunningJobsList(jobsList)
+
+        // Build real timeline from jobs
+        if (jobsList.length > 0) {
+          const now = Date.now()
+          const timelineItems = jobsList
+            .slice(-10)
+            .reverse()
+            .map((j: any) => {
+              const elapsed = Math.floor((now - (j.runAt || 0)) / 1000)
+              const timeAgo = elapsed < 60 ? `${elapsed}s ago` : `${Math.floor(elapsed / 60)}m ago`
+              const statusIcons: Record<string, string> = {
+                completed: '✓',
+                running: '⚙',
+                queued: '⋯',
+                failed: '✗'
+              }
+              const statusColors: Record<string, string> = {
+                completed: '#10b981',
+                running: '#f59e0b',
+                queued: '#3b82f6',
+                failed: '#ef4444'
+              }
+              return {
+                id: j.id,
+                title: `Job '${j.type}' ${j.status.toUpperCase()}`,
+                time: timeAgo,
+                module: 'jobs',
+                color: statusColors[j.status] || '#a09cbb'
+              }
+            })
+
+          setTimeline([
+            {
+              id: 'automation-header',
+              title: 'Automation Engine Active',
+              time: '',
+              module: 'automation',
+              color: '#6366f1'
+            },
+            ...timelineItems
+          ])
+        }
       } catch (e) {
         console.error(e)
       }
@@ -1316,21 +1338,33 @@ export const DashboardPanel: React.FC = () => {
                   {widget.id === 'systemHealth' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                       <SystemMonitor />
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          fontSize: '11px',
-                          color: '#a09cbb',
-                          borderTop: '1px solid rgba(255,255,255,0.05)',
-                          paddingTop: '6px',
-                          marginTop: 4
-                        }}
-                      >
-                        <span>Database Status: Connected</span>
-                        <span style={{ color: '#10b981', fontWeight: 600 }}>Active</span>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: '11px',
+                  color: '#a09cbb',
+                  borderTop: '1px solid rgba(255, 255, 255, 0.05)',
+                  paddingTop: '6px',
+                  marginTop: 4
+                }}
+              >
+                <span>Database: Connected</span>
+                <span style={{ color: '#10b981', fontWeight: 600 }}>Active</span>
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  fontSize: '11px',
+                  color: '#a09cbb',
+                  paddingTop: '4px'
+                }}
+              >
+                <span>Automation Engine</span>
+                <span style={{ color: '#10b981', fontWeight: 600 }}>Running</span>
+              </div>
                       </div>
-                    </div>
                   )}
                 </div>
               )}

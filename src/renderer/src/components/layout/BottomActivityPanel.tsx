@@ -1,9 +1,41 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { X, GripVertical, Play, CheckCircle, XCircle, Loader2, AlertCircle } from 'lucide-react'
+import {
+  X,
+  GripVertical,
+  Play,
+  CheckCircle,
+  XCircle,
+  Loader2,
+  AlertCircle,
+  ChevronDown,
+  Activity,
+  Terminal,
+  FileText,
+  Square,
+  Edit,
+  Zap
+} from 'lucide-react'
 import { TerminalView } from '../TerminalView'
 import { NotesPanel } from '../../modules/notes/NotesPanel'
 import { WhiteboardView } from '../WhiteboardView'
 import { EditorView } from '../EditorView'
+import { PerformanceDashboard } from '../../modules/professional/PerformanceDashboard'
+import { ActionHistory } from '../../modules/professional/ActionHistory'
+import { MacroRecorder } from '../../modules/professional/MacroRecorder'
+import { SystemMonitors } from '../../modules/professional/SystemMonitors'
+import { QuickActions } from '../../modules/premium/QuickActions'
+import { FloatingDock } from '../../modules/premium/FloatingDock'
+import { QuickScratchpad } from '../shared/QuickScratchpad'
+import { EmailTemplateLibrary } from '../shared/EmailTemplateLibrary'
+import { CampaignTimezoneScheduler } from '../shared/CampaignTimezoneScheduler'
+import { DuplicateLeadMerge } from '../shared/DuplicateLeadMerge'
+import { KeyboardMacroPlayground } from '../shared/KeyboardMacroPlayground'
+import { ModuleUsageStats } from '../shared/ModuleUsageStats'
+import { CustomAlertRules } from '../shared/CustomAlertRules'
+import { ImportProgressTracker } from '../shared/ImportProgressTracker'
+import { LeadInteractionTimeline } from '../shared/LeadInteractionTimeline'
+import { QuickBulkTagManager } from '../shared/QuickBulkTagManager'
+import { LeadSourceAttribution } from '../shared/LeadSourceAttribution'
 
 type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'retrying'
 
@@ -39,21 +71,184 @@ const STATUS_CONFIG: Record<
   queued: { icon: <Play size={14} />, hexColor: '#8b5cf6' }
 }
 
+// Core tabs shown as tab buttons — the rest are in "More" dropdown
+const CORE_TABS = [
+  { id: 'activity', label: 'Activity', icon: Activity },
+  { id: 'terminal', label: 'Terminal', icon: Terminal },
+  { id: 'notes', label: 'Notes', icon: FileText },
+  { id: 'whiteboard', label: 'Whiteboard', icon: Square },
+  { id: 'editor', label: 'Editor', icon: Edit },
+  { id: 'quickActions', label: 'Quick Actions', icon: Zap }
+] as const
+
+// Advanced tabs hidden in "More" dropdown
+const ADVANCED_TABS = [
+  { id: 'performance', label: 'Performance' },
+  { id: 'actionHistory', label: 'Action History' },
+  { id: 'macroRecorder', label: 'Macro Recorder' },
+  { id: 'systemMonitors', label: 'System Monitors' },
+  { id: 'floatingDock', label: 'Floating Dock' },
+  { id: 'scratchpad', label: 'Scratchpad' },
+  { id: 'emailTemplates', label: 'Email Templates' },
+  { id: 'timezoneScheduler', label: 'Timezone Scheduler' },
+  { id: 'duplicateMerge', label: 'Duplicate Merge' },
+  { id: 'macroPlayground', label: 'Macro Playground' },
+  { id: 'usageStats', label: 'Usage Stats' },
+  { id: 'alertRules', label: 'Alert Rules' },
+  { id: 'importProgress', label: 'Import Progress' },
+  { id: 'interactionTimeline', label: 'Timeline' },
+  { id: 'bulkTagManager', label: 'Bulk Tags' },
+  { id: 'leadSourceAttribution', label: 'Lead Sources' }
+] as const
+
+type TabId = typeof CORE_TABS[number]['id'] | (typeof ADVANCED_TABS)[number]['id']
+
+const tabStyle: React.CSSProperties = {
+  padding: '10px 12px',
+  background: 'transparent',
+  border: 'none',
+  color: 'var(--arix-text-secondary)',
+  borderBottom: '2px solid transparent',
+  cursor: 'pointer',
+  fontSize: 12,
+  fontWeight: 400,
+  outline: 'none',
+  transition: 'all 0.2s',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 6
+}
+
+const activeTabStyle: React.CSSProperties = {
+  ...tabStyle,
+  color: 'var(--arix-accent)',
+  borderBottom: '2px solid var(--arix-accent)',
+  fontWeight: 600
+}
+
+interface TabContentProps {
+  activeTab: TabId
+  jobs: Job[]
+  formatTimeAgo: (date: Date) => string
+}
+
+const TabContent: React.FC<TabContentProps> = ({ activeTab, jobs, formatTimeAgo }) => {
+  switch (activeTab) {
+    case 'activity':
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {jobs.length === 0 ? (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '24px 0',
+                color: 'var(--arix-text-secondary)',
+                gap: 8
+              }}
+            >
+              <AlertCircle size={20} style={{ opacity: 0.6 }} />
+              <span style={{ fontSize: 12 }}>No background jobs running currently.</span>
+            </div>
+          ) : (
+            jobs.map((job) => (
+              <div
+                key={job.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: '10px 14px',
+                  background: 'var(--arix-bg-surface)',
+                  borderRadius: 8,
+                  border: '1px solid var(--arix-border)'
+                }}
+              >
+                <div style={{ color: STATUS_CONFIG[job.status]?.hexColor || '#8b5cf6' }}>
+                  {STATUS_CONFIG[job.status]?.icon || <Play size={14} />}
+                </div>
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+                    <span style={{ fontWeight: 600 }}>{job.type.toUpperCase()}</span>
+                    <span style={{ color: 'var(--arix-text-secondary)' }}>
+                      {formatTimeAgo(job.timestamp)}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
+                    {job.message}
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )
+    case 'terminal':
+      return (
+        <div style={{ height: '100%', minHeight: 120 }}>
+          <TerminalView />
+        </div>
+      )
+    case 'notes':
+      return <NotesPanel />
+    case 'whiteboard':
+      return <WhiteboardView />
+    case 'editor':
+      return <EditorView />
+    case 'quickActions':
+      return <QuickActions actions={[]} />
+    case 'performance':
+      return <PerformanceDashboard />
+    case 'actionHistory':
+      return <ActionHistory />
+    case 'macroRecorder':
+      return <MacroRecorder />
+    case 'systemMonitors':
+      return <SystemMonitors />
+    case 'floatingDock':
+      return <FloatingDock items={[]} />
+    case 'scratchpad':
+      return <QuickScratchpad />
+    case 'emailTemplates':
+      return <EmailTemplateLibrary />
+    case 'timezoneScheduler':
+      return <CampaignTimezoneScheduler />
+    case 'duplicateMerge':
+      return <DuplicateLeadMerge leads={[]} onMerge={() => {}} />
+    case 'macroPlayground':
+      return <KeyboardMacroPlayground />
+    case 'usageStats':
+      return <ModuleUsageStats />
+    case 'alertRules':
+      return <CustomAlertRules />
+    case 'importProgress':
+      return <ImportProgressTracker />
+    case 'interactionTimeline':
+      return <LeadInteractionTimeline />
+    case 'bulkTagManager':
+      return <QuickBulkTagManager />
+    case 'leadSourceAttribution':
+      return <LeadSourceAttribution />
+    default:
+      return null
+  }
+}
+
 export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClose, onResize }) => {
-  const [activeTab, setActiveTab] = useState<
-    'activity' | 'terminal' | 'notes' | 'whiteboard' | 'editor'
-  >('activity')
+  const [activeTab, setActiveTab] = useState<TabId>('activity')
   const [jobs, setJobs] = useState<Job[]>([])
+  const [showMoreDropdown, setShowMoreDropdown] = useState(false)
   const isMountedRef = useRef(true)
+  const dropdownRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     isMountedRef.current = true
 
-    // Load initial jobs
     const loadJobs = async () => {
       try {
-        // @ts-ignore
-        const dbJobs = (await window.electron?.ipcRenderer.invoke('jobs:list')) || []
+        const dbJobs = (await (window as any).electron?.ipcRenderer.invoke('jobs:list')) || []
         if (isMountedRef.current) {
           setJobs(
             dbJobs.map((j: any) => ({
@@ -76,6 +271,18 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClos
       isMountedRef.current = false
     }
   }, [])
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setShowMoreDropdown(false)
+      }
+    }
+    if (showMoreDropdown) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [showMoreDropdown])
 
   const formatTimeAgo = useCallback((date: Date): string => {
     const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000)
@@ -127,7 +334,6 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClos
         color: 'var(--arix-text-primary)'
       }}
     >
-      {/* Resize handle */}
       <div
         style={{
           width: '100%',
@@ -143,7 +349,6 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClos
         <GripVertical size={14} style={{ transform: 'rotate(90deg)', opacity: 0.3 }} />
       </div>
 
-      {/* Tabs Header bar */}
       <div
         style={{
           display: 'flex',
@@ -154,34 +359,90 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClos
           flexShrink: 0
         }}
       >
-        <div style={{ display: 'flex', gap: 16 }}>
-          {[
-            { id: 'activity', label: `Activity (${runningJobsCount})` },
-            { id: 'terminal', label: 'Terminal' },
-            { id: 'notes', label: 'Notes' },
-            { id: 'whiteboard', label: 'Whiteboard' },
-            { id: 'editor', label: 'Editor' }
-          ].map((tab) => (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          {CORE_TABS.map((tab) => {
+            const Icon = tab.icon
+            const isActive = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                style={isActive ? activeTabStyle : tabStyle}
+              >
+                <Icon size={12} />
+                <span>{tab.label}</span>
+                {tab.id === 'activity' && runningJobsCount > 0 && (
+                  <span
+                    style={{
+                      fontSize: 9,
+                      background: 'rgba(255,255,255,0.06)',
+                      padding: '1px 6px',
+                      borderRadius: 4
+                    }}
+                  >
+                    {runningJobsCount}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+
+          <div style={{ position: 'relative' }} ref={dropdownRef}>
             <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setShowMoreDropdown(!showMoreDropdown)}
               style={{
-                padding: '10px 4px',
-                background: 'transparent',
-                border: 'none',
-                color: activeTab === tab.id ? 'var(--arix-accent)' : 'var(--arix-text-secondary)',
-                borderBottom:
-                  activeTab === tab.id ? '2px solid var(--arix-accent)' : '2px solid transparent',
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: activeTab === tab.id ? 600 : 400,
-                outline: 'none',
-                transition: 'all 0.2s'
+                ...tabStyle,
+                padding: '10px 8px'
               }}
             >
-              {tab.label}
+              <ChevronDown size={12} style={{ transition: 'transform 0.2s' }} />
             </button>
-          ))}
+
+            {showMoreDropdown && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '100%',
+                  left: 0,
+                  zIndex: 100,
+                  background: 'var(--arix-bg-surface)',
+                  border: '1px solid var(--arix-border)',
+                  borderRadius: 8,
+                  boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+                  padding: 4,
+                  minWidth: 160,
+                  maxHeight: 240,
+                  overflowY: 'auto'
+                }}
+              >
+                {ADVANCED_TABS.map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => {
+                      setActiveTab(tab.id)
+                      setShowMoreDropdown(false)
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '6px 12px',
+                      background: 'transparent',
+                      border: 'none',
+                      color: activeTab === tab.id ? 'var(--arix-accent)' : 'var(--arix-text-secondary)',
+                      fontSize: 12,
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      borderRadius: 4,
+                      transition: 'background 0.15s ease'
+                    }}
+                    onMouseOver={(e) => (e.currentTarget.style.background = 'var(--arix-bg-hover)')}
+                    onMouseOut={(e) => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         <button
@@ -200,68 +461,8 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({ onClos
         </button>
       </div>
 
-      {/* Tabs Content client space */}
       <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px' }}>
-        {activeTab === 'notes' && <NotesPanel />}
-        {activeTab === 'whiteboard' && <WhiteboardView />}
-        {activeTab === 'editor' && <EditorView />}
-
-        {activeTab === 'terminal' && (
-          <div style={{ height: '100%', minHeight: 120 }}>
-            <TerminalView />
-          </div>
-        )}
-
-        {activeTab === 'activity' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {jobs.length === 0 ? (
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '24px 0',
-                  color: 'var(--arix-text-secondary)',
-                  gap: 8
-                }}
-              >
-                <AlertCircle size={20} style={{ opacity: 0.6 }} />
-                <span style={{ fontSize: 12 }}>No background jobs running currently.</span>
-              </div>
-            ) : (
-              jobs.map((job) => (
-                <div
-                  key={job.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: '10px 14px',
-                    background: 'var(--arix-bg-surface)',
-                    borderRadius: 8,
-                    border: '1px solid var(--arix-border)'
-                  }}
-                >
-                  <div style={{ color: STATUS_CONFIG[job.status]?.hexColor || '#8b5cf6' }}>
-                    {STATUS_CONFIG[job.status]?.icon || <Play size={14} />}
-                  </div>
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
-                      <span style={{ fontWeight: 600 }}>{job.type.toUpperCase()}</span>
-                      <span style={{ color: 'var(--arix-text-secondary)' }}>
-                        {formatTimeAgo(job.timestamp)}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
-                      {job.message}
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        )}
+        <TabContent activeTab={activeTab} jobs={jobs} formatTimeAgo={formatTimeAgo} />
       </div>
     </div>
   )

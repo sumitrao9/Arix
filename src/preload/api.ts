@@ -135,5 +135,243 @@ export const arixApi = {
   },
   eventOff: (topic: string) => {
     ipcRenderer.send(IPC_CHANNELS.EVENT_BUS_UNSUBSCRIBE, { topic })
-  }
+  },
+
+  // Bulk Operations
+  bulkImportPreview: (content: string, format: 'csv' | 'json') =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_IMPORT_PREVIEW, { content, format }),
+  bulkImportRun: (job: any, content: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_IMPORT_RUN, { job, content }),
+  bulkImportPause: (jobId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_IMPORT_PAUSE, { jobId }),
+  bulkImportResume: (jobId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_IMPORT_RESUME, { jobId }),
+  bulkImportCancel: (jobId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_IMPORT_CANCEL, { jobId }),
+  bulkImportRollback: (jobId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_IMPORT_ROLLBACK, { jobId }),
+  bulkExportRun: (job: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_EXPORT_RUN, { job }),
+  bulkGetJob: (jobId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_GET_JOB, { jobId }),
+  bulkListJobs: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_LIST_JOBS),
+  bulkGetHistory: (type?: 'import' | 'export', limit?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_GET_HISTORY, { type, limit }),
+  bulkGetStats: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_GET_STATS),
+  bulkGetFields: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_GET_FIELDS),
+  bulkValidateMappings: (mappings: any, headers: string[]) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_VALIDATE_MAPPINGS, { mappings, headers }),
+  bulkGetExportContent: (jobId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_GET_EXPORT_CONTENT, { jobId }),
+  bulkClearHistory: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.BULK_CLEAR_HISTORY),
+
+  // Team Assignment & Routing
+  teamListMembers: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_LIST_MEMBERS),
+  teamAddMember: (member: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_ADD_MEMBER, member),
+  teamUpdateMember: (member: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_UPDATE_MEMBER, member),
+  teamDeleteMember: (memberId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_DELETE_MEMBER, { memberId }),
+  teamListRules: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_LIST_RULES),
+  teamSaveRule: (rule: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_SAVE_RULE, rule),
+  teamDeleteRule: (ruleId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_DELETE_RULE, { ruleId }),
+  teamAssignLead: (leadId: string, assignee: string, assignedBy: string, ruleId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_ASSIGN_LEAD, { leadId, assignee, assignedBy, ruleId }),
+  teamAutoAssign: (leadId: string, strategy?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_AUTO_ASSIGN, { leadId, strategy }),
+  teamReassignLead: (leadId: string, newAssignee: string, reassignedBy: string, reason?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_REASSIGN_LEAD, { leadId, newAssignee, reassignedBy, reason }),
+  teamRequestHandoff: (data: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_REQUEST_HANDOFF, data),
+  teamRespondHandoff: (handoffId: string, accepted: boolean, respondedBy: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_RESPOND_HANDOFF, { handoffId, accepted, respondedBy }),
+  teamGetHandoffs: (leadId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_GET_HANDOFFS, { leadId }),
+  teamAddNote: (note: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_ADD_NOTE, note),
+  teamGetNotes: (leadId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_GET_NOTES, { leadId }),
+  teamPinNote: (noteId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_PIN_NOTE, { noteId }),
+  teamGetActivity: (leadId?: string, limit?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_GET_ACTIVITY, { leadId, limit }),
+  teamGetStats: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_GET_STATS),
+  teamUpdateLoads: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_UPDATE_LOADS),
+  teamGetAssignmentHistory: (leadId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_GET_ASSIGNMENT_HISTORY, { leadId }),
+  teamGetMemberWorkload: (memberId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEAM_GET_MEMBER_WORKLOAD, { memberId }),
+
+  // Custom Fields
+  customFieldsList: (entityType?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_LIST, { entityType }),
+  customFieldsSave: (field: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_SAVE, field),
+  customFieldsDelete: (fieldId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_DELETE, { fieldId }),
+  customFieldsGetSchema: (entityType: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_GET_SCHEMA, { entityType }),
+  customFieldsValidate: (entityType: string, data: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_VALIDATE, { entityType, data }),
+  customFieldsSetValue: (entityType: string, entityId: string, fieldId: string, value: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_SET_VALUE, { entityType, entityId, fieldId, value }),
+  customFieldsGetValues: (entityType: string, entityId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_GET_VALUES, { entityType, entityId }),
+  customFieldsReorder: (entityType: string, fieldIds: string[]) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_REORDER, { entityType, fieldIds }),
+  customFieldsDuplicate: (fieldId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_DUPLICATE, { fieldId }),
+  customFieldsExport: (entityType?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_EXPORT, { entityType }),
+  customFieldsImport: (schema: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_IMPORT, { schema }),
+  customFieldsGetGroups: (entityType: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_GET_GROUPS, { entityType }),
+  customFieldsGetStats: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_GET_STATS),
+  customFieldsInitDefaults: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.CUSTOM_FIELDS_INIT_DEFAULTS),
+
+  // Integration Marketplace
+  integrationsList: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_LIST),
+  integrationsSave: (integration: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_SAVE, integration),
+  integrationsDelete: (integrationId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_DELETE, { integrationId }),
+  integrationsGet: (integrationId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_GET, { integrationId }),
+  integrationsGetBuiltins: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_GET_BUILTINS),
+  integrationsTest: (integrationId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_TEST, { integrationId }),
+  integrationsGetStats: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_GET_STATS),
+  integrationsSyncConfigsList: (integrationId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_SYNC_CONFIGS_LIST, { integrationId }),
+  integrationsSyncConfigsSave: (config: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_SYNC_CONFIGS_SAVE, config),
+  integrationsSyncConfigsDelete: (configId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_SYNC_CONFIGS_DELETE, { configId }),
+  integrationsSyncStart: (integrationId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_SYNC_START, { integrationId }),
+  integrationsSyncQueue: (configId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_SYNC_QUEUE, { configId }),
+  integrationsProcessQueue: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_PROCESS_QUEUE),
+  integrationsLogs: (integrationId?: string, configId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INTEGRATIONS_LOGS, { integrationId, configId }),
+
+  // Advanced Search & Saved Filters
+  searchAdvanced: (query: string, filters: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEARCH_ADVANCED, { query, filters }),
+  searchFullText: (query: string, options?: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEARCH_FULL_TEXT, { query, options }),
+  searchSavedFilters: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEARCH_SAVED_FILTERS),
+  searchSaveFilter: (filter: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEARCH_SAVE_FILTER, filter),
+  searchDeleteFilter: (filterId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEARCH_DELETE_FILTER, { filterId }),
+  searchBuildQuery: (filters: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SEARCH_BUILD_QUERY, { filters }),
+
+  // Email Drip Campaigns
+  dripList: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.DRIP_LIST),
+  dripCreate: (campaign: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DRIP_CREATE, campaign),
+  dripUpdate: (campaign: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DRIP_UPDATE, campaign),
+  dripDelete: (campaignId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DRIP_DELETE, { campaignId }),
+  dripStart: (campaignId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DRIP_START, { campaignId }),
+  dripPause: (campaignId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DRIP_PAUSE, { campaignId }),
+  dripEnroll: (campaignId: string, leadIds: string[]) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DRIP_ENROLL, { campaignId, leadIds }),
+  dripUnenroll: (campaignId: string, leadId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DRIP_UNENROLL, { campaignId, leadId }),
+  dripGetEnrolled: (campaignId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DRIP_GET_ENROLLED, { campaignId }),
+  dripStats: (campaignId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DRIP_STATS, { campaignId }),
+
+  // Document Generation
+  docGenerate: (templateId: string, leadId: string, options?: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DOC_GENERATE, { templateId, leadId, options }),
+  docGetTemplates: (category?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DOC_GET_TEMPLATES, { category }),
+  docSaveTemplate: (template: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DOC_SAVE_TEMPLATE, template),
+  docDeleteTemplate: (templateId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DOC_DELETE_TEMPLATE, { templateId }),
+  docGetById: (docId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DOC_GET_BY_ID, { docId }),
+  docList: (leadId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DOC_LIST, { leadId }),
+  docDelete: (docId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.DOC_DELETE, { docId }),
+
+  // Customer Health & Churn
+  healthGetScore: (leadId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HEALTH_GET_SCORE, { leadId }),
+  healthListScores: (limit?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HEALTH_LIST_SCORES, { limit }),
+  healthGetTrend: (leadId: string, days?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HEALTH_GET_TREND, { leadId, days }),
+  healthGetChurnRisks: (limit?: number) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HEALTH_GET_CHURN_RISKS, { limit }),
+  healthSurveySend: (leadId: string, template?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HEALTH_SURVEY_SEND, { leadId, template }),
+  healthSurveyAnswers: (leadId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.HEALTH_SURVEY_ANSWERS, { leadId }),
+  healthGetStats: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.HEALTH_GET_STATS),
+
+  // SLA & Escalation
+  slaTemplates: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.SLA_TEMPLATES),
+  slaSaveTemplate: (template: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SLA_SAVE_TEMPLATE, template),
+  slaDeleteTemplate: (templateId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SLA_DELETE_TEMPLATE, { templateId }),
+  slaStartTimer: (leadId: string, templateId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SLA_START_TIMER, { leadId, templateId }),
+  slaCheck: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.SLA_CHECK),
+  slaEscalate: (timerId: string, reason: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.SLA_ESCALATE, { timerId, reason }),
+  slaStats: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.SLA_STATS),
+
+  // Pipeline & Deal Tracker
+  pipelineGetDeals: (leadId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_GET_DEALS, { leadId }),
+  pipelineSaveDeal: (deal: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_SAVE_DEAL, deal),
+  pipelineUpdateDeal: (dealId: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_UPDATE_DEAL, { dealId, updates }),
+  pipelineDeleteDeal: (dealId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_DELETE_DEAL, { dealId }),
+  pipelineGetStages: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_GET_STAGES),
+  pipelineForecast: (options?: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_FORECAST, { options }),
+  pipelineWinLoss: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_WIN_LOSS),
+  pipelineStats: () =>
+    ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_STATS)
 }

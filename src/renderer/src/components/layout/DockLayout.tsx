@@ -23,29 +23,62 @@ import { EmailAccountsPanel } from '../../modules/email-accounts/EmailAccountsPa
 import { AssetManagerPanel } from '../../modules/assets/AssetManagerPanel'
 import { PluginMarketplacePanel } from '../../modules/plugins/PluginMarketplacePanel'
 import { GitPanel } from '../../modules/git/GitPanel'
+import { CampaignsAnalyticsPanel } from '../../modules/campaigns-analytics/CampaignsAnalyticsPanel'
+import { CalendarPanel } from '../../modules/calendar/CalendarPanel'
+import { KnowledgePanel } from '../../modules/knowledge/KnowledgePanel'
+import { QuotesPanel } from '../../modules/quotes/QuotesPanel'
+import { DeliverabilityPanel } from '../../modules/deliverability/DeliverabilityPanel'
+import { TerritoriesPanel } from '../../modules/territories/TerritoriesPanel'
+import { LocalizationPanel } from '../../modules/localization/LocalizationPanel'
+import { SocialPanel } from '../../modules/social/SocialPanel'
+import { ContractsPanel } from '../../modules/contracts/ContractsPanel'
+import { CallsPanel } from '../../modules/calls/CallsPanel'
 import { useUIStore } from '../../stores/ui.store'
 
-const PANEL_MAP: Record<string, { component: string; title: string }> = {
+interface PanelDef {
+  component: string
+  title: string
+  icon?: string
+}
+
+const PANEL_MAP: Record<string, PanelDef> = {
   home: { component: 'defaultPanel', title: 'Workspace' },
-  browser: { component: 'browserPanel', title: '🌐 Browser' },
-  leads: { component: 'leadsPanel', title: '👥 Leads / CRM' },
-  discovery: { component: 'discoveryPanel', title: '🔍 Discovery & Crawler' },
-  enrichment: { component: 'enrichmentPanel', title: '✨ Enrichment' },
-  campaigns: { component: 'campaignsPanel', title: '📨 Outreach Campaigns' },
-  dedupe: { component: 'dedupePanel', title: '🔀 AI Deduplication' },
-  automations: { component: 'automationsPanel', title: '⚡ Visual Automations' },
-  jobs: { component: 'jobsPanel', title: '⏰ Job Scheduler' },
-  reports: { component: 'reportsPanel', title: '📊 Analytics' },
-  'email-accounts': { component: 'emailAccountsPanel', title: '📧 Smart Inbox' },
-  settings: { component: 'settingsPanel', title: '⚙️ Settings' },
-  files: { component: 'filesPanel', title: '📁 Files' },
-  notes: { component: 'notesPanel', title: '📝 Notes' },
-  terminal: { component: 'terminalPanel', title: '> Terminal' },
-  editor: { component: 'editorPanel', title: '{ } Editor' },
-  whiteboard: { component: 'whiteboardPanel', title: '🎨 Whiteboard' },
-  assets: { component: 'assetsPanel', title: '🗂️ Asset Manager' },
-  plugins: { component: 'pluginsPanel', title: '🔌 Plugin Marketplace' },
-  git: { component: 'gitPanel', title: '🌿 Git' }
+  browser: { component: 'browserPanel', title: 'Browser' },
+  leads: { component: 'leadsPanel', title: 'Leads / CRM' },
+  discovery: { component: 'discoveryPanel', title: 'Discovery' },
+  enrichment: { component: 'enrichmentPanel', title: 'Enrichment' },
+  campaigns: { component: 'campaignsPanel', title: 'Campaigns' },
+  dedupe: { component: 'dedupePanel', title: 'Deduplication' },
+  automations: { component: 'automationsPanel', title: 'Workflows' },
+  jobs: { component: 'jobsPanel', title: 'Job Queue' },
+  reports: { component: 'reportsPanel', title: 'Analytics' },
+  'email-accounts': { component: 'emailAccountsPanel', title: 'Email Inbox' },
+  settings: { component: 'settingsPanel', title: 'Settings' },
+  files: { component: 'filesPanel', title: 'Files' },
+  notes: { component: 'notesPanel', title: 'Notes' },
+  terminal: { component: 'terminalPanel', title: 'Terminal' },
+  editor: { component: 'editorPanel', title: 'Editor' },
+  whiteboard: { component: 'whiteboardPanel', title: 'Whiteboard' },
+  assets: { component: 'assetsPanel', title: 'Assets' },
+  plugins: { component: 'pluginsPanel', title: 'Plugins' },
+  git: { component: 'gitPanel', title: 'Git' },
+  'campaigns-analytics': { component: 'campaignsAnalyticsPanel', title: 'Campaign Analytics' },
+  calendar: { component: 'calendarPanel', title: 'Calendar' },
+  knowledge: { component: 'knowledgePanel', title: 'Knowledge Base' },
+  quotes: { component: 'quotesPanel', title: 'Quotes & Orders' },
+  deliverability: { component: 'deliverabilityPanel', title: 'Deliverability' },
+  territories: { component: 'territoriesPanel', title: 'Territories' },
+  localization: { component: 'localizationPanel', title: 'Localization' },
+  social: { component: 'socialPanel', title: 'Social' },
+  contracts: { component: 'contractsPanel', title: 'Contracts' },
+  calls: { component: 'callsPanel', title: 'Calls' },
+  favorites: { component: 'filesPanel', title: 'Favorites' },
+  projects: { component: 'filesPanel', title: 'Projects' },
+  explorer: { component: 'filesPanel', title: 'Explorer' },
+  activity: { component: 'notesPanel', title: 'Activity' },
+  clipboard: { component: 'defaultPanel', title: 'Clipboard' },
+  snippets: { component: 'notesPanel', title: 'Snippets' },
+  widgets: { component: 'defaultPanel', title: 'Widgets' }
 }
 
 const components = {
@@ -69,7 +102,17 @@ const components = {
   emailAccountsPanel: () => <EmailAccountsPanel />,
   assetsPanel: () => <AssetManagerPanel />,
   pluginsPanel: () => <PluginMarketplacePanel />,
-  gitPanel: () => <GitPanel />
+  gitPanel: () => <GitPanel />,
+  campaignsAnalyticsPanel: () => <CampaignsAnalyticsPanel />,
+  calendarPanel: () => <CalendarPanel />,
+  knowledgePanel: () => <KnowledgePanel />,
+  quotesPanel: () => <QuotesPanel />,
+  deliverabilityPanel: () => <DeliverabilityPanel />,
+  territoriesPanel: () => <TerritoriesPanel />,
+  localizationPanel: () => <LocalizationPanel />,
+  socialPanel: () => <SocialPanel />,
+  contractsPanel: () => <ContractsPanel />,
+  callsPanel: () => <CallsPanel />
 }
 
 export const DockLayout: React.FC = () => {
@@ -81,7 +124,6 @@ export const DockLayout: React.FC = () => {
     const dockApi = event.api
     setApi(dockApi)
 
-    // Restore layout session state
     const saved = localStorage.getItem('arix-dockview-session')
     if (saved) {
       try {
@@ -94,7 +136,6 @@ export const DockLayout: React.FC = () => {
       dockApi.addPanel({ id: 'home', component: 'defaultPanel', title: 'Workspace' })
     }
 
-    // Auto-save changes on layout updates
     dockApi.onDidLayoutChange(() => {
       try {
         const layout = dockApi.toJSON()
@@ -136,41 +177,41 @@ export const DockLayout: React.FC = () => {
       api.addPanel({
         id: 'browser',
         component: 'browserPanel',
-        title: '🌐 Browser',
+        title: 'Browser',
         position: { direction: 'right' }
       })
     } else if (preset === 'sales') {
-      api.addPanel({ id: 'leads', component: 'leadsPanel', title: '👥 Leads / CRM' })
+      api.addPanel({ id: 'leads', component: 'leadsPanel', title: 'Leads / CRM' })
       api.addPanel({
         id: 'campaigns',
         component: 'campaignsPanel',
-        title: '📨 Outreach Campaigns',
+        title: 'Campaigns',
         position: { direction: 'right' }
       })
       api.addPanel({
         id: 'email-accounts',
         component: 'emailAccountsPanel',
-        title: '📧 Smart Inbox',
+        title: 'Email Inbox',
         position: { direction: 'below' }
       })
     } else if (preset === 'automation') {
       api.addPanel({
         id: 'automations',
         component: 'automationsPanel',
-        title: '⚡ Visual Automations'
+        title: 'Workflows'
       })
       api.addPanel({
         id: 'jobs',
         component: 'jobsPanel',
-        title: '⏰ Job Scheduler',
+        title: 'Job Queue',
         position: { direction: 'right' }
       })
     } else if (preset === 'research') {
-      api.addPanel({ id: 'browser', component: 'browserPanel', title: '🌐 Browser' })
+      api.addPanel({ id: 'browser', component: 'browserPanel', title: 'Browser' })
       api.addPanel({
         id: 'notes',
         component: 'notesPanel',
-        title: '📝 Notes',
+        title: 'Notes',
         position: { direction: 'right' }
       })
     }

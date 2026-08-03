@@ -14,10 +14,14 @@ import { Toaster, toast } from 'react-hot-toast'
 
 import { KeyboardShortcutsModal } from './components/shared/KeyboardShortcutsModal'
 import { ErrorBoundary } from './components/shared/ErrorBoundary'
+import { OnboardingTour } from './components/shared/OnboardingTour'
+import { QuickOpen } from './components/shared/QuickOpen'
+import { SpotlightSearch } from './modules/premium/SpotlightSearch'
 
 export default function App() {
   useKeyboard()
-  const { themeMode, accentColor, fontSize, activeModule } = useUIStore()
+  const { themeMode, accentColor, fontSize, activeModule, spotlightOpen, setSpotlightOpen } =
+    useUIStore()
 
   // App Lock startup protection states
   const [isAppLocked, setIsAppLocked] = useState(false)
@@ -176,15 +180,8 @@ export default function App() {
     }
   }, [])
 
-  // Only show inspector if we have a valid active module that needs context
-  const shouldShowInspector = [
-    'leads',
-    'jobs',
-    'browser',
-    'campaigns',
-    'discovery',
-    'settings'
-  ].includes(activeModule)
+  // Show right panel for modules that have contextual content
+  const shouldShowInspector = activeModule !== 'home'
 
   if (isAppLocked && !isUnlocked) {
     return (
@@ -320,8 +317,11 @@ export default function App() {
         overflow: 'hidden'
       }}
     >
-      <CommandPalette />
+       <CommandPalette />
       <KeyboardShortcutsModal />
+      <QuickOpen />
+      <SpotlightSearch open={spotlightOpen} onClose={() => setSpotlightOpen(false)} />
+      <OnboardingTour autoStart onComplete={() => {}} />
       <Topbar />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden', minWidth: 0, minHeight: 0 }}>
         <Sidebar />

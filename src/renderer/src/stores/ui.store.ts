@@ -5,6 +5,8 @@ interface UIState {
   activeModule: ModuleName
   themeMode: ThemeMode
   commandPaletteOpen: boolean
+  spotlightOpen: boolean
+  quickOpenOpen: boolean
   accentColor: string
   fontSize: number
   codeFont: string
@@ -16,6 +18,8 @@ interface UIState {
   setActiveModule: (module: ModuleName) => void
   setThemeMode: (mode: ThemeMode) => void
   setCommandPaletteOpen: (open: boolean) => void
+  setSpotlightOpen: (open: boolean) => void
+  setQuickOpenOpen: (open: boolean) => void
   setAccentColor: (color: string) => void
   setFontSize: (size: number) => void
   setCodeFont: (font: string) => void
@@ -30,6 +34,8 @@ export const useUIStore = create<UIState>((set) => ({
   activeModule: (localStorage.getItem('arix-active-module') as ModuleName) || 'home',
   themeMode: (localStorage.getItem('arix-theme-id') as ThemeMode) || 'opera-gx',
   commandPaletteOpen: false,
+  spotlightOpen: false,
+  quickOpenOpen: false,
   accentColor: localStorage.getItem('arix-accent') || '#ff003c', // default Opera GX neon red
   fontSize: Number(localStorage.getItem('arix-fontsize')) || 14,
   codeFont: localStorage.getItem('arix-code-font') || "'Fira Code', monospace",
@@ -47,6 +53,8 @@ export const useUIStore = create<UIState>((set) => ({
     set({ themeMode: mode })
   },
   setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
+  setSpotlightOpen: (open) => set({ spotlightOpen: open }),
+  setQuickOpenOpen: (open) => set({ quickOpenOpen: open }),
   setAccentColor: (color) => {
     document.documentElement.style.setProperty('--arix-accent', color)
     localStorage.setItem('arix-accent', color)

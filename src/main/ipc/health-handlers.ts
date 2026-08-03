@@ -1,25 +1,113 @@
 import { ipcMain } from 'electron'
-import { HealthService } from '../services/health'
+import {
+  calculateHealthScore,
+  calculateAllHealthScores,
+  getHealthScore,
+  getChurnRisks,
+  getHealthTrend,
+  sendNPSSurvey,
+  getNPSSurveys,
+  recordNPSScore,
+  getNPSStats,
+  getHealthStats
+} from '../services/customer-health'
 
-export function setupHealthHandlers(container: any, db: any, store: any) {
+export function setupHealthHandlers() {
   const ALL_CHANNELS = [
-    'health:checkWebsite',
-    'health:checkMultipleLeads'
+    'health:getScore',
+    'health:listScores',
+    'health:getTrend',
+    'health:getChurnRisks',
+    'health:surveySend',
+    'health:surveyAnswers',
+    'health:getStats'
   ]
 
   for (const ch of ALL_CHANNELS) {
-    try {
-      ipcMain.removeHandler(ch)
-    } catch {
-      /* already removed */
-    }
+    try { ipcMain.removeHandler(ch) } catch { /* already removed */ }
   }
 
-  ipcMain.handle('health:checkWebsite', async (_, { url }) => {
-    return await HealthService.checkWebsiteHealth(url)
+  ipcMain.handle('health:getScore', async (_, { leadId }) => {
+    try {
+      const score = getHealthScore(leadId) || await calculateHealthScore(leadId)
+      return { success: true, score }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
   })
 
-  ipcMain.handle('health:checkMultipleLeads', async (_, { leads }) => {
-    return await HealthService.checkMultipleLeadsHealth(leads)
+  ipcMain.handle('health:listScores', async (_, { limit }) => {
+    try {
+      await calculateAllHealthScores()
+      const { getHealthScore } = await import('../services/customer-health')
+      const allLeads = (await import('../db/schema')).leads
+      const { db } = await import('../db/client')
+      const leads = await db.select().from(allLeads).all()
+      const scores = []
+      for (const lead of leads.slice(0, limit || 50)) {
+        const score = getHealthScore(lead.id) || await calculateHealthScore(lead.id)
+        scores.push(score)
+      }
+      return { success: true, scores }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
+  ipcMain.handle('health:getTrend', async (_, { leadId, days }) => {
+    try {
+      const lead = await import('../db/schema').then(m => m.leads).then(m => m.leads)
+      const db_leads = await import('../db/client').then(m => m.db)
+      const leadData = db_leads.select().from(lead).where(eq(lead.id, leadId)).then(r => r[0])
+      const trend = getHealthTrend(leadId, leadData)
+      return { success: true, trend }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
+  ipcMain.handle('health:getChurnRisks', async (_, { limit }) => {
+    try {
+      const risks = getChurnRisks(limit || 50)
+      return { success: true, risks }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
+  ipcMain.handle('health:surveySend', async (_, { leadId, template }) => {
+    try {
+      const survey = await sendNPSSurvey(leadId, template)
+      return { success: true, survey }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
+  ipcMain.handle('health:surveyAnswers', async (_, { leadId }) => {
+    try {
+      const surveys = getNPSSurveys(leadId)
+      return { success: true, surveys }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
+  ipcMain.handle('health:recordScore', async (_, { surveyId, score, feedback }) => {
+    try {
+      const success = await recordNPSScore(surveyId, score, feedback)
+      return { success }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
+  ipcMain.handle('health:getStats', async () => {
+    try {
+      const stats = await getHealthStats()
+      return { success: true, stats }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
   })
 }

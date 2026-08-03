@@ -244,7 +244,7 @@ export const AutomationsPanel: React.FC = () => {
     setShowPalette(false)
   }
 
-  const toggleWorkflow = () => {
+  const toggleWorkflow = async () => {
     const next = !workflowActive
     setWorkflowActive(next)
     if (next) {
@@ -253,17 +253,80 @@ export const AutomationsPanel: React.FC = () => {
         `[${new Date().toLocaleTimeString()}] ▶ Workflow STARTED — listening for triggers`,
         `[${new Date().toLocaleTimeString()}] Monitoring: New Lead Discovered`
       ])
-      setTimeout(() => {
-        setLogs((prev) => [
-          ...prev,
-          `[${new Date().toLocaleTimeString()}] ⚡ Trigger fired: Lead "Apex Solutions" detected`,
-          `[${new Date().toLocaleTimeString()}] ✓ Condition passed: Score 85 ≥ 70`,
-          `[${new Date().toLocaleTimeString()}] 📧 Email queued: Outreach Template v3 → apex@apexsolutions.com`,
-          `[${new Date().toLocaleTimeString()}] ⏱ Delay scheduled: 2 days`
-        ])
-      }, 1600)
+
+      // Save workflow to backend and activate
+      try {
+        await (window as any).electron?.ipcRenderer.invoke('automations:save', {
+          nodes,
+          connections,
+          active: true
+        })
+      } catch (e) {
+        console.error('Failed to save workflow:', e)
+      }
+
+      // Trigger real automation pipeline
+      await runAutomationCycle()
     } else {
       setLogs((prev) => [...prev, `[${new Date().toLocaleTimeString()}] ⏸ Workflow PAUSED`])
+    }
+  }
+
+  async function runAutomationCycle() {
+    try {
+      // Fetch real lead to start automation
+      const leadsList = (await (window as any).electron?.ipcRenderer.invoke('leads:list')) || []
+      const qualifiedLeads = leadsList.filter(
+        (l: any) => (l.enrichmentScore || 0) >= 40 && l.status === 'New'
+      )
+
+      if (qualifiedLeads.length === 0) {
+        setLogs((prev) => [
+          ...prev,
+          `[${new Date().toLocaleTimeString()}] ℹ No qualified leads found (score ≥ 40)`
+        ])
+        return
+      }
+
+      const lead = qualifiedLeads[0]
+      setLogs((prev) => [
+        ...prev,
+        `[${new Date().toLocaleTimeString()}] ⚡ Trigger fired: Lead "${lead.businessName}" detected`,
+        `[${new Date().toLocaleTimeString()}] ✓ Condition passed: Score ${lead.enrichmentScore || 0} ≥ 40`
+      ])
+
+      // Check for active email account
+      const emailAccounts = (await (window as any).electron?.ipcRenderer.invoke('email-accounts:list')) || []
+      const activeAccount = emailAccounts.find((a: any) => a.status === 'active')
+
+      if (!activeAccount) {
+        setLogs((prev) => [
+          ...prev,
+          `[${new Date().toLocaleTimeString()}] ⚠ No active email account — queue pending`,
+          `[${new Date().toLocaleTimeString()}] ⏱ Drip sequence queued (pending account)`
+        ])
+        return
+      }
+
+      // Start the drip sequence via IPC
+      await (window as any).electron?.ipcRenderer.invoke('automation:startDrip', {
+        leadId: lead.id,
+        accountId: activeAccount.id,
+        toEmail: lead.email || lead.decisionMaker
+      })
+
+      setLogs((prev) => [
+        ...prev,
+        `[${new Date().toLocaleTimeString()}] 📧 Touch 1/3 queued: → ${lead.email || 'no email'}`,
+        `[${new Date().toLocaleTimeString()}] ⏱ Touch 2/3 scheduled: 3 days`,
+        `[${new Date().toLocaleTimeString()}] ⏱ Touch 3/3 scheduled: 7 days`,
+        `[${new Date().toLocaleTimeString()}] ✓ Drip sequence started for "${lead.businessName}"`
+      ])
+    } catch (err: any) {
+      setLogs((prev) => [
+        ...prev,
+        `[${new Date().toLocaleTimeString()}] ✗ Automation error: ${err.message || 'Unknown error'}`
+      ])
     }
   }
 

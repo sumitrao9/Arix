@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events'
+import { eventBus } from './event-bus'
 import { db } from '../db/client'
 import { crmSyncConfigs, crmSyncLogs, leads, emailTrackingEvents } from '../db/schema'
 import { eq, desc, and, gt, lt } from 'drizzle-orm'
@@ -296,6 +297,7 @@ export class CrmSyncService extends EventEmitter {
 
       if (executionId) {
         this.emit('sync:complete', { configId, executionId, result })
+        eventBus.publish('crm:sync:complete', { configId, executionId, result })
       }
     } catch (err: any) {
       result.success = false

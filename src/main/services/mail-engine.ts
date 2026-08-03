@@ -127,8 +127,8 @@ export class MailEngine extends EventEmitter {
             baseDelayMs: 500,
             maxDelayMs: 30000,
             onRetry: ({ attempt, delay, error }) => {
-               this.emit('send:retry', { accountId, mail, attempt, delay, error: error.message })
-               eventBus.publish('mail:send:retry', { accountId, mail, attempt, delay, error: error.message })
+              this.emit('send:retry', { accountId, mail, attempt, delay, error: error.message })
+              eventBus.publish('mail:send:retry', { accountId, mail, attempt, delay, error: error.message })
             }
           }
         )

@@ -9,14 +9,44 @@
   --arix-border: rgba(255, 255, 255, 0.07);
   --arix-border-hover: rgba(255, 255, 255, 0.12);
   --arix-font-sans:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Icons', 'Helvetica Neue',
-    'Segoe UI', sans-serif;
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Icons', 'SF Pro Text',
+    'Helvetica Neue', 'Segoe UI', system-ui, sans-serif;
+  --arix-font-mono:
+    'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', 'Monaco', 'Consolas', monospace;
   --arix-radius: 12px;
+  --arix-radius-sm: 6px;
+  --arix-radius-lg: 16px;
   --arix-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
   --arix-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15);
   --arix-shadow-md: 0 6px 16px rgba(0, 0, 0, 0.2);
   --arix-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.3);
   --arix-shadow-xl: 0 20px 48px rgba(0, 0, 0, 0.4);
+
+  /* Typography scale */
+  --arix-text-xs: 10px;
+  --arix-text-sm: 11px;
+  --arix-text-base: 12px;
+  --arix-text-md: 13px;
+  --arix-text-lg: 14px;
+  --arix-text-xl: 16px;
+  --arix-text-2xl: 20px;
+  --arix-text-3xl: 24px;
+  --arix-text-4xl: 30px;
+
+  /* Spacing scale */
+  --arix-space-xs: 4px;
+  --arix-space-sm: 8px;
+  --arix-space-md: 12px;
+  --arix-space-lg: 16px;
+  --arix-space-xl: 24px;
+  --arix-space-2xl: 32px;
+
+  /* Font weights */
+  --arix-font-normal: 400;
+  --arix-font-medium: 500;
+  --arix-font-semibold: 600;
+  --arix-font-bold: 700;
+
   color-scheme: dark;
 }
 
@@ -341,4 +371,87 @@ body {
 }
 .arix-dashboard-bg {
   background: linear-gradient(135deg, var(--arix-bg), var(--arix-bg-surface)) !important;
+}
+
+/* =========================================
+   Reusable Utility Classes v2
+   ========================================= */
+
+/* Consistent icon button — used in topbar, status bar, sidebars */
+.arix-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--arix-text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.arix-icon-btn:hover {
+  background: var(--arix-bg-hover);
+  color: var(--arix-text-primary);
+}
+
+/* Consistent group label — used in sidebar */
+.arix-group-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.25);
+  text-transform: uppercase;
+  padding: 10px 8px 4px 8px;
+}
+
+/* Consistent sidebar item */
+.arix-sidebar-item {
+  height: 34px;
+  width: 100%;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--arix-text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 10px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  margin-bottom: 2px;
+  flex-shrink: 0;
+}
+
+.arix-sidebar-item:hover {
+  background: var(--arix-bg-hover);
+}
+
+.arix-sidebar-item.active {
+  background: var(--arix-accent);
+  color: #ffffff;
+}
+
+/* Status bar item */
+.arix-status-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--arix-text-sm);
+  padding: 0 8px;
+  color: var(--arix-text-secondary);
+  height: 100%;
+  transition: background 0.2s;
+}
+
+.arix-status-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.arix-status-item.active {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--arix-text-primary);
 }

@@ -1,6 +1,25 @@
 import nodemailer from 'nodemailer'
 import { ImapFlow } from 'imapflow'
 import { EncryptionService } from './encryption'
+import { injectTrackingIntoEmail } from './email-tracking'
+
+export interface EmailCredentials {
+  pass?: string
+  accessToken?: string
+  refreshToken?: string
+  clientId?: string
+  clientSecret?: string
+}
+
+export interface TrackedEmailOptions {
+  messageId?: string
+  threadId?: string
+  leadId?: string
+  trackOpens?: boolean
+  trackClicks?: boolean
+  trackLinks?: string[]
+  htmlBody?: string
+}
 
 export interface EmailCredentials {
   pass?: string
@@ -163,6 +182,55 @@ export class EmailService {
       return true
     } catch (err) {
       console.error('Failed to send email:', err)
+      return false
+    }
+  }
+
+  static async sendTrackedEmail(
+    account: { email: string; provider: string; authType: string; credentials: string },
+    to: string,
+    subject: string,
+    body: string,
+    options: TrackedEmailOptions = {}
+  ): Promise<boolean> {
+    const transporter = this.createTransporter(account)
+    try {
+      const messageId = options.messageId || `msg-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+      const threadId = options.threadId || messageId
+
+      let htmlBody = options.htmlBody || ''
+      let textBody = body
+      let trackingPixel = ''
+      let clickRedirects = new Map<string, string>()
+
+      if (options.trackOpens || options.trackClicks) {
+        const trackingResult = injectTrackingIntoEmail(
+          htmlBody,
+          messageId,
+          threadId,
+          options.trackClicks ? (options.trackLinks || []) : undefined
+        )
+        htmlBody = trackingResult.html
+        trackingPixel = trackingResult.trackingPixel
+        clickRedirects = trackingResult.clickRedirects
+
+        if (!htmlBody && textBody) {
+          htmlBody = `<p>${textBody.replace(/\n/g, '<br>')}</p>`
+        }
+      }
+
+      await transporter.sendMail({
+        from: account.email,
+        to,
+        subject,
+        text: textBody,
+        html: htmlBody || undefined,
+        headers: options.messageId ? { 'X-Message-ID': messageId } : undefined
+      })
+
+      return true
+    } catch (err) {
+      console.error('Failed to send tracked email:', err)
       return false
     }
   }

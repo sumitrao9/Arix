@@ -3,7 +3,14 @@ import { useUIStore } from '../stores/ui.store'
 import { useBrowserStore } from '../modules/browser/BrowserStore'
 
 export function useKeyboard() {
-  const { setCommandPaletteOpen, commandPaletteOpen, setActiveModule } = useUIStore() as any
+  const {
+    setCommandPaletteOpen,
+    commandPaletteOpen,
+    setSpotlightOpen,
+    setQuickOpenOpen,
+    quickOpenOpen,
+    setActiveModule
+  } = useUIStore() as any
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -12,9 +19,21 @@ export function useKeyboard() {
         e.preventDefault()
         setCommandPaletteOpen(!commandPaletteOpen)
       }
-      // Close Command Palette
+      // Toggle Quick Open (Ctrl/Cmd+P)
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault()
+        setQuickOpenOpen(!quickOpenOpen)
+      }
+      // Toggle Spotlight Search (Ctrl/Cmd+Space)
+      if ((e.ctrlKey || e.metaKey) && e.key === ' ') {
+        e.preventDefault()
+        setSpotlightOpen(true)
+      }
+      // Close Quick Open & Spotlight
       if (e.key === 'Escape') {
         setCommandPaletteOpen(false)
+        setQuickOpenOpen(false)
+        setSpotlightOpen(false)
       }
       // Workspace Navigation (Ctrl+1 to Ctrl+9)
       if (e.ctrlKey || e.metaKey) {
@@ -95,5 +114,5 @@ export function useKeyboard() {
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [commandPaletteOpen])
+  }, [commandPaletteOpen, quickOpenOpen])
 }

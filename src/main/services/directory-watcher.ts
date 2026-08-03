@@ -4,6 +4,7 @@ import { db } from '../db/client'
 import { leads } from '../db/schema'
 import { eq } from 'drizzle-orm'
 import { EventEmitter } from 'events'
+import { eventBus } from './event-bus'
 
 export interface WatchedDirectory {
   id: string
@@ -43,6 +44,12 @@ export class DirectoryWatcherService extends EventEmitter {
         setTimeout(() => this.processedFiles.delete(fileKey), 5000)
 
         this.emit('file:event', {
+          directoryId: directory.id,
+          filePath: fullPath,
+          fileName: filename,
+          action: (eventType as any) === 'rename' ? 'add' : (eventType as any)
+        } as WatchedFileEvent)
+        eventBus.publish('directory:file:event', {
           directoryId: directory.id,
           filePath: fullPath,
           fileName: filename,

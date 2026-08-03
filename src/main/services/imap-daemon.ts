@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events'
+import { eventBus } from './event-bus'
 import { ImapFlow } from 'imapflow'
 import { db } from '../db/client'
 import { emailAccounts, threads, messages, leads, blacklist } from '../db/schema'
@@ -302,6 +303,11 @@ export class ImapIdleDaemon extends EventEmitter {
     }
 
     this.emit('messages:received', {
+      accountId: account.id,
+      email: account.email,
+      newMessages: newMessageEvents
+    } as IdleDaemonEvent)
+    eventBus.publish('imap:messages:received', {
       accountId: account.id,
       email: account.email,
       newMessages: newMessageEvents

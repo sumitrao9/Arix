@@ -11,6 +11,16 @@ import { setupBrowserConfigHandlers } from './ipc/browser-config-handlers'
 import { setupWidgetsHandlers } from './ipc/widgets-handlers'
 import { setupPluginsHandlers } from './ipc/plugins-handlers'
 import { setupEventBusHandlers } from './ipc/event-bus-handlers'
+import { setupAutomationHandlers } from './ipc/automation-handlers'
+import { setupBulkOperationsHandlers } from './ipc/bulk-operations-handlers'
+import { setupTeamAssignmentHandlers } from './ipc/team-assignment-handlers'
+import { setupCustomFieldsHandlers } from './ipc/custom-fields-handlers'
+import { setupIntegrationHandlers } from './ipc/integration-marketplace-handlers'
+import { setupSearchHandlers } from './ipc/search-handlers'
+import { setupDripCampaignHandlers } from './ipc/drip-campaign-handlers'
+import { setupDocumentHandlers } from './ipc/document-handlers'
+import { setupSLAHandlers } from './ipc/sla-handlers'
+import { setupPipelineHandlers } from './ipc/pipeline-handlers'
 
 export function setupIpcHandlers(container: any) {
   const { tabManager, workspaceManager, sessionManager, db, store } = container
@@ -28,4 +38,14 @@ export function setupIpcHandlers(container: any) {
   setupWidgetsHandlers(container, db, store)
   setupPluginsHandlers(container, db, store)
   setupEventBusHandlers()
+  setupAutomationHandlers(container, db)
+  setupBulkOperationsHandlers()
+  setupTeamAssignmentHandlers()
+  setupCustomFieldsHandlers()
+  setupIntegrationHandlers()
+  setupSearchHandlers()
+  setupDripCampaignHandlers()
+  setupDocumentHandlers()
+  setupSLAHandlers()
+  setupPipelineHandlers()
 }

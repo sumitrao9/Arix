@@ -50,11 +50,13 @@ export class WebhookServer extends EventEmitter {
       this.listening = true
       log.log(`[WebhookServer] Listening on port ${finalPort}`)
       this.emit('listening', { port: finalPort })
+      eventBus.publish('webhook:listening', { port: finalPort })
     })
 
     this.server.on('error', (err: any) => {
       console.error('[WebhookServer] Server error:', err)
       this.emit('error', err)
+      eventBus.publish('webhook:error', err)
     })
   }
 
@@ -65,6 +67,7 @@ export class WebhookServer extends EventEmitter {
     }
     this.listening = false
     this.emit('stopped')
+    eventBus.publish('webhook:stopped')
   }
 
   isListening(): boolean {
@@ -128,6 +131,7 @@ export class WebhookServer extends EventEmitter {
         res.writeHead(401, { 'Content-Type': 'application/json' })
         res.end(JSON.stringify({ error: 'Invalid signature' }))
         this.emit('auth:failed', { eventType, ip: req.socket.remoteAddress })
+        eventBus.publish('webhook:auth:failed', { eventType, ip: req.socket.remoteAddress })
         return
       }
     }
@@ -168,6 +172,11 @@ export class WebhookServer extends EventEmitter {
         workflowId: resolvedWorkflowId,
         executionId
       })
+      eventBus.publish('webhook:received', {
+        event: eventType,
+        workflowId: resolvedWorkflowId,
+        executionId
+      })
     } else {
       res.writeHead(200, { 'Content-Type': 'application/json' })
       res.end(
@@ -179,6 +188,7 @@ export class WebhookServer extends EventEmitter {
         })
       )
       this.emit('webhook:received', { event: eventType, workflowId: null })
+      eventBus.publish('webhook:received', { event: eventType, workflowId: null })
     }
   }
 

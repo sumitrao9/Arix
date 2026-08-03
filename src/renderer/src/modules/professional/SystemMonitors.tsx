@@ -203,3 +203,57 @@ export const DependencyViewer: React.FC = () => {
     </div>
   )
 }
+
+export const SystemMonitors: React.FC = () => {
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: '1fr 1fr',
+        gap: 16,
+        padding: 16
+      }}
+    >
+      <div
+        style={{
+          background: 'var(--arix-bg-elevated)',
+          border: '1px solid var(--arix-border)',
+          borderRadius: 12,
+          padding: 12
+        }}
+      >
+        <PluginHealthMonitor />
+      </div>
+      <div
+        style={{
+          background: 'var(--arix-bg-elevated)',
+          border: '1px solid var(--arix-border)',
+          borderRadius: 12,
+          padding: 12
+        }}
+      >
+        <ServiceMonitor />
+      </div>
+      <div
+        style={{
+          background: 'var(--arix-bg-elevated)',
+          border: '1px solid var(--arix-border)',
+          borderRadius: 12,
+          padding: 12
+        }}
+      >
+        <ErrorDashboard />
+      </div>
+      <div
+        style={{
+          background: 'var(--arix-bg-elevated)',
+          border: '1px solid var(--arix-border)',
+          borderRadius: 12,
+          padding: 12
+        }}
+      >
+        <DependencyViewer />
+      </div>
+    </div>
+  )
+}

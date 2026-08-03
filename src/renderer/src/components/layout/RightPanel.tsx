@@ -1,7 +1,16 @@
 import React, { useCallback, useRef } from 'react'
 import { X, GripHorizontal, Bell, Pin, Clipboard, Download, PlayCircle } from 'lucide-react'
+import { RecentFiles } from '../shared/RecentFiles'
+import { FavoriteFolders } from '../shared/FavoriteFolders'
+import { SmartNavigation } from '../shared/SmartNavigation'
+import { Recommendations } from '../../modules/premium/Recommendations'
+import { RecentItems } from '../../modules/premium/RecentItems'
+import { ActivityCenter } from '../../modules/premium/ActivityCenter'
+import { PanelCard } from '../shared/PanelCard'
+import { PanelSection } from '../shared/PanelSection'
+import { GXControl } from '../shared/GXControl'
+import { DownloadsList } from '../shared/DownloadsList'
 
-// Panel configuration constants
 const PANEL_MIN_WIDTH = 280
 const PANEL_MAX_WIDTH = 500
 
@@ -11,192 +20,8 @@ interface RightPanelProps {
   onResize: (width: number) => void
 }
 
-const GXControl: React.FC = () => {
-  const [cpuLimit, setCpuLimit] = React.useState(
-    () => Number(localStorage.getItem('gx-cpu-limit')) || 75
-  )
-  const [ramLimit, setRamLimit] = React.useState(
-    () => Number(localStorage.getItem('gx-ram-limit')) || 4
-  )
-  const [soundEnabled, setSoundEnabled] = React.useState(
-    () => localStorage.getItem('gx-sound-enabled') === 'true'
-  )
-
-  const playClick = () => {
-    if (!soundEnabled) return
-    try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)()
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
-      osc.type = 'sine'
-      osc.frequency.setValueAtTime(180, ctx.currentTime)
-      osc.frequency.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.06)
-      gain.gain.setValueAtTime(0.12, ctx.currentTime)
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.06)
-      osc.connect(gain)
-      gain.connect(ctx.destination)
-      osc.start()
-      osc.stop(ctx.currentTime + 0.06)
-    } catch {}
-  }
-
-  React.useEffect(() => {
-    localStorage.setItem('gx-cpu-limit', String(cpuLimit))
-  }, [cpuLimit])
-
-  React.useEffect(() => {
-    localStorage.setItem('gx-ram-limit', String(ramLimit))
-  }, [ramLimit])
-
-  React.useEffect(() => {
-    localStorage.setItem('gx-sound-enabled', String(soundEnabled))
-  }, [soundEnabled])
-
-  React.useEffect(() => {
-    if (!soundEnabled) return
-    const handleGlobalClick = () => playClick()
-    document.addEventListener('click', handleGlobalClick)
-    return () => document.removeEventListener('click', handleGlobalClick)
-  }, [soundEnabled])
-
-  return (
-    <div
-      style={{
-        background: 'rgba(255, 0, 60, 0.03)',
-        borderRadius: 'var(--arix-radius)',
-        padding: 16,
-        border: '1px solid rgba(255, 0, 60, 0.25)',
-        boxShadow: '0 0 15px rgba(255,0,60,0.05)'
-      }}
-    >
-      <h4
-        style={{
-          margin: '0 0 12px 0',
-          fontSize: 12,
-          color: '#ff003c',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          fontWeight: 700,
-          letterSpacing: '0.05em'
-        }}
-      >
-        <span>⚡ GX SYSTEM CONTROL</span>
-        <span
-          style={{
-            fontSize: 9,
-            padding: '2px 6px',
-            background: 'rgba(255,0,60,0.15)',
-            borderRadius: 4
-          }}
-        >
-          ACTIVE
-        </span>
-      </h4>
-
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: 11,
-              marginBottom: 4
-            }}
-          >
-            <span style={{ color: 'var(--arix-text-secondary)' }}>CPU Limiter</span>
-            <span style={{ color: '#ff003c', fontWeight: 'bold' }}>{cpuLimit}%</span>
-          </div>
-          <input
-            type="range"
-            min={10}
-            max={100}
-            step={5}
-            value={cpuLimit}
-            onChange={(e) => setCpuLimit(Number(e.target.value))}
-            style={{ width: '100%', accentColor: '#ff003c' }}
-          />
-        </div>
-
-        <div>
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: 11,
-              marginBottom: 4
-            }}
-          >
-            <span style={{ color: 'var(--arix-text-secondary)' }}>RAM Limiter</span>
-            <span style={{ color: '#ff003c', fontWeight: 'bold' }}>{ramLimit} GB</span>
-          </div>
-          <input
-            type="range"
-            min={1}
-            max={16}
-            step={1}
-            value={ramLimit}
-            onChange={(e) => setRamLimit(Number(e.target.value))}
-            style={{ width: '100%', accentColor: '#ff003c' }}
-          />
-        </div>
-
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            borderTop: '1px solid rgba(255,255,255,0.05)',
-            paddingTop: 10
-          }}
-        >
-          <div>
-            <div style={{ fontSize: 11, color: 'var(--arix-text-primary)' }}>
-              Mechanical Typing Audio
-            </div>
-            <div style={{ fontSize: 9, color: 'var(--arix-text-secondary)' }}>
-              Nostalgic GX mechanical switch clicks
-            </div>
-          </div>
-          <button
-            onClick={() => setSoundEnabled(!soundEnabled)}
-            style={{
-              padding: '4px 10px',
-              background: soundEnabled ? '#ff003c' : 'rgba(255,255,255,0.05)',
-              border: 'none',
-              borderRadius: 6,
-              color: '#fff',
-              fontSize: 10,
-              fontWeight: 'bold',
-              cursor: 'pointer',
-              boxShadow: soundEnabled ? '0 0 8px rgba(255,0,60,0.4)' : 'none',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            {soundEnabled ? 'ON' : 'OFF'}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, onResize }) => {
   const isMountedRef = useRef(true)
-  const [downloadsList, setDownloadsList] = React.useState<any[]>([])
-
-  React.useEffect(() => {
-    if (activeModule !== 'home') return
-    const fetchDownloads = async () => {
-      try {
-        const list = (await (window as any).electron?.ipcRenderer.invoke('downloads:list')) || []
-        setDownloadsList(list)
-      } catch (e) {}
-    }
-    fetchDownloads()
-    const interval = setInterval(fetchDownloads, 2000)
-    return () => clearInterval(interval)
-  }, [activeModule])
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -234,322 +59,74 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
     switch (activeModule) {
       case 'home':
         return (
-          <div
-            style={{
-              padding: '16px 16px 24px 16px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16
-            }}
-          >
+          <PanelCard>
             <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
               Operations Control
             </h3>
 
             <GXControl />
 
-            {/* Pinned Items */}
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 'var(--arix-radius)',
-                padding: 16,
-                border: '1px solid var(--arix-border)'
-              }}
-            >
-              <h4
-                style={{
-                  margin: '0 0 8px 0',
-                  fontSize: 12,
-                  color: 'var(--arix-text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6
-                }}
-              >
-                <Pin size={12} /> Pinned Items
-              </h4>
+            <PanelSection title="Pinned Items" icon={<Pin size={12} />}>
               <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-primary)' }}>
                 • Outreach Campaign Template
               </p>
-            </div>
+            </PanelSection>
 
-            {/* Notifications */}
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 'var(--arix-radius)',
-                padding: 16,
-                border: '1px solid var(--arix-border)'
-              }}
-            >
-              <h4
-                style={{
-                  margin: '0 0 8px 0',
-                  fontSize: 12,
-                  color: 'var(--arix-text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6
-                }}
-              >
-                <Bell size={12} /> Notifications
-              </h4>
+            <PanelSection title="Notifications" icon={<Bell size={12} />}>
               <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-primary)' }}>
                 No unread alerts
               </p>
-            </div>
+            </PanelSection>
 
-            {/* Background Jobs */}
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 'var(--arix-radius)',
-                padding: 16,
-                border: '1px solid var(--arix-border)'
-              }}
-            >
-              <h4
-                style={{
-                  margin: '0 0 8px 0',
-                  fontSize: 12,
-                  color: 'var(--arix-text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6
-                }}
-              >
-                <PlayCircle size={12} /> Background Jobs
-              </h4>
+            <PanelSection title="Background Jobs" icon={<PlayCircle size={12} />}>
               <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-primary)' }}>
                 • Syncing outreach@test.local (Idle)
               </p>
-            </div>
+            </PanelSection>
 
-            {/* Clipboard History */}
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 'var(--arix-radius)',
-                padding: 16,
-                border: '1px solid var(--arix-border)'
-              }}
-            >
-              <h4
-                style={{
-                  margin: '0 0 8px 0',
-                  fontSize: 12,
-                  color: 'var(--arix-text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6
-                }}
-              >
-                <Clipboard size={12} /> Clipboard History
-              </h4>
+            <PanelSection title="Clipboard History" icon={<Clipboard size={12} />}>
               <p style={{ margin: 0, fontSize: 11, color: '#a09cbb', fontStyle: 'italic' }}>
                 Clipboard is empty
               </p>
-            </div>
+            </PanelSection>
 
-            {/* Downloads */}
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 'var(--arix-radius)',
-                padding: 16,
-                border: '1px solid var(--arix-border)'
-              }}
-            >
-              <h4
-                style={{
-                  margin: '0 0 8px 0',
-                  fontSize: 12,
-                  color: 'var(--arix-text-secondary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6
-                }}
-              >
-                <Download size={12} /> Recent Downloads
-              </h4>
-              {downloadsList.length === 0 ? (
-                <p style={{ margin: 0, fontSize: 11, color: '#a09cbb', fontStyle: 'italic' }}>
-                  No active downloads
-                </p>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {downloadsList.map((dl) => (
-                    <div key={dl.id} style={{ fontSize: 11, color: 'var(--arix-text-primary)' }}>
-                      <div style={{ wordBreak: 'break-all' }}>{dl.filename}</div>
-                      <div
-                        style={{
-                          fontSize: 10,
-                          color: '#a09cbb',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          marginTop: 2
-                        }}
-                      >
-                        <span>Status: {dl.state}</span>
-                        {dl.state === 'progressing' && <span>{dl.progress}%</span>}
-                      </div>
-                      {dl.state === 'progressing' && (
-                        <div
-                          style={{
-                            height: 3,
-                            background: 'rgba(255,255,255,0.1)',
-                            borderRadius: 1.5,
-                            overflow: 'hidden',
-                            marginTop: 4
-                          }}
-                        >
-                          <div
-                            style={{
-                              height: '100%',
-                              width: `${dl.progress}%`,
-                              background: 'var(--arix-accent)'
-                            }}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+            <PanelSection title="Recent Downloads" icon={<Download size={12} />}>
+              <DownloadsList />
+            </PanelSection>
+          </PanelCard>
         )
 
       case 'browser':
         return (
-          <div
-            style={{
-              padding: '16px 16px 24px 16px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16
-            }}
-          >
+          <PanelCard>
             <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
               Browser Tools
             </h3>
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 8,
-                padding: 14,
-                border: '1px solid var(--arix-border)',
-                transition: 'border-color 0.2s ease, background 0.2s ease'
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'
-                e.currentTarget.style.background = 'rgba(255,255,255,0.02)'
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.borderColor = 'var(--arix-border)'
-                e.currentTarget.style.background = 'var(--arix-bg-surface)'
-              }}
-            >
-              <h4
-                style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)' }}
-              >
-                Bookmarks
-              </h4>
+            <PanelSection title="Bookmarks">
               <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
                 No bookmarks yet
               </p>
-            </div>
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 8,
-                padding: 14,
-                border: '1px solid var(--arix-border)',
-                transition: 'border-color 0.2s ease, background 0.2s ease'
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'
-                e.currentTarget.style.background = 'rgba(255,255,255,0.02)'
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.borderColor = 'var(--arix-border)'
-                e.currentTarget.style.background = 'var(--arix-bg-surface)'
-              }}
-            >
-              <h4
-                style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)' }}
-              >
-                History
-              </h4>
+            </PanelSection>
+            <PanelSection title="History" marginBottom={false}>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
                 No recent pages
               </p>
-            </div>
-          </div>
+            </PanelSection>
+          </PanelCard>
         )
 
       case 'leads':
         return (
-          <div
-            style={{
-              padding: '16px 16px 24px 16px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16
-            }}
-          >
+          <PanelCard>
             <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
               Lead Details
             </h3>
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 8,
-                padding: 14,
-                border: '1px solid var(--arix-border)',
-                transition: 'border-color 0.2s ease, background 0.2s ease'
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'
-                e.currentTarget.style.background = 'rgba(255,255,255,0.02)'
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.borderColor = 'var(--arix-border)'
-                e.currentTarget.style.background = 'var(--arix-bg-surface)'
-              }}
-            >
-              <h4
-                style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)' }}
-              >
-                Selected Lead
-              </h4>
+            <PanelSection title="Selected Lead">
               <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
                 Select a lead from the table to view details
               </p>
-            </div>
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 8,
-                padding: 14,
-                border: '1px solid var(--arix-border)',
-                transition: 'border-color 0.2s ease, background 0.2s ease'
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'
-                e.currentTarget.style.background = 'rgba(255,255,255,0.02)'
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.borderColor = 'var(--arix-border)'
-                e.currentTarget.style.background = 'var(--arix-bg-surface)'
-              }}
-            >
-              <h4
-                style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)' }}
-              >
-                Quick Actions
-              </h4>
+            </PanelSection>
+            <PanelSection title="Quick Actions" marginBottom={false}>
               <button
                 style={{
                   width: '100%',
@@ -571,213 +148,179 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
               >
                 Enrich Lead
               </button>
-            </div>
-          </div>
+            </PanelSection>
+          </PanelCard>
         )
 
       case 'discovery':
         return (
-          <div
-            style={{
-              padding: '16px 16px 24px 16px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16
-            }}
-          >
+          <PanelCard>
             <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
               Crawler Settings
             </h3>
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 8,
-                padding: 14,
-                border: '1px solid var(--arix-border)',
-                transition: 'border-color 0.2s ease, background 0.2s ease'
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'
-                e.currentTarget.style.background = 'rgba(255,255,255,0.02)'
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.borderColor = 'var(--arix-border)'
-                e.currentTarget.style.background = 'var(--arix-bg-surface)'
-              }}
-            >
-              <h4
-                style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)' }}
-              >
-                Crawl Configuration
-              </h4>
+            <PanelSection title="Crawl Configuration">
               <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
                 Enter a domain to start crawling
               </p>
-            </div>
-          </div>
+            </PanelSection>
+          </PanelCard>
         )
 
       case 'campaigns':
         return (
-          <div
-            style={{
-              padding: '16px 16px 24px 16px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16
-            }}
-          >
+          <PanelCard>
             <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
               Campaign Settings
             </h3>
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 8,
-                padding: 14,
-                border: '1px solid var(--arix-border)',
-                transition: 'border-color 0.2s ease, background 0.2s ease'
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'
-                e.currentTarget.style.background = 'rgba(255,255,255,0.02)'
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.borderColor = 'var(--arix-border)'
-                e.currentTarget.style.background = 'var(--arix-bg-surface)'
-              }}
-            >
-              <h4
-                style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)' }}
-              >
-                Schedule
-              </h4>
+            <PanelSection title="Schedule">
               <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
                 Set campaign schedule
               </p>
-            </div>
-          </div>
+            </PanelSection>
+          </PanelCard>
         )
 
       case 'jobs':
         return (
-          <div
-            style={{
-              padding: '16px 16px 24px 16px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16
-            }}
-          >
+          <PanelCard>
             <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
               Job Details
             </h3>
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 8,
-                padding: 14,
-                border: '1px solid var(--arix-border)',
-                transition: 'border-color 0.2s ease, background 0.2s ease'
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'
-                e.currentTarget.style.background = 'rgba(255,255,255,0.02)'
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.borderColor = 'var(--arix-border)'
-                e.currentTarget.style.background = 'var(--arix-bg-surface)'
-              }}
-            >
-              <h4
-                style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)' }}
-              >
-                Selected Job
-              </h4>
+            <PanelSection title="Selected Job">
               <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
                 Select a job to view detailed logs
               </p>
-            </div>
-          </div>
+            </PanelSection>
+          </PanelCard>
         )
 
       case 'settings':
         return (
-          <div
-            style={{
-              padding: '16px 16px 24px 16px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16
-            }}
-          >
+          <PanelCard>
             <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
               Account Details
             </h3>
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 8,
-                padding: 14,
-                border: '1px solid var(--arix-border)',
-                transition: 'border-color 0.2s ease, background 0.2s ease'
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'
-                e.currentTarget.style.background = 'rgba(255,255,255,0.02)'
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.borderColor = 'var(--arix-border)'
-                e.currentTarget.style.background = 'var(--arix-bg-surface)'
-              }}
-            >
-              <h4
-                style={{ margin: '0 0 8px 0', fontSize: 12, color: 'var(--arix-text-secondary)' }}
-              >
-                Connected Accounts
-              </h4>
+            <PanelSection title="Connected Accounts">
               <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
                 Manage your integrations
               </p>
-            </div>
-          </div>
+            </PanelSection>
+          </PanelCard>
+        )
+
+      case 'favorites':
+        return (
+          <PanelCard>
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
+              Favorite Folders
+            </h3>
+            <FavoriteFolders onSelect={() => {}} />
+          </PanelCard>
+        )
+
+      case 'projects':
+        return (
+          <PanelCard>
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
+              Projects
+            </h3>
+            <SmartNavigation onNavigate={() => {}} />
+          </PanelCard>
+        )
+
+      case 'explorer':
+      case 'files':
+        return (
+          <PanelCard>
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
+              Explorer
+            </h3>
+            <SmartNavigation onNavigate={() => {}} />
+          </PanelCard>
+        )
+
+      case 'activity':
+        return (
+          <PanelCard>
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
+              Activity Center
+            </h3>
+            <ActivityCenter events={[]} onMarkRead={() => {}} onClearAll={() => {}} />
+          </PanelCard>
+        )
+
+      case 'clipboard':
+        return (
+          <PanelCard>
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
+              Clipboard
+            </h3>
+            <RecentItems items={[]} onSelect={() => {}} />
+          </PanelCard>
+        )
+
+      case 'snippets':
+        return (
+          <PanelCard>
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
+              Snippets
+            </h3>
+            <RecentFiles onSelect={() => {}} />
+          </PanelCard>
+        )
+
+      case 'widgets':
+        return (
+          <PanelCard>
+            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
+              Widgets
+            </h3>
+            <Recommendations items={[]} onAccept={() => {}} onDismiss={() => {}} />
+          </PanelCard>
+        )
+
+      case 'campaigns-analytics':
+      case 'calendar':
+      case 'knowledge':
+      case 'quotes':
+      case 'deliverability':
+      case 'territories':
+      case 'localization':
+      case 'social':
+      case 'contracts':
+      case 'calls':
+        return (
+          <PanelCard>
+            <h3
+              style={{
+                margin: 0,
+                fontSize: 14,
+                color: 'var(--arix-text-primary)',
+                textTransform: 'capitalize'
+              }}
+            >
+              {activeModule.replace('-', ' ')} Tools
+            </h3>
+            <PanelSection>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-secondary)' }}>
+                Open the {activeModule.replace('-', ' ')} module to access full tools and dashboards.
+              </p>
+            </PanelSection>
+          </PanelCard>
         )
 
       default:
         return (
-          <div
-            style={{
-              padding: '16px 16px 24px 16px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 16
-            }}
-          >
+          <PanelCard>
             <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
               Inspector
             </h3>
-            <div
-              style={{
-                background: 'var(--arix-bg-surface)',
-                borderRadius: 8,
-                padding: 14,
-                border: '1px solid var(--arix-border)',
-                transition: 'border-color 0.2s ease, background 0.2s ease'
-              }}
-              onMouseOver={(e) => {
-                e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'
-                e.currentTarget.style.background = 'rgba(255,255,255,0.02)'
-              }}
-              onMouseOut={(e) => {
-                e.currentTarget.style.borderColor = 'var(--arix-border)'
-                e.currentTarget.style.background = 'var(--arix-bg-surface)'
-              }}
-            >
+            <PanelSection>
               <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-secondary)' }}>
                 Contextual tools for {activeModule}
               </p>
-            </div>
-          </div>
+            </PanelSection>
+          </PanelCard>
         )
     }
   }
@@ -792,7 +335,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
         overflow: 'hidden'
       }}
     >
-      {/* Resize handle - proper vertical resize strip with no absolute positioning */}
       <div
         style={{
           width: 24,
@@ -824,7 +366,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
         </div>
       </div>
 
-      {/* Main panel content */}
       <div
         style={{
           display: 'flex',
@@ -834,7 +375,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
           minWidth: 0
         }}
       >
-        {/* Header */}
         <div
           style={{
             display: 'flex',
@@ -848,7 +388,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
           <h2
             style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--arix-text-primary)' }}
           >
-            Inspector
+            {activeModule === 'home' ? 'Operations Control' : activeModule.charAt(0).toUpperCase() + activeModule.slice(1)}
           </h2>
           <button
             onClick={onClose}
@@ -871,7 +411,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
           </button>
         </div>
 
-        {/* Content with custom scrollbar */}
         <div
           style={{
             flex: 1,
@@ -881,7 +420,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
           }}
         >
           <style>{`
-            /* Webkit scrollbar styling for modern browsers */
             div::-webkit-scrollbar {
               width: 6px;
             }

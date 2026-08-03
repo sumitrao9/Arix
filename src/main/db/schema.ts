@@ -19,6 +19,8 @@ export const leads = sqliteTable(
   {
     id: text('id').primaryKey(),
     businessName: text('business_name').notNull(),
+    firstName: text('first_name'),
+    lastName: text('last_name'),
     category: text('category'),
     website: text('website'),
     phone: text('phone'),
@@ -43,7 +45,10 @@ export const leads = sqliteTable(
     enrichmentScore: integer('enrichment_score'),
     enrichedAt: integer('enriched_at'),
     scoringVersion: text('scoring_version'),
-    screenshotPath: text('screenshot_path')
+    screenshotPath: text('screenshot_path'),
+    campaignId: text('campaign_id'),
+    templateId: text('template_id'),
+    linkedinUrl: text('linkedin_url')
   },
   (table) => {
     return {
@@ -715,5 +720,43 @@ export const workflows = sqliteTable('workflows', {
   active: integer('active', { mode: 'boolean' }).default(false),
   createdAt: integer('created_at').notNull(),
   updatedAt: integer('updated_at').notNull()
+})
+
+export const replies = sqliteTable('replies', {
+  id: text().primaryKey().notNull(),
+  leadId: text('lead_id').notNull(),
+  accountId: text('account_id'),
+  emailMessageId: text('email_message_id'),
+  body: text().notNull(),
+  subject: text(),
+  from: text(),
+  sentiment: text().default('neutral'),
+  processed: integer('processed', { mode: 'boolean' }).default(false),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const crmSyncQueue = sqliteTable('crm_sync_queue', {
+  id: text().primaryKey().notNull(),
+  leadId: text('lead_id').notNull(),
+  crmType: text('crm_type').notNull(),
+  status: text().default('queued'),
+  attempts: integer('attempts').default(0),
+  lastError: text('last_error'),
+  result: text(),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const suppressionList = sqliteTable('suppression_list', {
+  id: text().primaryKey().notNull(),
+  email: text('email'),
+  phone: text('phone'),
+  domain: text('domain'),
+  reason: text().notNull(),
+  createdAt: integer('created_at').notNull(),
+  expiresAt: integer('expires_at'),
+  notes: text(),
+  addedBy: text('added_by')
 })
 

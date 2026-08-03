@@ -170,7 +170,136 @@ export const IPC_CHANNELS = {
   // Event Bus
   EVENT_BUS_PUBLISH: 'event-bus:publish' as const,
   EVENT_BUS_SUBSCRIBE: 'event-bus:subscribe' as const,
-  EVENT_BUS_UNSUBSCRIBE: 'event-bus:unsubscribe' as const
+  EVENT_BUS_UNSUBSCRIBE: 'event-bus:unsubscribe' as const,
+
+  // Bulk Operations
+  BULK_IMPORT_PREVIEW: 'bulk:importPreview' as const,
+  BULK_IMPORT_RUN: 'bulk:importRun' as const,
+  BULK_IMPORT_PAUSE: 'bulk:importPause' as const,
+  BULK_IMPORT_RESUME: 'bulk:importResume' as const,
+  BULK_IMPORT_CANCEL: 'bulk:importCancel' as const,
+  BULK_IMPORT_ROLLBACK: 'bulk:importRollback' as const,
+  BULK_EXPORT_RUN: 'bulk:exportRun' as const,
+  BULK_GET_JOB: 'bulk:getJob' as const,
+  BULK_LIST_JOBS: 'bulk:listJobs' as const,
+  BULK_GET_HISTORY: 'bulk:getHistory' as const,
+  BULK_GET_STATS: 'bulk:getStats' as const,
+  BULK_GET_FIELDS: 'bulk:getFields' as const,
+  BULK_VALIDATE_MAPPINGS: 'bulk:validateMappings' as const,
+  BULK_GET_EXPORT_CONTENT: 'bulk:getExportContent' as const,
+  BULK_CLEAR_HISTORY: 'bulk:clearHistory' as const,
+
+  // Team Assignment & Routing
+  TEAM_LIST_MEMBERS: 'team:listMembers' as const,
+  TEAM_ADD_MEMBER: 'team:addMember' as const,
+  TEAM_UPDATE_MEMBER: 'team:updateMember' as const,
+  TEAM_DELETE_MEMBER: 'team:deleteMember' as const,
+  TEAM_LIST_RULES: 'team:listRules' as const,
+  TEAM_SAVE_RULE: 'team:saveRule' as const,
+  TEAM_DELETE_RULE: 'team:deleteRule' as const,
+  TEAM_ASSIGN_LEAD: 'team:assignLead' as const,
+  TEAM_AUTO_ASSIGN: 'team:autoAssign' as const,
+  TEAM_REASSIGN_LEAD: 'team:reassignLead' as const,
+  TEAM_REQUEST_HANDOFF: 'team:requestHandoff' as const,
+  TEAM_RESPOND_HANDOFF: 'team:respondHandoff' as const,
+  TEAM_GET_HANDOFFS: 'team:getHandoffs' as const,
+  TEAM_ADD_NOTE: 'team:addNote' as const,
+  TEAM_GET_NOTES: 'team:getNotes' as const,
+  TEAM_PIN_NOTE: 'team:pinNote' as const,
+  TEAM_GET_ACTIVITY: 'team:getActivity' as const,
+  TEAM_GET_STATS: 'team:getStats' as const,
+  TEAM_UPDATE_LOADS: 'team:updateLoads' as const,
+  TEAM_GET_ASSIGNMENT_HISTORY: 'team:getAssignmentHistory' as const,
+  TEAM_GET_MEMBER_WORKLOAD: 'team:getMemberWorkload' as const,
+
+  // Custom Fields
+  CUSTOM_FIELDS_LIST: 'customFields:list' as const,
+  CUSTOM_FIELDS_SAVE: 'customFields:save' as const,
+  CUSTOM_FIELDS_DELETE: 'customFields:delete' as const,
+  CUSTOM_FIELDS_GET_SCHEMA: 'customFields:getSchema' as const,
+  CUSTOM_FIELDS_VALIDATE: 'customFields:validate' as const,
+  CUSTOM_FIELDS_SET_VALUE: 'customFields:setValue' as const,
+  CUSTOM_FIELDS_GET_VALUES: 'customFields:getValues' as const,
+  CUSTOM_FIELDS_REORDER: 'customFields:reorder' as const,
+  CUSTOM_FIELDS_DUPLICATE: 'customFields:duplicate' as const,
+  CUSTOM_FIELDS_EXPORT: 'customFields:export' as const,
+  CUSTOM_FIELDS_IMPORT: 'customFields:import' as const,
+  CUSTOM_FIELDS_GET_GROUPS: 'customFields:getGroups' as const,
+  CUSTOM_FIELDS_GET_STATS: 'customFields:getStats' as const,
+  CUSTOM_FIELDS_INIT_DEFAULTS: 'customFields:initDefaults' as const,
+
+  // Integration Marketplace
+  INTEGRATIONS_LIST: 'integrations:list' as const,
+  INTEGRATIONS_SAVE: 'integrations:save' as const,
+  INTEGRATIONS_DELETE: 'integrations:delete' as const,
+  INTEGRATIONS_GET: 'integrations:get' as const,
+  INTEGRATIONS_GET_BUILTINS: 'integrations:getBuiltins' as const,
+  INTEGRATIONS_TEST: 'integrations:test' as const,
+  INTEGRATIONS_GET_STATS: 'integrations:getStats' as const,
+  INTEGRATIONS_SYNC_CONFIGS_LIST: 'integrations:syncConfigsList' as const,
+  INTEGRATIONS_SYNC_CONFIGS_SAVE: 'integrations:syncConfigsSave' as const,
+  INTEGRATIONS_SYNC_CONFIGS_DELETE: 'integrations:syncConfigsDelete' as const,
+  INTEGRATIONS_SYNC_START: 'integrations:syncStart' as const,
+  INTEGRATIONS_SYNC_QUEUE: 'integrations:syncQueue' as const,
+  INTEGRATIONS_PROCESS_QUEUE: 'integrations:processQueue' as const,
+  INTEGRATIONS_LOGS: 'integrations:logs' as const,
+
+  // Advanced Search & Saved Filters
+  SEARCH_ADVANCED: 'search:advanced' as const,
+  SEARCH_FULL_TEXT: 'search:fullText' as const,
+  SEARCH_SAVED_FILTERS: 'search:savedFilters' as const,
+  SEARCH_SAVE_FILTER: 'search:saveFilter' as const,
+  SEARCH_DELETE_FILTER: 'search:deleteFilter' as const,
+  SEARCH_BUILD_QUERY: 'search:buildQuery' as const,
+
+  // Email Drip Campaigns
+  DRIP_LIST: 'drip:list' as const,
+  DRIP_CREATE: 'drip:create' as const,
+  DRIP_UPDATE: 'drip:update' as const,
+  DRIP_DELETE: 'drip:delete' as const,
+  DRIP_START: 'drip:start' as const,
+  DRIP_PAUSE: 'drip:pause' as const,
+  DRIP_ENROLL: 'drip:enroll' as const,
+  DRIP_UNENROLL: 'drip:unenroll' as const,
+  DRIP_GET_ENROLLED: 'drip:getEnrolled' as const,
+  DRIP_STATS: 'drip:stats' as const,
+
+  // Document Generation
+  DOC_GENERATE: 'doc:generate' as const,
+  DOC_GET_TEMPLATES: 'doc:getTemplates' as const,
+  DOC_SAVE_TEMPLATE: 'doc:saveTemplate' as const,
+  DOC_DELETE_TEMPLATE: 'doc:deleteTemplate' as const,
+  DOC_GET_BY_ID: 'doc:getById' as const,
+  DOC_LIST: 'doc:list' as const,
+  DOC_DELETE: 'doc:delete' as const,
+
+  // Customer Health & Churn
+  HEALTH_GET_SCORE: 'health:getScore' as const,
+  HEALTH_LIST_SCORES: 'health:listScores' as const,
+  HEALTH_GET_TREND: 'health:getTrend' as const,
+  HEALTH_GET_CHURN_RISKS: 'health:getChurnRisks' as const,
+  HEALTH_SURVEY_SEND: 'health:surveySend' as const,
+  HEALTH_SURVEY_ANSWERS: 'health:surveyAnswers' as const,
+  HEALTH_GET_STATS: 'health:getStats' as const,
+
+  // SLA & Escalation
+  SLA_TEMPLATES: 'sla:templates' as const,
+  SLA_SAVE_TEMPLATE: 'sla:saveTemplate' as const,
+  SLA_DELETE_TEMPLATE: 'sla:deleteTemplate' as const,
+  SLA_START_TIMER: 'sla:startTimer' as const,
+  SLA_CHECK: 'sla:check' as const,
+  SLA_ESCALATE: 'sla:escalate' as const,
+  SLA_STATS: 'sla:stats' as const,
+
+  // Pipeline & Deal Tracker
+  PIPELINE_GET_DEALS: 'pipeline:getDeals' as const,
+  PIPELINE_SAVE_DEAL: 'pipeline:saveDeal' as const,
+  PIPELINE_UPDATE_DEAL: 'pipeline:updateDeal' as const,
+  PIPELINE_DELETE_DEAL: 'pipeline:deleteDeal' as const,
+  PIPELINE_GET_STAGES: 'pipeline:getStages' as const,
+  PIPELINE_FORECAST: 'pipeline:forecast' as const,
+  PIPELINE_WIN_LOSS: 'pipeline:winLoss' as const,
+  PIPELINE_STATS: 'pipeline:stats' as const
 } as const
 
 export type ChannelName = typeof IPC_CHANNELS[keyof typeof IPC_CHANNELS]

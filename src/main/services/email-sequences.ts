@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 
 export interface SequenceStep {
-  id: string
+  id?: string
   type: 'email' | 'wait' | 'task' | 'condition'
   delay?: number
   delayUnit?: 'minutes' | 'hours' | 'days'

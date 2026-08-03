@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
-import { Home, FolderOpen, FileText, Settings, Search, X, ChevronRight } from 'lucide-react'
+import { Home, Search, X, ChevronRight } from 'lucide-react'
 import { ModuleName } from '../../../../shared/types'
 import { JumpToSection } from '../../components/shared/JumpToSection'
 import { SearchShortcuts } from '../../components/shared/SearchShortcuts'
+import { Breadcrumbs } from '../../components/shared/Breadcrumbs'
 
 interface BreadcrumbItem {
   label: string
@@ -18,43 +19,8 @@ interface BreadcrumbBarProps {
   onSearch?: () => void
 }
 
-const MODULE_ICONS: Record<ModuleName, React.ReactNode> = {
-  home: <Home size={12} />,
-  browser: <Search size={12} />,
-  leads: <FolderOpen size={12} />,
-  discovery: <Search size={12} />,
-  enrichment: <Search size={12} />,
-  campaigns: <Search size={12} />,
-  dedupe: <Search size={12} />,
-  automations: <Search size={12} />,
-  jobs: <Search size={12} />,
-  reports: <Search size={12} />,
-  'email-accounts': <Search size={12} />,
-  settings: <Settings size={12} />,
-  files: <FolderOpen size={12} />,
-  notes: <FileText size={12} />,
-  terminal: <Search size={12} />,
-  editor: <Search size={12} />,
-  whiteboard: <Search size={12} />,
-  assets: <FolderOpen size={12} />,
-  plugins: <Search size={12} />,
-  git: <Search size={12} />,
-  favorites: <FolderOpen size={12} />,
-  projects: <FolderOpen size={12} />,
-  explorer: <Search size={12} />,
-  activity: <Search size={12} />,
-  clipboard: <FileText size={12} />,
-  snippets: <FileText size={12} />,
-  widgets: <Search size={12} />,
-  'sla-timers': <Search size={12} />,
-  'crm-sync': <Search size={12} />,
-  'slack-notifications': <Search size={12} />,
-  'external-webhooks': <Search size={12} />,
-  'email-tracking': <Search size={12} />,
-  'ab-campaigns': <Search size={12} />,
-  'retry-policies': <Search size={12} />,
-  'lead-routing': <Search size={12} />
-}
+// Single source of truth for module icons — prevents duplication
+// (imported from shared/icons.ts)
 
 export const BreadcrumbBar: React.FC<BreadcrumbBarProps> = ({ items, searchQuery, onSearch }) => {
   const [showJumpTo, setShowJumpTo] = useState(false)
@@ -89,78 +55,13 @@ export const BreadcrumbBar: React.FC<BreadcrumbBarProps> = ({ items, searchQuery
         position: 'relative'
       }}
     >
-      {/* Home crumb */}
-      <button
-        style={{
-          background: 'transparent',
-          border: 'none',
-          color: 'var(--arix-text-secondary)',
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 4,
-          padding: '2px 6px',
-          borderRadius: 4,
-          fontSize: 11,
-          transition: 'all 0.15s ease'
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.background = 'var(--arix-bg-hover)'
-          e.currentTarget.style.color = 'var(--arix-text-primary)'
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.background = 'transparent'
-          e.currentTarget.style.color = 'var(--arix-text-secondary)'
-        }}
-      >
-        <Home size={11} />
-        Workspace
-      </button>
-
-      {/* Separator */}
-      <span style={{ color: 'var(--arix-border)', fontSize: 10 }}>/</span>
-
-      {/* Dynamic breadcrumb items */}
-      {items.map((item, idx) => (
-        <React.Fragment key={idx}>
-          {idx > 0 && <span style={{ color: 'var(--arix-border)', fontSize: 10 }}>/</span>}
-          {item.onClick ? (
-            <button
-              onClick={item.onClick}
-              style={{
-                background: 'transparent',
-                border: 'none',
-                color: item.isActive ? 'var(--arix-text-primary)' : 'var(--arix-text-secondary)',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4,
-                padding: '2px 6px',
-                borderRadius: 4,
-                fontSize: 11,
-                fontWeight: item.isActive ? 600 : 400,
-                transition: 'all 0.15s ease'
-              }}
-            >
-              {item.icon}
-              {item.label}
-            </button>
-          ) : (
-            <span
-              style={{
-                color: item.isActive ? 'var(--arix-text-primary)' : 'var(--arix-text-secondary)',
-                fontWeight: item.isActive ? 600 : 400,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 4
-              }}
-            >
-              {item.icon}
-              {item.label}
-            </span>
-          )}
-        </React.Fragment>
-      ))}
+      <Breadcrumbs
+        items={[
+          { label: 'Workspace', icon: <Home size={11} />, isActive: true },
+          ...items
+        ]}
+        maxItems={5}
+      />
 
       {/* Jump to section */}
       <button

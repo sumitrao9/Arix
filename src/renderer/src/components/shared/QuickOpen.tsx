@@ -28,18 +28,18 @@ interface QuickOpenItem {
 }
 
 export const QuickOpen: React.FC = () => {
-  const { commandPaletteOpen, setCommandPaletteOpen, setActiveModule } = useUIStore()
+  const { quickOpenOpen, setQuickOpenOpen, setActiveModule } = useUIStore()
   const { searchHistory, loadSavedSearches, savedSearches } = useGlobalSearchStore()
   const [query, setQuery] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    if (commandPaletteOpen && inputRef.current) {
+    if (quickOpenOpen && inputRef.current) {
       inputRef.current.focus()
     }
-  }, [commandPaletteOpen])
+  }, [quickOpenOpen])
 
-  if (!commandPaletteOpen) return null
+  if (!quickOpenOpen) return null
 
   const allCommands: QuickOpenItem[] = [
     {
@@ -372,13 +372,13 @@ export const QuickOpen: React.FC = () => {
 
   const handleSelect = (item: QuickOpenItem) => {
     item.action()
-    setCommandPaletteOpen(false)
+    setQuickOpenOpen(false)
     setQuery('')
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
-      setCommandPaletteOpen(false)
+      setQuickOpenOpen(false)
       setQuery('')
     }
   }
@@ -396,10 +396,10 @@ export const QuickOpen: React.FC = () => {
         paddingTop: 80,
         zIndex: 9999
       }}
-      onClick={() => {
-        setCommandPaletteOpen(false)
+       onClick={() => {
+        setQuickOpenOpen(false)
         setQuery('')
-      }}
+       }}
       onKeyDown={handleKeyDown}
     >
       <div
