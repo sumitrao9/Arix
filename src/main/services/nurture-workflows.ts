@@ -167,7 +167,7 @@ export async function executeStep(enrollment: NurtureEnrollment, step: NurtureSt
   try {
     switch (step.type) {
       case 'email': {
-        const { sendNurtureEmail } = await import('./email-service')
+const { sendNurtureEmail } = await import('./email')
         await sendNurtureEmail(enrollment.leadId, step.config)
         break
       }
@@ -383,7 +383,7 @@ function matchesEnrollmentRules(lead: any, rules: Record<string, any>): boolean 
 }
 
 async function sendNurtureEmail(leadId: string, config: Record<string, any>): Promise<void> {
-  const { createEmail, sendEmail } = await import('./email-service')
+const { createEmail, sendEmail } = await import('./email')
   const lead = db.select().from(leads).where(eq(leads.id, leadId)).get()
   if (!lead) return
 
