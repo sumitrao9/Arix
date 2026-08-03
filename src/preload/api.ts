@@ -120,5 +120,20 @@ export const arixApi = {
     const listener = () => callback()
     ipcRenderer.on(channel, listener)
     return () => ipcRenderer.removeListener(channel, listener)
+  },
+  eventPublish: (topic: string, data?: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.EVENT_BUS_PUBLISH, { topic, data }),
+  eventOn: (topic: string, callback: (data: any) => void) => {
+    const channel = `event-bus:${topic}`
+    const listener = (_event: any, data: any) => callback(data)
+    ipcRenderer.on(channel, listener)
+    ipcRenderer.send(IPC_CHANNELS.EVENT_BUS_SUBSCRIBE, { topic })
+    return () => {
+      ipcRenderer.removeListener(channel, listener)
+      ipcRenderer.send(IPC_CHANNELS.EVENT_BUS_UNSUBSCRIBE, { topic })
+    }
+  },
+  eventOff: (topic: string) => {
+    ipcRenderer.send(IPC_CHANNELS.EVENT_BUS_UNSUBSCRIBE, { topic })
   }
 }

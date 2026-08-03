@@ -165,7 +165,12 @@ export const IPC_CHANNELS = {
   EVENT_TAB_CREATED_BY_MAIN: 'tab:created-by-main' as const,
   EVENT_EMAIL_NEW_MESSAGES: 'email:new-messages' as const,
   EVENT_SCRAPE_PROGRESS: 'scrape:progress' as const,
-  EVENT_WORKSPACE_LAUNCH_BROWSER: 'workspace:launch-browser' as const
+  EVENT_WORKSPACE_LAUNCH_BROWSER: 'workspace:launch-browser' as const,
+
+  // Event Bus
+  EVENT_BUS_PUBLISH: 'event-bus:publish' as const,
+  EVENT_BUS_SUBSCRIBE: 'event-bus:subscribe' as const,
+  EVENT_BUS_UNSUBSCRIBE: 'event-bus:unsubscribe' as const
 } as const
 
 export type ChannelName = typeof IPC_CHANNELS[keyof typeof IPC_CHANNELS]

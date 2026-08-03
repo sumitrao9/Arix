@@ -13,7 +13,7 @@ body,
     'Segoe UI',
     Roboto,
     sans-serif;
-  background: #0d0a1b;
+  background: var(--arix-bg);
 }
 * {
   box-sizing: border-box;
@@ -22,13 +22,24 @@ body,
 /* Dockview clean, borderless, dark glassmorphic styling overrides */
 .dockview-theme-dark {
   --dv-separator-color: rgba(255, 255, 255, 0.04) !important;
-  --dv-tabs-and-actions-container-background-color: #110e25 !important;
+  --dv-tabs-and-actions-container-background-color: var(--arix-bg-surface) !important;
   --dv-tab-background-color: transparent !important;
   --dv-tab-selected-background-color: rgba(255, 255, 255, 0.04) !important;
   --dv-tab-color: var(--arix-text-secondary) !important;
   --dv-tab-selected-color: #fff !important;
   --dv-active-tab-selected-color: #fff !important;
-  --dv-group-view-background-color: #0d0a1b !important;
+  --dv-group-view-background-color: var(--arix-bg) !important;
+}
+
+.dockview-theme-light {
+  --dv-separator-color: rgba(0, 0, 0, 0.06) !important;
+  --dv-tabs-and-actions-container-background-color: var(--arix-bg-surface) !important;
+  --dv-tab-background-color: transparent !important;
+  --dv-tab-selected-background-color: rgba(0, 0, 0, 0.04) !important;
+  --dv-tab-color: var(--arix-text-secondary) !important;
+  --dv-tab-selected-color: #1a1a1a !important;
+  --dv-active-tab-selected-color: #1a1a1a !important;
+  --dv-group-view-background-color: var(--arix-bg) !important;
 }
 
 .dockview-container {

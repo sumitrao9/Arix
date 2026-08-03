@@ -133,46 +133,20 @@ export default function App() {
 
   useEffect(() => {
     try {
-      const savedVarsStr = localStorage.getItem('arix-theme-vars')
-      if (savedVarsStr) {
-        const vars = JSON.parse(savedVarsStr)
-        Object.entries(vars).forEach(([key, val]) => {
-          document.documentElement.style.setProperty(key, val as string)
-        })
-      } else {
-        // Default to Opera GX theme variables out of the box
-        const defaultVars = {
-          '--arix-bg': '#050507',
-          '--arix-accent': '#ff003c',
-          '--arix-bg-surface': 'rgba(14, 14, 18, 0.7)',
-          '--arix-bg-elevated': 'rgba(22, 22, 28, 0.95)',
-          '--arix-bg-hover': 'rgba(255, 0, 60, 0.08)',
-          '--arix-text-primary': '#ffffff',
-          '--arix-text-secondary': 'rgba(255, 255, 255, 0.6)',
-          '--arix-border': 'rgba(255, 255, 255, 0.04)',
-          '--arix-border-hover': 'rgba(255, 0, 60, 0.35)'
-        }
-        Object.entries(defaultVars).forEach(([key, val]) => {
-          document.documentElement.style.setProperty(key, val)
-        })
-        localStorage.setItem('arix-theme-vars', JSON.stringify(defaultVars))
-      }
       const savedThemeId = localStorage.getItem('arix-theme-id') || 'opera-gx'
       document.documentElement.setAttribute('data-theme', savedThemeId)
       if (!localStorage.getItem('arix-theme-id')) {
         localStorage.setItem('arix-theme-id', 'opera-gx')
       }
     } catch (e) {
-      console.error('Failed to load theme vars on startup:', e)
+      console.error('Failed to initialize theme on startup:', e)
     }
   }, [])
 
   useEffect(() => {
-    const activeTheme = localStorage.getItem('arix-theme-id') || themeMode
-    document.documentElement.setAttribute('data-theme', activeTheme)
     document.documentElement.style.setProperty('--arix-accent', accentColor)
     document.documentElement.style.setProperty('--arix-font-size', `${fontSize}px`)
-  }, [themeMode, accentColor, fontSize])
+  }, [accentColor, fontSize])
 
   useEffect(() => {
     // Listen to real-time prospect reply notifications

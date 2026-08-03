@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events'
+import { eventBus } from './event-bus'
 import { db } from '../db/client'
 import { evaluateCondition, evaluateExpression } from './workflow-expression'
 import {
@@ -251,7 +252,8 @@ export class WorkflowEngine extends EventEmitter {
   async activateWorkflow(id: string, active: boolean): Promise<void> {
     if (!db) return
     await db.update(workflows).set({ active, updatedAt: Date.now() }).where(eq(workflows.id, id))
-    this.emit('workflow:activated', { id, active })
+     this.emit('workflow:activated', { id, active })
+     eventBus.publish('workflow:activated', { id, active })
   }
 
   async triggerWorkflow(
@@ -334,7 +336,8 @@ export class WorkflowEngine extends EventEmitter {
         .set({ status: 'completed', endTime: Date.now(), updatedAt: Date.now() })
         .where(eq(workflowExecutions.id, executionId))
       emitLog(this, executionId, undefined, 'info', 'Workflow completed successfully')
-      this.emit('execution:completed', { executionId, workflowId })
+       this.emit('execution:completed', { executionId, workflowId })
+       eventBus.publish('workflow:execution:completed', { executionId, workflowId })
     } catch (err: any) {
       console.error(`[WorkflowEngine] Execution ${executionId} failed:`, err)
       await db
@@ -342,7 +345,8 @@ export class WorkflowEngine extends EventEmitter {
         .set({ status: 'failed', endTime: Date.now(), updatedAt: Date.now() })
         .where(eq(workflowExecutions.id, executionId))
       emitLog(this, executionId, undefined, 'error', `Workflow failed: ${err.message}`)
-      this.emit('execution:failed', { executionId, workflowId, error: err.message })
+       this.emit('execution:failed', { executionId, workflowId, error: err.message })
+       eventBus.publish('workflow:execution:failed', { executionId, workflowId, error: err.message })
     } finally {
       this.runningExecutions.delete(executionId)
     }
@@ -939,7 +943,8 @@ export class WorkflowEngine extends EventEmitter {
           'warn',
           `SLA escalated for lead ${esc.leadId} — action: ${timer.escalationAction}`
         )
-      this.emit('sla:escalated', { leadId: esc.leadId, slaTimerId, timer })
+       this.emit('sla:escalated', { leadId: esc.leadId, slaTimerId, timer })
+       eventBus.publish('workflow:sla:escalated', { leadId: esc.leadId, slaTimerId, timer })
     }
   }
 

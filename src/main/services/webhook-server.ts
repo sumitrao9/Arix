@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events'
+import { eventBus } from './event-bus'
 import { WorkflowEngine } from './workflow-engine'
 import Store from 'electron-store'
 import { createHmac, timingSafeEqual } from 'crypto'

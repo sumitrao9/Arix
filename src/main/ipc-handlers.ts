@@ -10,6 +10,7 @@ import { setupHealthHandlers } from './ipc/health-handlers'
 import { setupBrowserConfigHandlers } from './ipc/browser-config-handlers'
 import { setupWidgetsHandlers } from './ipc/widgets-handlers'
 import { setupPluginsHandlers } from './ipc/plugins-handlers'
+import { setupEventBusHandlers } from './ipc/event-bus-handlers'
 
 export function setupIpcHandlers(container: any) {
   const { tabManager, workspaceManager, sessionManager, db, store } = container
@@ -26,4 +27,5 @@ export function setupIpcHandlers(container: any) {
   setupBrowserConfigHandlers(container, db, store)
   setupWidgetsHandlers(container, db, store)
   setupPluginsHandlers(container, db, store)
+  setupEventBusHandlers()
 }

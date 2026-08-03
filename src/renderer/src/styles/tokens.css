@@ -64,6 +64,18 @@
   color-scheme: dark;
 }
 
+[data-theme='arctic-light'] {
+  --arix-bg: #e8f4f8;
+  --arix-bg-surface: #f0f7fa;
+  --arix-bg-elevated: #ffffff;
+  --arix-bg-hover: rgba(0, 0, 0, 0.04);
+  --arix-accent: #5c9ead;
+  --arix-text-primary: #1a2a30;
+  --arix-text-secondary: #4a6a7a;
+  --arix-border: rgba(0, 0, 0, 0.08);
+  color-scheme: light;
+}
+
 [data-theme='opera-gx'] {
   --arix-bg: #050507;
   --arix-bg-surface: rgba(14, 14, 18, 0.7);

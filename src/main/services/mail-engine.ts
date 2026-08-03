@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events'
+import { eventBus } from './event-bus'
 import { db } from '../db/client'
 import { emailAccounts, threads, messages, leads, blacklist } from '../db/schema'
 import { eq, and } from 'drizzle-orm'
@@ -126,7 +127,8 @@ export class MailEngine extends EventEmitter {
             baseDelayMs: 500,
             maxDelayMs: 30000,
             onRetry: ({ attempt, delay, error }) => {
-              this.emit('send:retry', { accountId, mail, attempt, delay, error: error.message })
+               this.emit('send:retry', { accountId, mail, attempt, delay, error: error.message })
+               eventBus.publish('mail:send:retry', { accountId, mail, attempt, delay, error: error.message })
             }
           }
         )
@@ -146,7 +148,8 @@ export class MailEngine extends EventEmitter {
           .where(eq(emailAccounts.id, accountId))
           .run()
       }
-      this.emit('send:failed', { accountId, mail, error: result.error })
+       this.emit('send:failed', { accountId, mail, error: result.error })
+       eventBus.publish('mail:send:failed', { accountId, mail, error: result.error })
       return result
     }
 
@@ -208,7 +211,8 @@ export class MailEngine extends EventEmitter {
       result.warning = `You've sent ${newCount} emails today on ${account.email}. Approaching today's limit (${limit}${limit < SEND_HARD_STOP_AT ? ', still ramping up' : ''}).`
     }
 
-    this.emit('send:success', { accountId, mail, result })
+     this.emit('send:success', { accountId, mail, result })
+     eventBus.publish('mail:send:success', { accountId, mail, result })
     return result
   }
 
@@ -249,7 +253,8 @@ export class MailEngine extends EventEmitter {
   }
 
   private log(level: string, message: string): void {
-    this.emit('log', { level, message, at: new Date().toISOString() })
+     this.emit('log', { level, message, at: new Date().toISOString() })
+     eventBus.publish('mail:log', { level, message, at: new Date().toISOString() })
   }
 
   async syncAccount(
@@ -275,6 +280,7 @@ export class MailEngine extends EventEmitter {
           maxDelayMs: 15000,
           onRetry: ({ attempt, delay, error }) => {
             this.emit('sync:retry', { accountId, attempt, delay, error: error.message })
+       eventBus.publish('mail:sync:retry', { accountId, attempt, delay, error: error.message })
           }
         })
       )
@@ -414,6 +420,7 @@ export class MailEngine extends EventEmitter {
           at: message.at
         })
         this.emit('message:received', inboundMessages[inboundMessages.length - 1])
+       eventBus.publish('mail:message:received', inboundMessages[inboundMessages.length - 1])
       }
     }
 
@@ -424,7 +431,8 @@ export class MailEngine extends EventEmitter {
         .run()
     }
 
-    this.emit('account:status', { accountId, status: 'ok' })
+     this.emit('account:status', { accountId, status: 'ok' })
+     eventBus.publish('mail:account:status', { accountId, status: 'ok' })
     return { ok: true, newMessages: inboundMessages }
   }
 

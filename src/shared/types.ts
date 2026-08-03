@@ -34,7 +34,15 @@ export type ModuleName =
   | 'ab-campaigns'
   | 'retry-policies'
   | 'lead-routing'
-export type ThemeMode = 'dark' | 'light'
+export type ThemeMode =
+  | 'dark'
+  | 'light'
+  | 'high-contrast'
+  | 'opera-gx'
+  | 'glassmorphism'
+  | 'neon-cyberpunk'
+  | 'nordic'
+  | 'arctic-light'
 export type SubTab = 'leads' | 'crawl' | 'campaigns' | 'dedupe' | 'jobs' | 'analytics'
 
 export interface FavoriteFolder {
