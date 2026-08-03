@@ -1,0 +1,160 @@
+{
+  "name": "ARIX Lead Outreach Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-1",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "arix-lead-trigger"
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $input.first().json;\nconst score = lead.enrichmentScore || 0;\nconst category = lead.category || '';\n\nconst templates = {\n  tech: {\n    subject: `Automating operational bottlenecks at ${lead.businessName}`,\n    body: `Hi,\\n\\nI was looking at ${lead.businessName} and noticed several workflows that could be automated to save your team hours of manual effort daily.\\n\\nI'm a software engineer specializing in custom automation pipelines and tools that help businesses scale operations and increase profit margins.\\n\\nAre you open to a quick 5-minute chat this week?\\n\\nBest,\\nAutomation Architect`\n  },\n  local: {\n    subject: `Quick website optimization ideas for ${lead.businessName}`,\n    body: `Hi,\\n\\nI was reviewing the web presence for ${lead.businessName} and spotted a few quick wins that could boost your conversions and online bookings.\\n\\nI'm a web developer and ads specialist - I build high-performance sites and set up ad campaigns designed to increase revenue for businesses in the ${lead.category || 'local business'} space.\\n\\nWould you be open to reviewing a couple of suggestions on a brief call?\\n\\nBest,\\nWeb & Ads Developer`\n  }\n};\n\nconst matched = Object.entries(templates).find(([kw]) => category.toLowerCase().includes(kw));\nconst template = matched ? matched[1] : templates.tech;\n\nreturn [{\n  json: {\n    ...lead,\n    emailSubject: template.subject,\n    emailBody: template.body,\n    score,\n    touchIndex: 0\n  }\n}];"
+      },
+      "id": "template-1",
+      "name": "Select Niche Template",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:4000/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"google/gemini-2.5-flash\",\n  \"messages\": [{\n    \"role\": \"user\",\n    \"content\": \"Write a high-converting, personalized cold outreach B2B email to a business named \\\"{{ $json.businessName }}\\\". Their category/niche is \\\"{{ $json.category || 'local business' }}\\\". Keep it concise, professional, under 150 words. Return a JSON object with exactly two keys: \\\"subject\\\" and \\\"body\\\". Return raw JSON only, no markdown.\"\n  }],\n  \"temperature\": 0.7,\n  \"response_format\": { \"type\": \"json_object\" }\n}",
+        "options": {}
+      },
+      "id": "ai-enhance-1",
+      "name": "AI Enhancement (LiteLLM)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [690, 300],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "litellm-auth",
+          "name": "LiteLLM Auth"
+        }
+      },
+      "alwaysOutputData": true,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ai-success",
+              "leftValue": "={{ $json.choices?.[0]?.message?.content }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "isNotEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ai-check-1",
+      "name": "AI Success?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [910, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const aiResponse = $input.first().json;\nconst content = aiResponse.choices?.[0]?.message?.content || '{}';\nconst parsed = JSON.parse(content.replace(/^```json\\s*/i, '').replace(/```\\s*$/, '').trim());\nreturn [{\n  json: {\n    ...$input.first().json,\n    emailSubject: parsed.subject || $input.first().json.emailSubject,\n    emailBody: parsed.body || $input.first().json.emailBody,\n    aiEnhanced: true\n  }\n}];"
+      },
+      "id": "ai-parse-1",
+      "name": "Parse AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1130, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"to\": \"{{ $json.email }}\",\n  \"subject\": \"{{ $json.emailSubject }}\",\n  \"body\": \"{{ $json.emailBody }}\",\n  \"leadId\": \"{{ $json.id }}\"\n}",
+        "options": {}
+      },
+      "id": "send-email-1",
+      "name": "Send Outreach Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1350, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/track",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"leadId\": \"{{ $json.leadId || $json.id }}\",\n  \"event\": \"outreach_sent\",\n  \"touchIndex\": 0,\n  \"timestamp\": \"{{ new Date().toISOString() }}\"\n}",
+        "options": {}
+      },
+      "id": "track-1",
+      "name": "Track Outreach",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1570, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [{ "node": "Select Niche Template", "type": "main", "index": 0 }]
+      ]
+    },
+    "Select Niche Template": {
+      "main": [
+        [{ "node": "AI Enhancement (LiteLLM)", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Enhancement (LiteLLM)": {
+      "main": [
+        [{ "node": "AI Success?", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Success?": {
+      "main": [
+        [{ "node": "Parse AI Response", "type": "main", "index": 0 }],
+        [{ "node": "Send Outreach Email", "type": "main", "index": 0 }]
+      ]
+    },
+    "Parse AI Response": {
+      "main": [
+        [{ "node": "Send Outreach Email", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Outreach Email": {
+      "main": [
+        [{ "node": "Track Outreach", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": ["arix", "outreach", "automation"]
+}

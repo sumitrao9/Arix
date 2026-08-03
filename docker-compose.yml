@@ -1,0 +1,221 @@
+version: '3.8'
+
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm:latest
+    container_name: arix-litellm
+    ports:
+      - '4000:4000'
+    volumes:
+      - ./data/litellm:/data
+      - ./config/litellm.yaml:/app/config.yaml
+    environment:
+      - LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY:-sk-arix-local-dev-key}
+      - LITELLM_LOG_LEVEL=INFO
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:4000/health']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - arix-net
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: arix-ollama
+    ports:
+      - '11434:11434'
+    volumes:
+      - ./data/ollama:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_MODELS=/root/.ollama/models
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:11434/api/tags']
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    networks:
+      - arix-net
+    deploy:
+      resources:
+        limits:
+          memory: 8G
+
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: arix-n8n
+    ports:
+      - '5678:5678'
+    volumes:
+      - ./data/n8n:/home/node/.n8n
+      - ./config/n8n/.env:/home/node/.n8n/.env:ro
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - N8N_BASIC_AUTH_ACTIVE=false
+      - DB_TYPE=postgresdb
+      - DB_POSTGRESDB_HOST=postgres
+      - DB_POSTGRESDB_PORT=5432
+      - DB_POSTGRESDB_DATABASE=n8n
+      - DB_POSTGRESDB_USER=n8n
+      - DB_POSTGRESDB_PASSWORD=${N8N_DB_PASSWORD:-arix_n8n_password}
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=720
+      - GENERIC_TIMEZONE=Asia/Kolkata
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:-arix-n8n-encryption-key-change-me}
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:5678/healthz']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - arix-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: arix-postgres
+    ports:
+      - '5432:5432'
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=n8n
+      - POSTGRES_USER=n8n
+      - POSTGRES_PASSWORD=${N8N_DB_PASSWORD:-n8n_password}
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U n8n -d n8n']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - arix-net
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+
+  redis:
+    image: redis:7-alpine
+    container_name: arix-redis
+    ports:
+      - '6379:6379'
+    volumes:
+      - ./data/redis:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - arix-net
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: arix-grafana
+    ports:
+      - '3000:3000'
+    volumes:
+      - ./data/grafana:/var/lib/grafana
+      - ./config/grafana/provisioning:/etc/grafana/provisioning
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_INSTALL_PLUGINS=grafana-clock-panel,grafana-simple-json-datasource
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:3000/api/health']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - arix-net
+    depends_on:
+      - prometheus
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: arix-prometheus
+    ports:
+      - '9090:9090'
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./data/prometheus:/prometheus
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'wget', '--spider', 'http://localhost:9090/-/healthy']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - arix-net
+
+  nextcloud:
+    image: nextcloud:apache
+    container_name: arix-nextcloud
+    ports:
+      - '8080:80'
+    volumes:
+      - ./data/nextcloud:/var/www/html/data
+      - ./config/nextcloud:/var/www/html/config
+    environment:
+      - NEXTCLOUD_ADMIN_USER=admin
+      - NEXTCLOUD_ADMIN_PASSWORD=${NEXTCLOUD_PASSWORD:-admin}
+      - NEXTCLOUD_TRUSTED_DOMAINS=localhost
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:8080/status.php']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - arix-net
+    depends_on:
+      - postgres
+
+  calcom:
+    image: calcom/calcom:latest
+    container_name: arix-calcom
+    ports:
+      - '3001:3000'
+    volumes:
+      - ./data/calcom:/app/prisma
+      - ./config/calcom:/app/.env
+    environment:
+      - DATABASE_URL=postgresql://n8n:${N8N_DB_PASSWORD:-n8n_password}@postgres:5432/calcom
+      - NEXTAUTH_URL=http://localhost:3001
+      - CALCOM_SECRET=${CALCOM_SECRET:-calcom_secret_key}
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:3001/api/health']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - arix-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  arix-net:
+    driver: bridge
+
+volumes:
+  postgres:
+  redis:
+  grafana:
+  prometheus:

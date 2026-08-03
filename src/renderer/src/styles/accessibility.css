@@ -1,0 +1,264 @@
+/* =========================================
+   Accessibility Enhancements
+   ========================================= */
+
+/* High contrast mode enhancements */
+[data-theme='high-contrast'] {
+  --arix-focus-ring: 3px solid #ffff00;
+  --arix-focus-ring-offset: 3px;
+}
+
+/* Focus visible for all interactive elements */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible,
+[role='button']:focus-visible,
+[role='link']:focus-visible,
+[role='menuitem']:focus-visible,
+[role='tab']:focus-visible {
+  outline: var(--arix-focus-ring, 2px solid var(--arix-accent));
+  outline-offset: var(--arix-focus-ring-offset, 2px);
+}
+
+/* Skip navigation link */
+.arix-skip-nav {
+  position: absolute;
+  top: -100%;
+  left: 0;
+  background: var(--arix-accent);
+  color: #fff;
+  padding: 8px 16px;
+  z-index: 10000;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 0 0 8px 0;
+  transition: top 0.2s ease;
+}
+
+.arix-skip-nav:focus {
+  top: 0;
+}
+
+/* Screen reader only */
+.arix-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ARIA live region for dynamic content */
+.arix-live-region {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Improved contrast for text */
+[data-theme='high-contrast'] .arix-text-secondary,
+[data-theme='high-contrast'] [style*='color: var(--arix-text-secondary)'] {
+  color: #ffffff !important;
+}
+
+[data-theme='high-contrast'] .arix-text-primary,
+[data-theme='high-contrast'] [style*='color: var(--arix-text-primary)'] {
+  color: #ffffff !important;
+}
+
+/* Larger click targets for accessibility */
+[data-theme='high-contrast'] button,
+[data-theme='high-contrast'] [role='button'] {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+[data-theme='high-contrast'] input,
+[data-theme='high-contrast'] select,
+[data-theme='high-contrast'] textarea {
+  min-height: 44px;
+  font-size: 16px; /* Prevents iOS zoom on focus */
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Forced colors mode (Windows High Contrast) */
+@media (forced-colors: active) {
+  .arix-btn,
+  .arix-card,
+  .arix-input,
+  .arix-tab {
+    border: 2px solid CanvasText;
+  }
+
+  .arix-btn-primary {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  .arix-sidebar-item-active {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  *:focus-visible {
+    outline: 3px solid Highlight;
+  }
+}
+
+/* Dyslexia-friendly font option */
+[data-font='dyslexia'] {
+  --arix-font-sans:
+    'OpenDyslexic', 'Comic Sans MS', 'Chalkboard SE',
+    -apple-system, BlinkMacSystemFont, sans-serif;
+  --arix-letter-spacing-normal: 0.05em;
+  --arix-line-height-normal: 1.8;
+  --arix-line-height-relaxed: 2.0;
+}
+
+/* Dyslexia-friendly text styling */
+[data-font='dyslexia'] p,
+[data-font='dyslexia'] .arix-text-body {
+  letter-spacing: 0.05em;
+  word-spacing: 0.1em;
+  line-height: 1.8;
+}
+
+[data-font='dyslexia'] .arix-card {
+  line-height: 1.8;
+}
+
+/* Color blindness: ensure info is not conveyed by color alone */
+.arix-badge,
+.arix-status-dot {
+  border: 2px solid currentColor;
+}
+
+/* Ensure sufficient color contrast in all themes */
+[data-theme='light'] .arix-text-secondary {
+  color: #555555 !important;
+}
+
+[data-theme='light'] .arix-text-primary {
+  color: #1a1a1a !important;
+}
+
+/* Accessible focus indicators for dockview tabs */
+.dockview-tab:focus-visible {
+  outline: 2px solid var(--arix-accent) !important;
+  outline-offset: -2px !important;
+}
+
+/* Accessible scrollbar */
+.arix-scrollable {
+  scrollbar-width: thin;
+  scrollbar-color: var(--arix-border) transparent;
+}
+
+/* Ensure minimum contrast ratio of 4.5:1 for normal text */
+[data-theme='opera-gx'] .arix-text-secondary {
+  color: rgba(255, 255, 255, 0.7) !important;
+}
+
+/* Accessible icon buttons - ensure they have visible labels */
+button[aria-label] {
+  position: relative;
+}
+
+/* Error and success states need non-color indicators */
+.arix-badge-danger::before {
+  content: '⚠';
+  margin-right: 4px;
+}
+
+.arix-badge-success::before {
+  content: '✓';
+  margin-right: 4px;
+}
+
+.arix-badge-warning::before {
+  content: '⚡';
+  margin-right: 4px;
+}
+
+/* Touch target sizing for mobile */
+@media (pointer: coarse) {
+  .arix-sidebar-item,
+  .arix-btn,
+  .arix-tab {
+    min-height: 44px;
+  }
+
+  .arix-sidebar-item {
+    padding: 0 14px;
+  }
+}
+
+/* Keyboard navigation visible */
+.arix-keyboard-nav *:focus {
+  outline: 2px solid var(--arix-accent) !important;
+  outline-offset: 2px !important;
+}
+
+/* Visually hidden but accessible */
+.arix-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Ensure link underlines for accessibility */
+a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Better form labels */
+label {
+  cursor: pointer;
+}
+
+input[aria-label],
+textarea[aria-label],
+select[aria-label] {
+  /* Ensure associated label is visually associated */
+}
+
+/* Toast/notification accessibility */
+[role='alert'] {
+  aria-live: assertive;
+}
+
+[role='status'] {
+  aria-live: polite;
+}

@@ -1,0 +1,27 @@
+/* UI Component-specific styles extending components.css */
+
+/* ---- Floating label pattern (Tailwind doesn't cover this) ---- */
+.arix-input-float-wrapper {
+  position: relative;
+}
+
+.arix-input-float-label {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--arix-text-secondary);
+  font-size: 12px;
+  pointer-events: none;
+  transition: all 0.15s ease;
+  background: transparent;
+}
+
+.arix-input-float-wrapper .arix-input:focus + .arix-input-float-label,
+.arix-input-float-wrapper .arix-input:not(:placeholder-shown) + .arix-input-float-label {
+  top: -8px;
+  font-size: 9px;
+  color: var(--arix-accent);
+  background: var(--arix-bg-elevated);
+  padding: 0 4px;
+}

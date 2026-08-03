@@ -326,6 +326,7 @@ export default function App() {
             Unlock Workspace
           </button>
         </form>
+      </div>
       </ErrorBoundary>
     )
   }
@@ -428,7 +429,7 @@ export default function App() {
           }
         }}
       />
+      </div>
       </ErrorBoundary>
-    </div>
   )
 }

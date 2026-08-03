@@ -1,0 +1,146 @@
+{
+  "name": "ARIX 3-Touch Drip Sequence",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-2",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300],
+      "rules": {
+        "item": [
+          {
+            "hour": 9,
+            "minute": 0
+          }
+        ]
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const today = new Date().toISOString().slice(0, 10);\nconst threeDaysAgo = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);\nconst sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);\n\nreturn [{\n  json: {\n    today,\n    touch1Date: threeDaysAgo,\n    touch2Date: sevenDaysAgo,\n    status: 'Contacted'\n  }\n}];"
+      },
+      "id": "date-calc-1",
+      "name": "Calculate Touch Dates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": "leads",
+        "where": {
+          "status": "={{ $json.status }}",
+          "createdAt": {
+            "_lte": "={{ $json.touch1Date }}"
+          }
+        },
+        "limit": 50
+      },
+      "id": "fetch-leads-1",
+      "name": "Fetch Qualified Leads",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [690, 300],
+      "credentials": {
+        "postgres": {
+          "id": "arix-postgres",
+          "name": "ARIX PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const leads = $input.all();\nconst touchIndex = $input.first().json.touchIndex || 0;\n\nconst delays = [\n  0,\n  3 * 24 * 60 * 60 * 1000,\n  7 * 24 * 60 * 60 * 1000\n];\n\nreturn leads.map(lead => ({\n  json: {\n    ...lead.json,\n    touchIndex,\n    runAt: Date.now() + delays[touchIndex]\n  }\n}));"
+      },
+      "id": "schedule-touches-1",
+      "name": "Schedule Touch Delays",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [910, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const lead = $input.first().json;\nconst touchIndex = lead.touchIndex;\n\nconst templates = {\n  tech: [\n    { subject: `Automating operational bottlenecks at ${lead.businessName}`, body: `Hi,\\n\\nI was looking at ${lead.businessName}...` },\n    { subject: `Following up - automation ideas for ${lead.businessName}`, body: `Hi,\\n\\nJust wanted to loop back in...` },\n    { subject: `Last note - custom automation for ${lead.businessName}`, body: `Hi,\\n\\nI'll keep this brief...` }\n  ],\n  local: [\n    { subject: `Quick website optimization ideas for ${lead.businessName}`, body: `Hi,\\n\\nI was reviewing the web presence...` },\n    { subject: `Re: website ideas for ${lead.businessName}`, body: `Hi,\\n\\nCircling back from my previous message...` },\n    { subject: `One last note - ${lead.businessName}`, body: `Hi,\\n\\nThis will be my last follow-up...` }\n  ]\n};\n\nconst set = templates.tech;\nconst template = set[touchIndex] || set[2];\n\nreturn [{\n  json: {\n    ...lead,\n    emailSubject: template.subject,\n    emailBody: template.body,\n    touchIndex\n  }\n}];"
+      },
+      "id": "template-2",
+      "name": "Select Touch Template",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1130, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/send",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"to\": \"{{ $json.email }}\",\n  \"subject\": \"{{ $json.emailSubject }}\",\n  \"body\": \"{{ $json.emailBody }}\",\n  \"leadId\": \"{{ $json.id }}\"\n}",
+        "options": {}
+      },
+      "id": "send-email-2",
+      "name": "Send Drip Email",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1350, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/api/track",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"leadId\": \"{{ $json.leadId || $json.id }}\",\n  \"event\": \"drip_touch\",\n  \"touchIndex\": \"{{ $json.touchIndex }}\",\n  \"timestamp\": \"{{ new Date().toISOString() }}\"\n}",
+        "options": {}
+      },
+      "id": "track-2",
+      "name": "Track Drip Touch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1570, 300]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [{ "node": "Calculate Touch Dates", "type": "main", "index": 0 }]
+      ]
+    },
+    "Calculate Touch Dates": {
+      "main": [
+        [{ "node": "Fetch Qualified Leads", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fetch Qualified Leads": {
+      "main": [
+        [{ "node": "Schedule Touch Delays", "type": "main", "index": 0 }]
+      ]
+    },
+    "Schedule Touch Delays": {
+      "main": [
+        [{ "node": "Select Touch Template", "type": "main", "index": 0 }]
+      ]
+    },
+    "Select Touch Template": {
+      "main": [
+        [{ "node": "Send Drip Email", "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Drip Email": {
+      "main": [
+        [{ "node": "Track Drip Touch", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": ["arix", "drip", "automation"]
+}

@@ -1,0 +1,187 @@
+/* =========================================
+   Typography System
+   ========================================= */
+
+/* Base typography scale */
+:root {
+  --arix-font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Icons',
+    'Helvetica Neue', 'Segoe UI', Roboto, sans-serif;
+  --arix-font-mono:
+    'SF Mono', 'Fira Code', 'Cascadia Code', 'JetBrains Mono',
+    'Consolas', 'Monaco', 'Liberation Mono', monospace;
+  --arix-font-serif:
+    'Georgia', 'Times New Roman', 'Noto Serif', serif;
+
+  /* Font sizes (adjustable via --arix-font-size base) */
+  --arix-font-size: 14px;
+  --arix-font-xs: calc(var(--arix-font-size) * 0.75);
+  --arix-font-sm: calc(var(--arix-font-size) * 0.875);
+  --arix-font-base: var(--arix-font-size);
+  --arix-font-md: calc(var(--arix-font-size) * 1.125);
+  --arix-font-lg: calc(var(--arix-font-size) * 1.25);
+  --arix-font-xl: calc(var(--arix-font-size) * 1.5);
+  --arix-font-2xl: calc(var(--arix-font-size) * 1.875);
+  --arix-font-3xl: calc(var(--arix-font-size) * 2.25);
+
+  /* Line heights */
+  --arix-line-height-tight: 1.25;
+  --arix-line-height-normal: 1.5;
+  --arix-line-height-relaxed: 1.625;
+  --arix-line-height-loose: 1.75;
+
+  /* Font weights */
+  --arix-font-weight-light: 300;
+  --arix-font-weight-normal: 400;
+  --arix-font-weight-medium: 500;
+  --arix-font-weight-semibold: 600;
+  --arix-font-weight-bold: 700;
+
+  /* Letter spacing */
+  --arix-letter-spacing-tight: -0.02em;
+  --arix-letter-spacing-normal: 0;
+  --arix-letter-spacing-wide: 0.02em;
+  --arix-letter-spacing-wider: 0.05em;
+}
+
+/* Reading mode typography */
+[data-reading-mode='true'] {
+  --arix-font-size: 16px;
+  --arix-line-height-normal: 1.7;
+  --arix-line-height-relaxed: 1.8;
+  --arix-font-sans:
+    'Georgia', 'Noto Serif', 'Times New Roman', serif;
+  --arix-font-mono:
+    'SF Mono', 'Fira Code', 'Consolas', monospace;
+}
+
+[data-reading-mode='true'] .arix-card,
+[data-reading-mode='true'] .arix-surface {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+[data-reading-mode='true'] p,
+[data-reading-mode='true'] .arix-text-body {
+  font-size: var(--arix-font-base);
+  line-height: var(--arix-line-height-relaxed);
+  letter-spacing: var(--arix-letter-spacing-normal);
+}
+
+[data-reading-mode='true'] h1,
+[data-reading-mode='true'] h2,
+[data-reading-mode='true'] h3 {
+  line-height: var(--arix-line-height-tight);
+  letter-spacing: var(--arix-letter-spacing-tight);
+}
+
+/* Code font improvements */
+[data-code-font='fira'] {
+  --arix-font-mono: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+}
+
+[data-code-font='jetbrains'] {
+  --arix-font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+}
+
+[data-code-font='sf'] {
+  --arix-font-mono: 'SF Mono', 'Consolas', 'Monaco', monospace;
+}
+
+[data-code-font='cascadia'] {
+  --arix-font-mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+}
+
+/* Font scaling classes */
+.arix-font-scale-sm {
+  --arix-font-size: 12px;
+}
+.arix-font-scale-md {
+  --arix-font-size: 14px;
+}
+.arix-font-scale-lg {
+  --arix-font-size: 16px;
+}
+.arix-font-scale-xl {
+  --arix-font-size: 18px;
+}
+
+/* Line height controls */
+.arix-line-height-tight {
+  line-height: var(--arix-line-height-tight);
+}
+.arix-line-height-normal {
+  line-height: var(--arix-line-height-normal);
+}
+.arix-line-height-relaxed {
+  line-height: var(--arix-line-height-relaxed);
+}
+.arix-line-height-loose {
+  line-height: var(--arix-line-height-loose);
+}
+
+/* Emoji support */
+.arix-emoji {
+  font-size: 1.2em;
+  line-height: 1;
+  vertical-align: -0.1em;
+}
+
+/* Ensure emoji render properly */
+.arix-emoji,
+[data-theme] .arix-emoji {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+}
+
+/* Accessibility font enhancements */
+[data-theme='high-contrast'] {
+  --arix-font-sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --arix-font-size: 16px;
+  --arix-line-height-normal: 1.6;
+}
+
+/* Larger accessible fonts */
+.arix-accessibility-fonts {
+  --arix-font-size: 16px;
+  --arix-font-sm: 14px;
+  --arix-font-base: 16px;
+  --arix-font-md: 18px;
+  --arix-line-height-normal: 1.6;
+  --arix-line-height-relaxed: 1.75;
+}
+
+/* Better code fonts for editor */
+.arix-code-font {
+  font-family: var(--arix-font-mono);
+  font-size: var(--arix-font-sm);
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+
+/* Responsive typography */
+@media (max-width: 768px) {
+  :root {
+    --arix-font-size: 13px;
+  }
+}
+
+@media (max-width: 480px) {
+  :root {
+    --arix-font-size: 12px;
+  }
+}
+
+/* Print / reading mode */
+@media print {
+  :root {
+    --arix-font-size: 12px;
+    --arix-line-height-normal: 1.5;
+  }
+  .arix-topbar,
+  .arix-sidebar,
+  .arix-statusbar,
+  .arix-dock-toolbar {
+    display: none !important;
+  }
+}
