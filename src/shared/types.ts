@@ -19,5 +19,39 @@ export type ModuleName =
   | 'assets'
   | 'plugins'
   | 'git'
+  | 'favorites'
+  | 'projects'
+  | 'explorer'
+  | 'activity'
+  | 'clipboard'
+  | 'snippets'
+  | 'widgets'
+  | 'sla-timers'
+  | 'crm-sync'
+  | 'slack-notifications'
+  | 'external-webhooks'
+  | 'email-tracking'
+  | 'ab-campaigns'
+  | 'retry-policies'
+  | 'lead-routing'
 export type ThemeMode = 'dark' | 'light'
 export type SubTab = 'leads' | 'crawl' | 'campaigns' | 'dedupe' | 'jobs' | 'analytics'
+
+export interface FavoriteFolder {
+  id: string
+  name: string
+  path: string
+}
+
+export interface RecentChange {
+  path: string
+  name: string
+  type: string
+  timestamp: number
+}
+
+export interface SmartFolder {
+  id: string
+  name: string
+  rule: string
+}

@@ -26,6 +26,7 @@ import { SessionManager } from './session-manager'
 import { PluginRegistry } from './plugin-registry'
 import { TerminalManager } from './terminal-manager'
 import { DirectoryWatcherService } from './services/directory-watcher'
+import { RestApiServer } from './services/rest-api'
 import { autoUpdater } from 'electron-updater'
 
 let mainWindowRef: BrowserWindow | null = null
@@ -47,6 +48,7 @@ let workspaceManager: WorkspaceManager | null = null
 let sessionManager: SessionManager | null = null
 let pluginRegistry: PluginRegistry | null = null
 let directoryWatcher: DirectoryWatcherService | null = null
+let restApi: RestApiServer | null = null
 let tray: Tray | null = null
 
 function createTray(mainWindow: BrowserWindow) {
@@ -111,7 +113,7 @@ function createWindow(): void {
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      sandbox: true
     }
   })
 
@@ -255,8 +257,12 @@ app.whenReady().then(() => {
     workspaceManager = new WorkspaceManager()
     sessionManager = new SessionManager()
     pluginRegistry = new PluginRegistry()
+    pluginRegistry.setMainWindow(mainWindow)
     directoryWatcher = new DirectoryWatcherService()
     new TerminalManager()
+    restApi = new RestApiServer()
+    restApi.setMainWindow(mainWindow)
+    restApi.start()
     tabManager = new TabManager(mainWindow, sessionManager)
     // setupIpcHandlers is called after window creation since tabManager requires a window
     setupIpcHandlers(tabManager, workspaceManager, sessionManager)

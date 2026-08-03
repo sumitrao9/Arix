@@ -3,6 +3,7 @@ import { leads, emailAccounts, jobQueue } from '../db/schema'
 import { eq } from 'drizzle-orm'
 import { CampaignService } from './campaign'
 import { scoreToPriority } from './scoring'
+import { EncryptionService } from './encryption'
 
 import Store from 'electron-store'
 
@@ -324,9 +325,18 @@ export class AutomationService {
 
     // AI Enhancement — only for Touch 1 to save API credits
     if (touchIndex === 0) {
-      const openRouterKey =
-        (store.get('arix-openrouter-api-key') as string) || process.env.OPENROUTER_API_KEY
-      const openAiKey = (store.get('arix-openai-api-key') as string) || process.env.OPENAI_API_KEY
+      const encryptedRouterKey = store.get('arix-openrouter-api-key') as string | undefined
+      const encryptedOpenAiKey = store.get('arix-openai-api-key') as string | undefined
+
+      let openRouterKey = process.env.OPENROUTER_API_KEY || undefined
+      let openAiKey = process.env.OPENAI_API_KEY || undefined
+
+      if (encryptedRouterKey) {
+        try { openRouterKey = EncryptionService.decrypt(encryptedRouterKey) } catch {}
+      }
+      if (encryptedOpenAiKey) {
+        try { openAiKey = EncryptionService.decrypt(encryptedOpenAiKey) } catch {}
+      }
 
       if (openRouterKey || openAiKey) {
         try {

@@ -1,11 +1,13 @@
 import { ipcMain, session, app } from 'electron'
 import Store from 'electron-store'
+import { z } from 'zod'
 import { TabManager } from './tab-manager'
 import { WorkspaceManager } from './workspace-manager'
 import { SessionManager } from './session-manager'
 import * as fs from 'fs'
 import * as os from 'os'
 import * as path from 'path'
+import { isSafePath } from './security'
 import {
   SCRAPE_PAGE_JS,
   AUTO_SCROLL_JS,
@@ -55,8 +57,25 @@ import { AppLockService } from './services/app-lock'
 import { HealthService } from './services/health'
 import { ScreenshotService } from './services/screenshot'
 import { leadSchema } from '../shared/validation'
+import {
+  fsPathSchema,
+  dbAggregatesSchema,
+  leadAddSchema,
+  leadUpdateSchema,
+  emailSendSchema,
+  vaultSetSchema,
+  workspaceSaveSchema,
+  tabCreateSchema,
+  tabNavigateSchema
+} from '../shared/validation'
 import { randomUUID } from 'crypto'
-import { eq as eqDrizzle, count, sql, and, desc } from 'drizzle-orm'
+import { eq as eqDrizzle, count, sql, and, desc, gte, lte, like, ilike } from 'drizzle-orm'
+import { setupLeadsHandlers } from './ipc/leads-handlers'
+import { setupEmailHandlers } from './ipc/email-handlers'
+import { setupFilesHandlers } from './ipc/files-handlers'
+import { setupBrowserHandlers } from './ipc/browser-handlers'
+import { setupSettingsHandlers } from './ipc/settings-handlers'
+import { PluginRegistry } from './plugin-registry'
 
 const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
 const store = new StoreClass()
@@ -69,18 +88,13 @@ interface ActiveDownload {
 }
 const activeDownloads = new Map<string, ActiveDownload>()
 
-export function isSafePath(targetPath: string): boolean {
-  if (!targetPath || targetPath.includes('\0')) return false
-
-  const basePath = path.resolve(app.getPath('userData'))
-  const resolved = path.resolve(targetPath)
-
-  const relative = path.relative(basePath, resolved)
-  if (relative.startsWith('..') || path.isAbsolute(relative)) {
-    return false
+function validateInput<T>(schema: z.ZodSchema<T>, input: unknown): { success: true; data: T } | { success: false; error: string } {
+  const result = schema.safeParse(input)
+  if (result.success) {
+    return { success: true, data: result.data }
   }
-
-  return true
+  const msg = result.error.issues.map((i) => i.message).join('; ')
+  return { success: false, error: msg }
 }
 
 export function setupIpcHandlers(
@@ -244,8 +258,10 @@ export function setupIpcHandlers(
     return { success: true }
   })
 
-  ipcMain.handle('tab:create', (_, { url, profileId, isIncognito }) => {
-    // If incognito is requested, generate a transient profileId if not already defined as transient
+  ipcMain.handle('tab:create', (_, input) => {
+    const validation = validateInput(tabCreateSchema, input)
+    if (!validation.success) return { success: false, error: validation.error }
+    const { url, profileId, isIncognito } = validation.data
     const actualProfileId = isIncognito
       ? `incognito-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
       : profileId || 'default'
@@ -253,7 +269,12 @@ export function setupIpcHandlers(
   })
   ipcMain.handle('tab:activate', (_, { id }) => tabManager.activateTab(id))
   ipcMain.handle('tab:destroy', (_, { id }) => tabManager.destroyTab(id))
-  ipcMain.handle('tab:navigate', (_, { id, url }) => tabManager.navigate(id, url))
+  ipcMain.handle('tab:navigate', (_, input) => {
+    const validation = validateInput(tabNavigateSchema, input)
+    if (!validation.success) return { success: false, error: validation.error }
+    const { id, url } = validation.data
+    return tabManager.navigate(id, url)
+  })
   ipcMain.handle('tab:updateBounds', (_, rect) => tabManager.updateBounds(rect))
   ipcMain.handle('tab:toggleDevTools', (_, { id }) => {
     // Retrieve view contents and toggle Developer Tools
@@ -408,9 +429,13 @@ export function setupIpcHandlers(
     }
   })
 
-  ipcMain.handle('workspace:save', (_, { id, name, layoutJson, tabsJson }) =>
-    workspaceManager.saveWorkspace(id, name, layoutJson, tabsJson)
-  )
+  ipcMain.handle('workspace:save', (_, input) => {
+    const validation = validateInput(workspaceSaveSchema, input)
+    if (!validation.success) return { success: false, error: validation.error }
+    const { name, layout } = validation.data
+    const id = `ws-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+    return workspaceManager.saveWorkspace(id, name, JSON.stringify(layout), '')
+  })
   ipcMain.handle('workspace:load', (_, { id }) => workspaceManager.loadWorkspace(id))
 
   ipcMain.handle('workspace:list', async () => {
@@ -437,7 +462,9 @@ export function setupIpcHandlers(
             'INSERT INTO history_index(rowid, url, title, visited_at) VALUES ((SELECT rowid FROM history WHERE id = ?), ?, ?, ?)'
           )
           .run(id, url, title, Date.now())
-      } catch {}
+      } catch (e) {
+        console.warn('history:add index error', e)
+      }
       return { success: true }
     } catch (e: any) {
       console.error('history:add error', e)
@@ -473,24 +500,53 @@ export function setupIpcHandlers(
 
   ipcMain.handle(
     'db:get-aggregates',
-    async (_, { table, groupBy, aggregate = 'count', whereClause }) => {
+    async (_, input) => {
+      const validation = validateInput(dbAggregatesSchema, input)
+      if (!validation.success) return { success: false, error: validation.error }
+      const { table, groupBy, aggregate } = validation.data
       try {
-        const allowedTables = ['leads', 'messages', 'email_accounts', 'execution_logs']
-        const allowedAggregates = ['count', 'sum', 'avg']
-        if (!allowedTables.includes(table) || !allowedAggregates.includes(aggregate)) {
-          return { success: false, error: 'Invalid table or aggregate function' }
+        const allowedTables: Record<string, any> = {
+          leads: leads,
+          messages: messages,
+          email_accounts: emailAccounts,
+          execution_logs: executionLogs
         }
 
-        let sqlText = `SELECT ${groupBy || '1'} as group_value, ${aggregate}(*) as value FROM ${table}`
-        if (whereClause) {
-          sqlText += ` WHERE ${whereClause}`
+        const schema = allowedTables[table]
+        if (!schema) {
+          return { success: false, error: 'Invalid table' }
         }
+
+        const groupCol = groupBy ? (schema as any)[groupBy] : null
+        if (groupBy && !groupCol) {
+          return { success: false, error: 'Invalid group by column' }
+        }
+
+        let selectObj: any
+        if (aggregate === 'count') {
+          selectObj = { group_value: groupCol ? groupCol : sql`1`, value: count() }
+        } else {
+          const allowedAggregates: Record<string, () => any> = {
+            count: () => count(),
+            sum: () => sql<number>`SUM(${groupCol || '*'})`,
+            avg: () => sql<number>`AVG(${groupCol || '*'})`,
+            min: () => sql<number>`MIN(${groupCol || '*'})`,
+            max: () => sql<number>`MAX(${groupCol || '*'})`
+          }
+          const aggregateFn = allowedAggregates[aggregate]
+          if (!aggregateFn) {
+            return { success: false, error: 'Invalid aggregate function. Allowed: count, sum, avg, min, max' }
+          }
+          selectObj = { group_value: groupCol ? groupCol : sql`1`, value: aggregateFn() }
+        }
+
+        const query = db.select(selectObj).from(schema as any)
+
         if (groupBy) {
-          sqlText += ` GROUP BY ${groupBy} ORDER BY value DESC`
+          query.groupBy(groupCol as any)
         }
-        sqlText += ' LIMIT 100'
 
-        const rows = (db as any).$client.prepare(sqlText).all()
+        const rows = await query.limit(100).all()
         return { success: true, rows }
       } catch (e: any) {
         console.error('db:get-aggregates error', e)
@@ -503,7 +559,10 @@ export function setupIpcHandlers(
     return await loadUnpackedExtension()
   })
 
-  ipcMain.handle('fs:listDirectory', async (_, { path: dirPath }: { path: string }) => {
+  ipcMain.handle('fs:listDirectory', async (_, input) => {
+    const validation = validateInput(fsPathSchema, input)
+    if (!validation.success) return { success: false, error: validation.error }
+    const { path: dirPath } = validation.data
     try {
       let targetPath = dirPath
       if (dirPath === '~') {
@@ -532,7 +591,10 @@ export function setupIpcHandlers(
     }
   })
 
-  ipcMain.handle('fs:readFile', async (_, { path: filePath }: { path: string }) => {
+  ipcMain.handle('fs:readFile', async (_, input) => {
+    const validation = validateInput(fsPathSchema, input)
+    if (!validation.success) return { success: false, error: validation.error }
+    const { path: filePath } = validation.data
     try {
       if (!isSafePath(filePath)) {
         return { success: false, error: 'Access Denied: Path escapes security boundaries.' }
@@ -544,190 +606,20 @@ export function setupIpcHandlers(
     }
   })
 
-  ipcMain.handle(
-    'fs:writeFile',
-    async (_, { path: filePath, content }: { path: string; content: string }) => {
-      try {
-        if (!isSafePath(filePath)) {
-          return { success: false, error: 'Access Denied: Path escapes security boundaries.' }
-        }
-        await fs.promises.writeFile(filePath, content, 'utf-8')
-        return { success: true }
-      } catch (err: any) {
-        console.error(err)
-        return { error: err.message }
+  ipcMain.handle('fs:writeFile', async (_, input) => {
+    const validation = validateInput(z.object({ path: z.string().min(1), content: z.string() }), input)
+    if (!validation.success) return { success: false, error: validation.error }
+    const { path: filePath, content } = validation.data
+    try {
+      if (!isSafePath(filePath)) {
+        return { success: false, error: 'Access Denied: Path escapes security boundaries.' }
       }
+      await fs.promises.writeFile(filePath, content, 'utf-8')
+      return { success: true }
+    } catch (err: any) {
+      console.error(err)
+      return { error: err.message }
     }
-  )
-
-  ipcMain.handle('browser:scrape', async () => {
-    return tabManager.executeScriptInActiveTab(SCRAPE_PAGE_JS)
-  })
-
-  // ─── Google Maps / Universal Auto-Scraper ───────────────────────────
-  // Runs an N-round loop: dismiss-cookies → hover → scroll → extract → save leads.
-  // After each round it emits 'browser:scrapeProgress' with live counts so the
-  // renderer can update a live counter without polling.
-  let autoScrapeActive = false
-
-  ipcMain.handle('browser:stopAutoScrape', async () => {
-    autoScrapeActive = false
-    return { stopped: true }
-  })
-
-  ipcMain.handle(
-    'browser:autoScrape',
-    async (event, { maxRounds = 20, delayMs = 2500, useUniversal = false } = {}) => {
-      autoScrapeActive = true
-      const win = tabManager['win'] // access private win ref for renderer messaging
-      const seenNames = new Set<string>()
-      let totalSaved = 0
-      let round = 0
-
-      const emit = (data: object) => {
-        try {
-          win?.webContents?.send('browser:scrapeProgress', data)
-        } catch {}
-      }
-
-      emit({ status: 'started', totalSaved: 0, round: 0 })
-
-      try {
-        // Dismiss cookie banners first
-        await tabManager.executeScriptInActiveTab(UNIVERSAL_DISMISS_JS).catch(() => {})
-        await new Promise((r) => setTimeout(r, 800))
-      } catch {}
-
-      while (autoScrapeActive && round < maxRounds) {
-        round++
-        emit({ status: 'running', round, totalSaved })
-
-        // Check for CAPTCHA
-        try {
-          const hasCaptcha = await tabManager
-            .executeScriptInActiveTab(DETECT_CAPTCHA_JS)
-            .catch(() => false)
-          if (hasCaptcha) {
-            emit({
-              status: 'captcha',
-              round,
-              totalSaved,
-              message: 'CAPTCHA detected — please solve it manually and the scraper will resume.'
-            })
-            await new Promise((r) => setTimeout(r, 8000))
-            continue
-          }
-        } catch {}
-
-        // Hover over cards to trigger lazy-load
-        try {
-          await tabManager.executeScriptInActiveTab(HOVER_JS)
-        } catch {}
-
-        // Scroll the results panel
-        try {
-          if (useUniversal) {
-            await tabManager.executeScriptInActiveTab(UNIVERSAL_AUTO_SCROLL_JS)
-          } else {
-            await tabManager.executeScriptInActiveTab(AUTO_SCROLL_JS)
-          }
-        } catch {}
-
-        // Extract data from current page state
-        let rows: any[] = []
-        try {
-          const raw = await tabManager.executeScriptInActiveTab(
-            useUniversal ? UNIVERSAL_SCRAPE_JS : SCRAPE_PAGE_JS
-          )
-          rows = Array.isArray(raw) ? raw : raw?.rows || []
-        } catch (e: any) {
-          emit({ status: 'error', round, totalSaved, message: e.message })
-        }
-
-        // Save only new leads (dedup by businessName)
-        let roundSaved = 0
-        for (const item of rows) {
-          if (!item.businessName || seenNames.has(item.businessName)) continue
-          seenNames.add(item.businessName)
-          try {
-            const leadId = randomUUID()
-            const dedupeKey = item.email || item.website || `${item.businessName}-${Date.now()}`
-            await db.insert(leads).values({
-              id: leadId,
-              businessName: item.businessName || 'Scraped Business',
-              website: item.website || null,
-              email: item.email || null,
-              phone: item.phone || null,
-              address: item.address || null,
-              category: item.category || null,
-              leadSource: 'auto-scrape',
-              status: 'new',
-              dedupeKey,
-              createdAt: Date.now(),
-              updatedAt: Date.now()
-            })
-            const q = (global as any).jobQueue || new JobQueue()
-            await AutomationService.handleNewLead(leadId, q)
-
-            roundSaved++
-            totalSaved++
-          } catch {}
-        }
-
-        emit({ status: 'running', round, totalSaved, roundSaved, rowsFound: rows.length })
-
-        // For universal mode, try to navigate to next page if scroll is exhausted
-        if (useUniversal && round > 2) {
-          try {
-            const nextUrl = await tabManager.executeScriptInActiveTab(UNIVERSAL_NEXT_PAGE_JS)
-            if (nextUrl) {
-              emit({ status: 'nextPage', round, totalSaved, url: nextUrl })
-              await tabManager.navigate(tabManager['activeId']!, nextUrl)
-              await new Promise((r) => setTimeout(r, delayMs + 1500))
-              await tabManager.executeScriptInActiveTab(UNIVERSAL_DISMISS_JS).catch(() => {})
-            }
-          } catch {}
-        }
-
-        // Randomised delay between rounds
-        const jitter = Math.random() * 800
-        await new Promise((r) => setTimeout(r, delayMs + jitter))
-      }
-
-      autoScrapeActive = false
-      emit({ status: 'completed', round, totalSaved })
-      return { success: true, totalSaved, rounds: round }
-    }
-  )
-
-  ipcMain.handle('browser:readerMode', async () => {
-    const READER_JS = `
-      (() => {
-        const main = document.querySelector('main, article, [role="main"]') || document.body;
-        const mainHTML = main.innerHTML;
-        document.body.innerHTML = \`<div style="max-width:680px;margin:0 auto;padding:40px;font-size:18px;line-height:1.7;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">\${mainHTML}</div>\`;
-        document.querySelectorAll('nav, header, footer, aside, script, style, img, iframe, ad-component').forEach(el => el.remove());
-        document.body.style.background = '#0d0a1b';
-      })();
-    `
-    return tabManager.executeScriptInActiveTab(READER_JS)
-  })
-
-  ipcMain.handle('browser:screenshot', async () => {
-    const { app } = require('electron')
-    // @ts-ignore
-    const view = tabManager.views.get(tabManager.activeId)
-    if (!view) return { success: false, error: 'No active view' }
-    const image = await view.webContents.capturePage()
-    const buffer = image.toPNG()
-    const filename = `screenshot-${Date.now()}.png`
-    const assetsDir = path.join(app.getPath('userData'), 'assets')
-    if (!fs.existsSync(assetsDir)) {
-      fs.mkdirSync(assetsDir, { recursive: true })
-    }
-    const savePath = path.join(assetsDir, filename)
-    fs.writeFileSync(savePath, buffer)
-    return { success: true, filename, url: `file://${savePath}` }
   })
 
   // --- Leads & Database IPC handlers ---
@@ -814,7 +706,10 @@ export function setupIpcHandlers(
     return { success: true, imported, skipped }
   })
 
-  ipcMain.handle('leads:add', async (_, leadData) => {
+  ipcMain.handle('leads:add', async (_, input) => {
+    const validation = validateInput(leadAddSchema, input)
+    if (!validation.success) return { success: false, error: validation.error }
+    const leadData = validation.data
     const now = Date.now()
 
     // Check if duplicate exists by email or website
@@ -1253,7 +1148,6 @@ export function setupIpcHandlers(
 
   // --- Email Campaigns & Templates (Stored via ElectronStore) ---
   ipcMain.handle('templates:list', async () => {
-    const store = new Store()
     return store.get('outreach_templates', [
       {
         id: 't1',
@@ -1265,7 +1159,6 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('templates:save', async (_, { templates }) => {
-    const store = new Store()
     store.set('outreach_templates', templates)
     return { success: true }
   })
@@ -1288,8 +1181,7 @@ export function setupIpcHandlers(
         outlookOAuthTenantId
       }
     ) => {
-      const store = new Store()
-
+  
       if (openRouterKey !== undefined) {
         const encrypted = openRouterKey ? EncryptionService.encrypt(openRouterKey) : ''
         store.set('arix-openrouter-api-key', encrypted)
@@ -1326,17 +1218,12 @@ export function setupIpcHandlers(
   )
 
   ipcMain.handle('settings:getKeys', async () => {
-    const store = new Store()
-
-    const rawOrKey = (store.get('arix-openrouter-api-key') as string) || ''
-    const rawOaiKey = (store.get('arix-openai-api-key') as string) || ''
-
-    const rawGoogleSecret = (store.get('arix-google-oauth-client-secret') as string) || ''
-    const rawOutlookSecret = (store.get('arix-outlook-oauth-client-secret') as string) || ''
 
     return {
-      openRouterKey: rawOrKey ? EncryptionService.decrypt(rawOrKey) : '',
-      openAiKey: rawOaiKey ? EncryptionService.decrypt(rawOaiKey) : '',
+      hasOpenRouterKey: !!(store.get('arix-openrouter-api-key') as string),
+      hasOpenAiKey: !!(store.get('arix-openai-api-key') as string),
+      hasGoogleOAuthSecret: !!(store.get('arix-google-oauth-client-secret') as string),
+      hasOutlookOAuthSecret: !!(store.get('arix-outlook-oauth-client-secret') as string),
       openRouterModel: store.get('arix-openrouter-model') || 'meta-llama/llama-3-8b-instruct:free',
       temperature: store.get('arix-temperature') ?? 0.7,
       maxTokens: store.get('arix-max-tokens') ?? 1000,
@@ -1344,9 +1231,7 @@ export function setupIpcHandlers(
         store.get('arix-system-prompt') ||
         'You are an advanced cold outreach sales engineer. Write clear, personalized emails.',
       googleOAuthClientId: (store.get('arix-google-oauth-client-id') as string) || '',
-      googleOAuthClientSecret: rawGoogleSecret ? EncryptionService.decrypt(rawGoogleSecret) : '',
       outlookOAuthClientId: (store.get('arix-outlook-oauth-client-id') as string) || '',
-      outlookOAuthClientSecret: rawOutlookSecret ? EncryptionService.decrypt(rawOutlookSecret) : '',
       outlookOAuthTenantId: (store.get('arix-outlook-oauth-tenant-id') as string) || 'common'
     }
   })
@@ -1382,8 +1267,7 @@ export function setupIpcHandlers(
 
   ipcMain.handle('settings:import', async (_, { config }) => {
     try {
-      const store = new Store()
-      const data = typeof config === 'string' ? JSON.parse(config) : config
+        const data = typeof config === 'string' ? JSON.parse(config) : config
 
       if (data.openRouterModel) store.set('arix-openrouter-model', data.openRouterModel)
       if (data.temperature !== undefined) store.set('arix-temperature', data.temperature)
@@ -1404,7 +1288,6 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('settings:reset', async () => {
-    const store = new Store()
     store.delete('arix-openrouter-api-key')
     store.delete('arix-openai-api-key')
     store.delete('arix-openrouter-model')
@@ -1415,11 +1298,22 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('openai:generateTemplate', async (_, { niche, targetAudience }) => {
-    // 1. Prioritize OpenRouter API Key for free model generation
-    const store = new Store()
-    const openRouterKey =
-      (store.get('arix-openrouter-api-key') as string) || process.env.OPENROUTER_API_KEY
-    const openAiKey = (store.get('arix-openai-api-key') as string) || process.env.OPENAI_API_KEY
+    const encryptedRouterKey = store.get('arix-openrouter-api-key') as string | undefined
+    const encryptedOpenAiKey = store.get('arix-openai-api-key') as string | undefined
+
+    let openRouterKey = process.env.OPENROUTER_API_KEY || undefined
+    let openAiKey = process.env.OPENAI_API_KEY || undefined
+
+    if (encryptedRouterKey) {
+      try { openRouterKey = EncryptionService.decrypt(encryptedRouterKey) } catch (e) {
+        console.warn('settings:import decrypt openRouterKey error', e)
+      }
+    }
+    if (encryptedOpenAiKey) {
+      try { openAiKey = EncryptionService.decrypt(encryptedOpenAiKey) } catch (e) {
+        console.warn('settings:import decrypt openAiKey error', e)
+      }
+    }
 
     if (!openRouterKey && !openAiKey) {
       // Premium copy fallback if no API keys are specified
@@ -1623,7 +1517,6 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('email:oauth:google', async (_, { clientId, clientSecret }) => {
-    const store = new Store()
     const resolvedClientId = clientId || (store.get('arix-google-oauth-client-id') as string) || ''
     let resolvedClientSecret = clientSecret || ''
     if (!resolvedClientSecret) {
@@ -1662,7 +1555,6 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('email:oauth:outlook', async (_, { clientId, clientSecret, tenantId }) => {
-    const store = new Store()
     const resolvedClientId = clientId || (store.get('arix-outlook-oauth-client-id') as string) || ''
     let resolvedClientSecret = clientSecret || ''
     if (!resolvedClientSecret) {
@@ -1728,7 +1620,10 @@ export function setupIpcHandlers(
 
   ipcMain.handle(
     'email:send',
-    async (_, { accountId, to, subject, body, leadId, inReplyTo, references }) => {
+    async (_, input) => {
+      const validation = validateInput(emailSendSchema, input)
+      if (!validation.success) return { success: false, error: validation.error }
+      const { accountId, to, subject, body, leadId, inReplyTo, references } = validation.data
       const mailEngine = (global as any).mailEngine || new MailEngine({ accountManager })
       const result = await mailEngine.send(accountId, {
         to,
@@ -1978,7 +1873,10 @@ export function setupIpcHandlers(
   })
 
   // --- Credentials Vault ---
-  ipcMain.handle('vault:set', async (_, { label, secretType, plaintext }) => {
+  ipcMain.handle('vault:set', async (_, input) => {
+    const validation = validateInput(vaultSetSchema, input)
+    if (!validation.success) return { success: false, error: validation.error }
+    const { label, secretType, plaintext } = validation.data
     try {
       const encrypted = EncryptionService.encrypt(plaintext)
       const id = `cv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
@@ -2017,7 +1915,14 @@ export function setupIpcHandlers(
   })
 
   ipcMain.handle('vault:list', async () => {
-    return await db.select().from(credentialsVault)
+    const rows = await db.select().from(credentialsVault)
+    return rows.map((row) => ({
+      id: row.id,
+      label: row.label,
+      secretType: row.secretType,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt
+    }))
   })
 
   // --- Directory Watcher ---
@@ -2160,5 +2065,27 @@ export function setupIpcHandlers(
       createdAt: Date.now()
     })
     return { success: true, id }
+  })
+
+  // Delegate to domain-specific handler modules
+  setupLeadsHandlers(null, db, store)
+  setupEmailHandlers(null, db, store)
+  setupFilesHandlers(null, db, store)
+  setupBrowserHandlers(null, db, store)
+  setupSettingsHandlers(null, db, store)
+
+  // Plugin system
+  const pluginRegistry = new PluginRegistry()
+
+  ipcMain.handle('plugin:install', async (_, { manifest, pluginDir }) => {
+    return pluginRegistry.installPlugin(manifest, pluginDir)
+  })
+
+  ipcMain.handle('plugin:list', async () => {
+    return pluginRegistry.discoverPlugins()
+  })
+
+  ipcMain.handle('plugin:uninstall', async (_, { id }) => {
+    return pluginRegistry.uninstallPlugin(id)
   })
 }

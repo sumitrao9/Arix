@@ -7,6 +7,10 @@ interface UIState {
   commandPaletteOpen: boolean
   accentColor: string
   fontSize: number
+  codeFont: string
+  spacingMode: 'compact' | 'cozy' | 'comfortable' | 'spacious'
+  fontScale: 'sm' | 'md' | 'lg'
+  customShortcuts: Record<string, string>
   activeFilePath: string | null
   activeFileContent: string
   setActiveModule: (module: ModuleName) => void
@@ -14,6 +18,10 @@ interface UIState {
   setCommandPaletteOpen: (open: boolean) => void
   setAccentColor: (color: string) => void
   setFontSize: (size: number) => void
+  setCodeFont: (font: string) => void
+  setSpacingMode: (mode: 'compact' | 'cozy' | 'comfortable' | 'spacious') => void
+  setFontScale: (scale: 'sm' | 'md' | 'lg') => void
+  setCustomShortcuts: (shortcuts: Record<string, string>) => void
   openFile: (path: string, content: string) => void
   updateFileContent: (content: string) => void
 }
@@ -24,6 +32,11 @@ export const useUIStore = create<UIState>((set) => ({
   commandPaletteOpen: false,
   accentColor: localStorage.getItem('arix-accent') || '#ff003c', // default Opera GX neon red
   fontSize: Number(localStorage.getItem('arix-fontsize')) || 14,
+  codeFont: localStorage.getItem('arix-code-font') || "'Fira Code', monospace",
+  spacingMode:
+    (localStorage.getItem('arix-spacing-mode') as UIState['spacingMode']) || 'comfortable',
+  fontScale: (localStorage.getItem('arix-font-scale') as UIState['fontScale']) || 'md',
+  customShortcuts: JSON.parse(localStorage.getItem('arix-custom-shortcuts') || '{}'),
   setActiveModule: (module) => {
     localStorage.setItem('arix-active-module', module)
     set({ activeModule: module })
@@ -43,6 +56,25 @@ export const useUIStore = create<UIState>((set) => ({
     document.documentElement.style.setProperty('--arix-font-size', `${size}px`)
     localStorage.setItem('arix-fontsize', size.toString())
     set({ fontSize: size })
+  },
+  setCodeFont: (font) => {
+    document.documentElement.style.setProperty('--arix-code-font', font)
+    localStorage.setItem('arix-code-font', font)
+    set({ codeFont: font })
+  },
+  setSpacingMode: (mode) => {
+    document.documentElement.setAttribute('data-spacing', mode)
+    localStorage.setItem('arix-spacing-mode', mode)
+    set({ spacingMode: mode })
+  },
+  setFontScale: (scale) => {
+    document.documentElement.setAttribute('data-font-scale', scale)
+    localStorage.setItem('arix-font-scale', scale)
+    set({ fontScale: scale })
+  },
+  setCustomShortcuts: (shortcuts) => {
+    localStorage.setItem('arix-custom-shortcuts', JSON.stringify(shortcuts))
+    set({ customShortcuts: shortcuts })
   },
   activeFilePath: null,
   activeFileContent:

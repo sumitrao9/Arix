@@ -142,4 +142,12 @@ export class TabManager {
     const view = this.views.get(this.activeId)
     return view ? view.webContents.getURL() : ''
   }
+
+  getActiveId(): string | null {
+    return this.activeId
+  }
+
+  sendToMainWorld(channel: string, data: any) {
+    this.win.webContents.send(channel, data)
+  }
 }

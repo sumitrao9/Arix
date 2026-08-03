@@ -13,6 +13,7 @@ import { useState, useEffect } from 'react'
 import { Toaster, toast } from 'react-hot-toast'
 
 import { KeyboardShortcutsModal } from './components/shared/KeyboardShortcutsModal'
+import { ErrorBoundary } from './components/shared/ErrorBoundary'
 
 export default function App() {
   useKeyboard()
@@ -213,7 +214,8 @@ export default function App() {
 
   if (isAppLocked && !isUnlocked) {
     return (
-      <div
+      <ErrorBoundary>
+        <div
         className={`theme-${themeMode}`}
         style={{
           display: 'flex',
@@ -324,12 +326,13 @@ export default function App() {
             Unlock Workspace
           </button>
         </form>
-      </div>
+      </ErrorBoundary>
     )
   }
 
   return (
-    <div
+    <ErrorBoundary>
+      <div
       className={`theme-${themeMode}`}
       style={{
         display: 'flex',
@@ -425,6 +428,7 @@ export default function App() {
           }
         }}
       />
+      </ErrorBoundary>
     </div>
   )
 }
