@@ -25,19 +25,6 @@ CREATE TABLE `ab_campaigns` (
 	`updated_at` integer NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE `attachments` (
-	`id` text PRIMARY KEY NOT NULL,
-	`message_id` text NOT NULL,
-	`thread_id` text NOT NULL,
-	`account_id` text NOT NULL,
-	`filename` text NOT NULL,
-	`content_type` text NOT NULL,
-	`size` integer,
-	`disk_path` text NOT NULL,
-	`hash` text NOT NULL,
-	`created_at` integer NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE `auto_responder_rules` (
 	`id` text PRIMARY KEY NOT NULL,
 	`account_id` text NOT NULL,
@@ -50,39 +37,6 @@ CREATE TABLE `auto_responder_rules` (
 	`response_body_html` text,
 	`cooldown_hours` integer DEFAULT 168,
 	`last_responded_at` integer,
-	`created_at` integer NOT NULL,
-	`updated_at` integer NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE `browser_extensions` (
-	`id` text PRIMARY KEY NOT NULL,
-	`name` text NOT NULL,
-	`version` text NOT NULL,
-	`folder_path` text NOT NULL,
-	`enabled` integer DEFAULT true,
-	`created_at` integer NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE `browser_profiles` (
-	`id` text PRIMARY KEY NOT NULL,
-	`name` text NOT NULL,
-	`user_agent` text NOT NULL,
-	`proxy_enabled` integer DEFAULT false,
-	`proxy_host` text,
-	`proxy_port` integer,
-	`proxy_protocol` text DEFAULT 'http',
-	`proxy_user` text,
-	`proxy_pass` text,
-	`cookies_json` text,
-	`created_at` integer NOT NULL,
-	`updated_at` integer NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE `credentials_vault` (
-	`id` text PRIMARY KEY NOT NULL,
-	`label` text NOT NULL,
-	`secret_type` text NOT NULL,
-	`encrypted_payload` text NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL
 );
@@ -120,39 +74,6 @@ CREATE TABLE `crm_sync_logs` (
 CREATE INDEX `idx_crm_sync_config` ON `crm_sync_logs` (`config_id`);--> statement-breakpoint
 CREATE INDEX `idx_crm_sync_time` ON `crm_sync_logs` (`started_at`);--> statement-breakpoint
 CREATE INDEX `idx_crm_sync_status` ON `crm_sync_logs` (`status`);--> statement-breakpoint
-CREATE TABLE `cron_schedules` (
-	`id` text PRIMARY KEY NOT NULL,
-	`schedule_name` text NOT NULL,
-	`cron_expression` text NOT NULL,
-	`task_type` text NOT NULL,
-	`payload_json` text,
-	`enabled` integer DEFAULT true,
-	`last_run_at` integer,
-	`next_run_at` integer
-);
---> statement-breakpoint
-CREATE TABLE `dashboard_widgets` (
-	`id` text PRIMARY KEY NOT NULL,
-	`title` text NOT NULL,
-	`chart_type` text NOT NULL,
-	`target_table` text NOT NULL,
-	`group_column` text,
-	`aggregate_function` text DEFAULT 'count',
-	`layout_x` integer NOT NULL,
-	`layout_y` integer NOT NULL,
-	`layout_w` integer NOT NULL,
-	`layout_h` integer NOT NULL,
-	`created_at` integer NOT NULL
-);
---> statement-breakpoint
-CREATE TABLE `directory_watcher` (
-	`id` text PRIMARY KEY NOT NULL,
-	`local_folder_path` text NOT NULL,
-	`auto_import_enabled` integer DEFAULT true,
-	`target_schema` text DEFAULT 'leads',
-	`created_at` integer NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE `drafts` (
 	`id` text PRIMARY KEY NOT NULL,
 	`account_id` text NOT NULL,
@@ -266,16 +187,6 @@ CREATE TABLE `email_unsubscribes` (
 	`created_at` integer NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE `execution_logs` (
-	`id` text PRIMARY KEY NOT NULL,
-	`job_id` text,
-	`task_type` text NOT NULL,
-	`status` text NOT NULL,
-	`log_message` text NOT NULL,
-	`screenshot_path` text,
-	`created_at` integer NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE `external_webhooks` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
@@ -336,19 +247,6 @@ CREATE TABLE `lead_routing_rules` (
 --> statement-breakpoint
 CREATE INDEX `idx_routing_field` ON `lead_routing_rules` (`field`);--> statement-breakpoint
 CREATE INDEX `idx_routing_active` ON `lead_routing_rules` (`active`);--> statement-breakpoint
-CREATE TABLE `proxy_pool` (
-	`id` text PRIMARY KEY NOT NULL,
-	`host` text NOT NULL,
-	`port` integer NOT NULL,
-	`username` text,
-	`password` text,
-	`status` text DEFAULT 'active',
-	`failure_count` integer DEFAULT 0,
-	`cooldown_until` integer,
-	`last_checked_at` integer
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `idx_proxy_host_port` ON `proxy_pool` (`host`,`port`);--> statement-breakpoint
 CREATE TABLE `read_receipts` (
 	`id` text PRIMARY KEY NOT NULL,
 	`message_id` text NOT NULL,
@@ -594,12 +492,6 @@ CREATE TABLE `workflows` (
 	`updated_at` integer NOT NULL
 );
 --> statement-breakpoint
-ALTER TABLE `email_accounts` ADD `display_name` text;--> statement-breakpoint
-ALTER TABLE `email_accounts` ADD `signature` text;--> statement-breakpoint
-ALTER TABLE `email_accounts` ADD `imap_host` text;--> statement-breakpoint
-ALTER TABLE `email_accounts` ADD `imap_port` integer;--> statement-breakpoint
-ALTER TABLE `email_accounts` ADD `smtp_host` text;--> statement-breakpoint
-ALTER TABLE `email_accounts` ADD `smtp_port` integer;--> statement-breakpoint
 ALTER TABLE `leads` ADD `territory` text;--> statement-breakpoint
 ALTER TABLE `leads` ADD `do_not_contact` integer DEFAULT false;--> statement-breakpoint
 ALTER TABLE `leads` ADD `next_follow_up_at` integer;--> statement-breakpoint
@@ -610,9 +502,4 @@ ALTER TABLE `leads` ADD `win_loss_reason` text;--> statement-breakpoint
 ALTER TABLE `leads` ADD `referral_source` text;--> statement-breakpoint
 CREATE INDEX `idx_leads_territory` ON `leads` (`territory`);--> statement-breakpoint
 CREATE INDEX `idx_leads_owner` ON `leads` (`owner`);--> statement-breakpoint
-CREATE INDEX `idx_leads_next_follow_up` ON `leads` (`next_follow_up_at`);--> statement-breakpoint
-ALTER TABLE `messages` ADD `body_html` text;--> statement-breakpoint
-ALTER TABLE `messages` ADD `message_id` text;--> statement-breakpoint
-ALTER TABLE `messages` ADD `in_reply_to` text;--> statement-breakpoint
-ALTER TABLE `messages` ADD `references` text;--> statement-breakpoint
-ALTER TABLE `messages` ADD `uid` integer;
+CREATE INDEX `idx_leads_next_follow_up` ON `leads` (`next_follow_up_at`);
