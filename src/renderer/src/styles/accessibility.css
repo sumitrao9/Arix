@@ -19,8 +19,14 @@ a:focus-visible,
 [role='link']:focus-visible,
 [role='menuitem']:focus-visible,
 [role='tab']:focus-visible {
-  outline: var(--arix-focus-ring, 2px solid var(--arix-accent));
-  outline-offset: var(--arix-focus-ring-offset, 2px);
+  /* !important is deliberate: 42+ components set outline:'none' inline (to
+     suppress the default focus rect on click), which otherwise wins over any
+     stylesheet rule regardless of specificity and silently hides focus for
+     keyboard users. :focus-visible only matches keyboard/programmatic focus,
+     not mouse clicks, so this doesn't reintroduce the visual noise those
+     components were trying to avoid. */
+  outline: var(--arix-focus-ring, 2px solid var(--arix-accent)) !important;
+  outline-offset: var(--arix-focus-ring-offset, 2px) !important;
 }
 
 /* Skip navigation link */

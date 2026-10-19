@@ -15,10 +15,21 @@ import {
   Edit,
   Zap
 } from 'lucide-react'
-import { TerminalView } from '../TerminalView'
+// This panel is part of the always-mounted shell chrome (rendered by
+// PanelLayout unconditionally), so eagerly importing Monaco/xterm/tldraw here
+// -- as opposed to via the lazily-loaded module registry -- pulled all three
+// of the app's heaviest dependencies into the main bundle regardless of how
+// module panels themselves were loaded. Lazy here too, same fallback.
+const TerminalView = React.lazy(() =>
+  import('../TerminalView').then((m) => ({ default: m.TerminalView }))
+)
+const WhiteboardView = React.lazy(() =>
+  import('../WhiteboardView').then((m) => ({ default: m.WhiteboardView }))
+)
+const EditorView = React.lazy(() =>
+  import('../EditorView').then((m) => ({ default: m.EditorView }))
+)
 import { NotesPanel } from '../../modules/notes/NotesPanel'
-import { WhiteboardView } from '../WhiteboardView'
-import { EditorView } from '../EditorView'
 import { PerformanceDashboard } from '../../modules/professional/PerformanceDashboard'
 import { ActionHistory } from '../../modules/professional/ActionHistory'
 import { MacroRecorder } from '../../modules/professional/MacroRecorder'
@@ -38,6 +49,14 @@ import { QuickBulkTagManager } from '../shared/QuickBulkTagManager'
 import { LeadSourceAttribution } from '../shared/LeadSourceAttribution'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { BackgroundTaskTray } from '../../modules/feedback/BackgroundTaskTray'
+import { MODULES } from '../../shell/module-registry'
+import { ErrorBoundary } from '../shared/ErrorBoundary'
+import { PanelLoadingFallback } from '../shared/PanelLoadingFallback'
+import { useUIStore } from '../../stores/ui.store'
+
+// visibleInSidebar also gates region pickers: modules folded into a merge
+// keep their region for backward-compat but must not resurface here.
+const BOTTOM_REGION_MODULES = MODULES.filter((m) => m.region === 'bottom' && m.visibleInSidebar)
 
 type JobStatus = 'queued' | 'running' | 'completed' | 'failed' | 'retrying'
 
@@ -63,14 +82,14 @@ const STATUS_CONFIG: Record<
   JobStatus,
   {
     icon: React.ReactNode
-    hexColor: string
+    color: string
   }
 > = {
-  running: { icon: <Loader2 size={14} className="animate-spin" />, hexColor: '#f59e0b' },
-  completed: { icon: <CheckCircle size={14} />, hexColor: '#22c55e' },
-  failed: { icon: <XCircle size={14} />, hexColor: '#ef4444' },
-  retrying: { icon: <AlertCircle size={14} />, hexColor: '#f59e0b' },
-  queued: { icon: <Play size={14} />, hexColor: '#8b5cf6' }
+  running: { icon: <Loader2 size={14} className="animate-spin" />, color: 'var(--arix-warning)' },
+  completed: { icon: <CheckCircle size={14} />, color: 'var(--arix-success)' },
+  failed: { icon: <XCircle size={14} />, color: 'var(--arix-danger)' },
+  retrying: { icon: <AlertCircle size={14} />, color: 'var(--arix-warning)' },
+  queued: { icon: <Play size={14} />, color: 'var(--arix-accent)' }
 }
 
 // Core tabs shown as tab buttons — the rest are in "More" dropdown
@@ -185,11 +204,11 @@ const TabContent: React.FC<TabContentProps> = ({ activeTab, jobs, formatTimeAgo 
                   gap: 12,
                   padding: '10px 14px',
                   background: 'var(--arix-bg-surface)',
-                  borderRadius: 8,
+                  borderRadius: 'var(--arix-radius)',
                   border: '1px solid var(--arix-border)'
                 }}
               >
-                <div style={{ color: STATUS_CONFIG[job.status]?.hexColor || '#8b5cf6' }}>
+                <div style={{ color: STATUS_CONFIG[job.status]?.color || 'var(--arix-accent)' }}>
                   {STATUS_CONFIG[job.status]?.icon || <Play size={14} />}
                 </div>
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -211,15 +230,31 @@ const TabContent: React.FC<TabContentProps> = ({ activeTab, jobs, formatTimeAgo 
     case 'terminal':
       return (
         <div style={{ height: '100%', minHeight: 120 }}>
-          <TerminalView />
+          <ErrorBoundary compact label="Terminal">
+            <React.Suspense fallback={<PanelLoadingFallback />}>
+              <TerminalView />
+            </React.Suspense>
+          </ErrorBoundary>
         </div>
       )
     case 'notes':
       return <NotesPanel />
     case 'whiteboard':
-      return <WhiteboardView />
+      return (
+        <ErrorBoundary compact label="Whiteboard">
+          <React.Suspense fallback={<PanelLoadingFallback />}>
+            <WhiteboardView />
+          </React.Suspense>
+        </ErrorBoundary>
+      )
     case 'editor':
-      return <EditorView />
+      return (
+        <ErrorBoundary compact label="Editor">
+          <React.Suspense fallback={<PanelLoadingFallback />}>
+            <EditorView />
+          </React.Suspense>
+        </ErrorBoundary>
+      )
     case 'quickActions':
       return <QuickActions actions={[]} />
     case 'performance':
@@ -269,6 +304,7 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({
   const [showMoreDropdown, setShowMoreDropdown] = useState(false)
   const isMountedRef = useRef(true)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const setActiveModule = useUIStore((s) => s.setActiveModule)
 
   // Context-aware tab bar: 3 base tabs + up to 4 module-specific (max 7)
   const visibleTabs = useMemo(() => {
@@ -367,8 +403,122 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({
     (job) => job.status === 'running' || job.status === 'queued'
   ).length
 
+  // Modules registered with region: 'bottom' render their real panel directly
+  // in the console strip instead of the generic activity/terminal tab set —
+  // same generic escape hatch as RightPanel uses for region: 'right'.
+  const regionModule = MODULES.find((m) => m.id === activeModule && m.region === 'bottom')
+  if (regionModule && regionModule.panel) {
+    const Panel = regionModule.panel
+    return (
+      <div
+        role="region"
+        aria-label={regionModule.label}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onClose()
+        }}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+          overflow: 'hidden',
+          color: 'var(--arix-text-primary)'
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            height: 18,
+            cursor: 'ns-resize',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'transparent',
+            flexShrink: 0
+          }}
+          onMouseDown={handleMouseDown}
+        >
+          <GripVertical size={14} style={{ transform: 'rotate(90deg)', opacity: 0.3 }} />
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '0 16px',
+            borderBottom: '1px solid var(--arix-border)',
+            flexShrink: 0,
+            height: 32
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, flexShrink: 0 }}>
+              {regionModule.label}
+            </span>
+            {BOTTOM_REGION_MODULES.length > 1 && (
+              <div role="tablist" aria-label="Console panels" style={{ display: 'flex', gap: 2 }}>
+                {BOTTOM_REGION_MODULES.map((m) => {
+                  const Icon = m.icon
+                  const active = activeModule === m.id
+                  return (
+                    <button
+                      key={m.id}
+                      role="tab"
+                      aria-selected={active}
+                      title={m.label}
+                      onClick={() => setActiveModule(m.id)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: 22,
+                        height: 22,
+                        borderRadius: 4,
+                        border: 'none',
+                        cursor: 'pointer',
+                        background: active ? 'var(--arix-accent-soft)' : 'transparent',
+                        color: active ? 'var(--arix-accent)' : 'var(--arix-text-secondary)'
+                      }}
+                    >
+                      <Icon style={{ width: 13, height: 13 }} />
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+          <button
+            onClick={onClose}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'var(--arix-text-secondary)',
+              cursor: 'pointer',
+              padding: 4,
+              display: 'flex',
+              alignItems: 'center'
+            }}
+          >
+            <X size={16} />
+          </button>
+        </div>
+        <div style={{ flex: 1, overflow: 'hidden' }}>
+          <ErrorBoundary compact label={regionModule.label}>
+            <React.Suspense fallback={<PanelLoadingFallback />}>
+              <Panel />
+            </React.Suspense>
+          </ErrorBoundary>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div
+      role="region"
+      aria-label="Console"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onClose()
+      }}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -402,13 +552,19 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({
           flexShrink: 0
         }}
       >
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div
+          role="tablist"
+          aria-label="Activity panel tabs"
+          style={{ display: 'flex', gap: 8, alignItems: 'center' }}
+        >
           {visibleTabs.map((tab) => {
             const Icon = tab.icon
             const isActive = activeTab === tab.id
             return (
               <button
                 key={tab.id}
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => setActiveTab(tab.id as TabId)}
                 style={isActive ? activeTabStyle : tabStyle}
               >
@@ -418,14 +574,42 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({
                   <span
                     style={{
                       fontSize: 9,
-                      background: 'rgba(255,255,255,0.06)',
+                      background: 'var(--arix-hover-strong)',
                       padding: '1px 6px',
-                      borderRadius: 4
+                      borderRadius: 'var(--arix-radius-xs)'
                     }}
                   >
                     {runningJobsCount}
                   </span>
                 )}
+              </button>
+            )
+          })}
+
+          {BOTTOM_REGION_MODULES.length > 0 && (
+            <div
+              style={{
+                width: 1,
+                alignSelf: 'stretch',
+                background: 'var(--arix-border)',
+                margin: '6px 2px'
+              }}
+            />
+          )}
+          {BOTTOM_REGION_MODULES.map((m) => {
+            const Icon = m.icon
+            const isActive = activeModule === m.id
+            return (
+              <button
+                key={m.id}
+                role="tab"
+                aria-selected={isActive}
+                title={m.label}
+                onClick={() => setActiveModule(m.id)}
+                style={isActive ? activeTabStyle : tabStyle}
+              >
+                <Icon style={{ width: 12, height: 12 }} />
+                <span>{m.label}</span>
               </button>
             )
           })}
@@ -448,10 +632,10 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({
                   top: '100%',
                   left: 0,
                   zIndex: 100,
-                  background: 'var(--arix-bg-surface)',
+                  background: 'var(--arix-elevated-solid)',
                   border: '1px solid var(--arix-border)',
-                  borderRadius: 8,
-                  boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+                  borderRadius: 'var(--arix-radius)',
+                  boxShadow: 'var(--arix-shadow-lg)',
                   padding: 4,
                   minWidth: 160,
                   maxHeight: 240,
@@ -475,7 +659,7 @@ export const BottomActivityPanel: React.FC<BottomActivityPanelProps> = ({
                       fontSize: 12,
                       textAlign: 'left',
                       cursor: 'pointer',
-                      borderRadius: 4,
+                      borderRadius: 'var(--arix-radius-xs)',
                       transition: 'background 0.15s ease'
                     }}
                     onMouseOver={(e) => (e.currentTarget.style.background = 'var(--arix-bg-hover)')}

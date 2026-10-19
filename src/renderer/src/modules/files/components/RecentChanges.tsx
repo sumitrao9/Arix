@@ -71,7 +71,7 @@ export const RecentChanges: React.FC<RecentChangesProps> = ({ changes, onSelect 
           onClick={() => onSelect(change.path)}
         >
           {change.type === 'deleted' ? (
-            <File size={10} color="#ef4444" />
+            <File size={10} color="var(--arix-danger)" />
           ) : (
             <Clock size={10} color="var(--arix-text-secondary)" />
           )}

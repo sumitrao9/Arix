@@ -43,7 +43,7 @@ const DEFAULT_FEATURES: WhatsNewFeature[] = [
     title: 'Background Tasks',
     description:
       'Track and manage long-running operations with the collapsible task tray and live progress updates.',
-    icon: <Clock size={20} color="#f59e0b" />,
+    icon: <Clock size={20} color="var(--arix-warning)" />,
     category: 'Productivity'
   },
   {
@@ -51,7 +51,7 @@ const DEFAULT_FEATURES: WhatsNewFeature[] = [
     title: 'Real-time Validation',
     description:
       'Inline field validation with categorized error messages and actionable suggestions.',
-    icon: <Shield size={20} color="#22c55e" />,
+    icon: <Shield size={20} color="var(--arix-success)" />,
     category: 'Quality'
   },
   {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
-import { Globe, Languages, FileText, CheckCircle2, Plus, Trash2 } from 'lucide-react'
+import { Globe, Languages, FileText, CheckCircle2, Plus, Trash2, Monitor } from 'lucide-react'
+import { getLocale, setLocale, loadUserCatalog, DEFAULT_CATALOG } from '../../i18n'
 
 interface Translation {
   id: string
@@ -7,6 +8,8 @@ interface Translation {
   translatedText: string
   locale: string
   context?: string
+  /** True once the user applied this entry to the shell UI via i18n. */
+  applied?: boolean
 }
 
 interface LocaleTemplate {
@@ -44,6 +47,7 @@ export const LocalizationPanel: React.FC = () => {
   const [templateSubject, setTemplateSubject] = useState('')
   const [templateBody, setTemplateBody] = useState('')
   const [templateLocale, setTemplateLocale] = useState(LOCALES[0].code)
+  const [appLocale, setAppLocale] = useState(getLocale())
 
   useEffect(() => {
     try {
@@ -80,7 +84,16 @@ export const LocalizationPanel: React.FC = () => {
   }
 
   const deleteTranslation = (id: string) => {
-    persistTranslations(translations.filter((t) => t.id !== id))
+    persistTranslations(translations.filter((x) => x.id !== id))
+  }
+
+  // Push a translation whose sourceText matches a real shell string key into
+  // the i18n engine so the UI rewords immediately. Only known keys apply.
+  const applyToUi = (trans: Translation) => {
+    if (!(trans.sourceText in DEFAULT_CATALOG)) return
+    const next = translations.map((x) => (x.id === trans.id ? { ...x, applied: true } : x))
+    persistTranslations(next)
+    loadUserCatalog(next.map((x) => ({ key: x.sourceText, value: x.translatedText })))
   }
 
   const addTemplate = () => {
@@ -126,6 +139,45 @@ export const LocalizationPanel: React.FC = () => {
         }}
       >
         <Languages size={18} /> Multi-language & Localization
+      </div>
+
+      {/* UI Language — drives the shell's own strings via the i18n engine */}
+      <div
+        style={{
+          background: 'var(--arix-bg-surface)',
+          border: '1px solid var(--arix-border)',
+          borderRadius: 8,
+          padding: 12,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 10
+        }}
+      >
+        <Monitor size={14} style={{ color: 'var(--arix-text-secondary)' }} />
+        <span style={{ fontSize: 12, color: 'var(--arix-text-primary)' }}>App UI language</span>
+        <select
+          value={appLocale}
+          onChange={(e) => {
+            setAppLocale(e.target.value)
+            setLocale(e.target.value)
+          }}
+          style={{
+            padding: '6px 10px',
+            background: 'rgba(255,255,255,0.04)',
+            border: '1px solid var(--arix-border)',
+            borderRadius: 6,
+            color: 'var(--arix-text-primary)',
+            fontSize: 12,
+            outline: 'none',
+            marginLeft: 'auto'
+          }}
+        >
+          {LOCALES.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.flag} {l.name}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div
@@ -193,7 +245,7 @@ export const LocalizationPanel: React.FC = () => {
                     background: 'rgba(255,255,255,0.04)',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 6,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontSize: 12,
                     outline: 'none'
                   }}
@@ -206,7 +258,7 @@ export const LocalizationPanel: React.FC = () => {
                     background: 'rgba(255,255,255,0.04)',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 6,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontSize: 12,
                     outline: 'none'
                   }}
@@ -227,7 +279,7 @@ export const LocalizationPanel: React.FC = () => {
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 6,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 12,
                   outline: 'none'
                 }}
@@ -237,7 +289,7 @@ export const LocalizationPanel: React.FC = () => {
                 style={{
                   padding: '8px 12px',
                   background: 'var(--arix-accent)',
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   border: 'none',
                   borderRadius: 6,
                   cursor: 'pointer',
@@ -266,45 +318,88 @@ export const LocalizationPanel: React.FC = () => {
               </div>
             )}
 
-            {translations.map((trans) => (
-              <div
-                key={trans.id}
-                style={{
-                  background: 'var(--arix-bg-surface)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 8,
-                  padding: 12,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start'
-                }}
-              >
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
-                    {trans.sourceText}
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 4 }}>
-                    {trans.translatedText}
-                  </div>
-                  <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 4 }}>
-                    {getLocaleFlag(trans.locale)} {getLocaleName(trans.locale)}
-                  </div>
-                </div>
-                <button
-                  onClick={() => deleteTranslation(trans.id)}
+            {translations.length === 0 && (
+              <p style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 8 }}>
+                Tip: translating a shell string (e.g. "Synced", "Offline") lets you reword the UI —
+                use “Apply to UI” below.
+              </p>
+            )}
+
+            {translations.map((trans) => {
+              const isShellKey = trans.sourceText in DEFAULT_CATALOG
+              return (
+                <div
+                  key={trans.id}
                   style={{
-                    background: 'transparent',
-                    border: 'none',
-                    color: '#ef4444',
-                    cursor: 'pointer',
-                    padding: 2,
-                    marginLeft: 8
+                    background: 'var(--arix-bg-surface)',
+                    border: '1px solid var(--arix-border)',
+                    borderRadius: 8,
+                    padding: 12,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start'
                   }}
                 >
-                  <Trash2 size={12} />
-                </button>
-              </div>
-            ))}
+                  <div style={{ flex: 1 }}>
+                    <div
+                      style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+                    >
+                      {trans.sourceText}
+                      {trans.applied && (
+                        <CheckCircle2
+                          size={11}
+                          style={{ color: 'var(--arix-success)', marginLeft: 6 }}
+                        />
+                      )}
+                    </div>
+                    <div
+                      style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 4 }}
+                    >
+                      {trans.translatedText}
+                    </div>
+                    <div
+                      style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 4 }}
+                    >
+                      {getLocaleFlag(trans.locale)} {getLocaleName(trans.locale)}
+                      {isShellKey && !trans.applied && (
+                        <span style={{ color: 'var(--arix-info)' }}> · shell string</span>
+                      )}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginLeft: 8 }}>
+                    {isShellKey && !trans.applied && (
+                      <button
+                        onClick={() => applyToUi(trans)}
+                        title={`Apply “${trans.translatedText}” to the UI`}
+                        style={{
+                          background: 'transparent',
+                          border: '1px solid var(--arix-border)',
+                          color: 'var(--arix-info)',
+                          borderRadius: 4,
+                          cursor: 'pointer',
+                          padding: '3px 6px',
+                          fontSize: 10
+                        }}
+                      >
+                        Apply to UI
+                      </button>
+                    )}
+                    <button
+                      onClick={() => deleteTranslation(trans.id)}
+                      style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'var(--arix-danger)',
+                        cursor: 'pointer',
+                        padding: 2
+                      }}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
           </div>
         )}
 
@@ -330,7 +425,7 @@ export const LocalizationPanel: React.FC = () => {
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 6,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 12,
                   outline: 'none'
                 }}
@@ -343,7 +438,7 @@ export const LocalizationPanel: React.FC = () => {
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 6,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 12,
                   outline: 'none'
                 }}
@@ -363,7 +458,7 @@ export const LocalizationPanel: React.FC = () => {
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 6,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 12,
                   outline: 'none'
                 }}
@@ -378,7 +473,7 @@ export const LocalizationPanel: React.FC = () => {
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 6,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 12,
                   outline: 'none',
                   resize: 'vertical'
@@ -389,7 +484,7 @@ export const LocalizationPanel: React.FC = () => {
                 style={{
                   padding: '8px 12px',
                   background: 'var(--arix-accent)',
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   border: 'none',
                   borderRadius: 6,
                   cursor: 'pointer',
@@ -452,7 +547,7 @@ export const LocalizationPanel: React.FC = () => {
                     style={{
                       background: 'transparent',
                       border: 'none',
-                      color: '#ef4444',
+                      color: 'var(--arix-danger)',
                       cursor: 'pointer',
                       padding: 2
                     }}

@@ -20,9 +20,11 @@ export const CustomWallpapers: React.FC = () => {
     const wallpaper = wallpapers.find((w) => w.id === id)
     if (wallpaper) {
       if (wallpaper.type === 'gradient') {
+        // eslint-disable-next-line no-restricted-syntax -- this sets the literal wallpaper preset value onto the CSS token itself, not a token consumer
         document.documentElement.style.setProperty('--arix-bg', '#050507')
         document.documentElement.style.setProperty('--arix-bg-surface', 'rgba(14, 14, 18, 0.7)')
       } else if (wallpaper.type === 'color') {
+        // eslint-disable-next-line no-restricted-syntax -- this sets the literal wallpaper preset value onto the CSS token itself, not a token consumer
         document.documentElement.style.setProperty('--arix-bg', '#0a0a0a')
         document.documentElement.style.setProperty('--arix-bg-surface', 'rgba(20, 20, 20, 0.9)')
       } else if (wallpaper.type === 'image' && wallpaper.url) {
@@ -55,7 +57,7 @@ export const CustomWallpapers: React.FC = () => {
         style={{
           fontSize: 12,
           fontWeight: 600,
-          color: '#fff',
+          color: 'var(--arix-text-primary)',
           marginBottom: 12,
           display: 'flex',
           alignItems: 'center',
@@ -94,7 +96,8 @@ export const CustomWallpapers: React.FC = () => {
                   wp.type === 'gradient'
                     ? 'linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%)'
                     : wp.type === 'color'
-                      ? '#0a0a0a'
+                      ? // eslint-disable-next-line no-restricted-syntax -- literal preview swatch color for the "color" wallpaper preset
+                        '#0a0a0a'
                       : wp.url
                         ? `url(${wp.url}) center/cover`
                         : 'var(--arix-bg-hover)'
@@ -104,7 +107,7 @@ export const CustomWallpapers: React.FC = () => {
               style={{
                 fontSize: 10,
                 fontWeight: 600,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap'
@@ -154,7 +157,7 @@ export const CustomWallpapers: React.FC = () => {
             background: 'rgba(255,255,255,0.04)',
             border: '1px solid var(--arix-border)',
             borderRadius: 4,
-            color: '#fff',
+            color: 'var(--arix-text-primary)',
             fontSize: 10,
             outline: 'none'
           }}
@@ -168,7 +171,7 @@ export const CustomWallpapers: React.FC = () => {
             cursor: 'pointer',
             background: 'rgba(59,130,238,0.15)',
             border: '1px solid rgba(59,130,238,0.3)',
-            color: '#3b82f6',
+            color: 'var(--arix-info)',
             display: 'flex',
             alignItems: 'center',
             gap: 4

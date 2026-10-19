@@ -49,9 +49,9 @@ export const BackgroundTaskTray: React.FC<BackgroundTaskTrayProps> = ({
           />
         )
       case 'completed':
-        return <Check size={12} color="#22c55e" />
+        return <Check size={12} color="var(--arix-success)" />
       case 'failed':
-        return <AlertTriangle size={12} color="#ef4444" />
+        return <AlertTriangle size={12} color="var(--arix-danger)" />
       case 'queued':
         return <Clock size={12} color="var(--arix-text-secondary)" />
       default:
@@ -201,7 +201,7 @@ export const BackgroundTaskTray: React.FC<BackgroundTaskTrayProps> = ({
                           background: 'rgba(239,68,68,0.1)',
                           border: '1px solid rgba(239,68,68,0.2)',
                           borderRadius: 4,
-                          color: '#ef4444',
+                          color: 'var(--arix-danger)',
                           cursor: 'pointer',
                           fontSize: 10
                         }}
@@ -217,7 +217,7 @@ export const BackgroundTaskTray: React.FC<BackgroundTaskTrayProps> = ({
                           background: 'rgba(245,158,11,0.1)',
                           border: '1px solid rgba(245,158,11,0.2)',
                           borderRadius: 4,
-                          color: '#f59e0b',
+                          color: 'var(--arix-warning)',
                           cursor: 'pointer',
                           fontSize: 10
                         }}
@@ -243,12 +243,26 @@ export const BackgroundTaskTray: React.FC<BackgroundTaskTrayProps> = ({
               }}
             >
               {completedCount > 0 && (
-                <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#22c55e' }}>
+                <span
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    color: 'var(--arix-success)'
+                  }}
+                >
                   <Check size={10} /> {completedCount} done
                 </span>
               )}
               {failedCount > 0 && (
-                <span style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#ef4444' }}>
+                <span
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    color: 'var(--arix-danger)'
+                  }}
+                >
                   <AlertTriangle size={10} /> {failedCount} failed
                 </span>
               )}

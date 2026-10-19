@@ -90,7 +90,7 @@ export const ThemeMarketplace: React.FC = () => {
         style={{
           fontSize: 12,
           fontWeight: 600,
-          color: '#fff',
+          color: 'var(--arix-text-primary)',
           marginBottom: 12,
           display: 'flex',
           alignItems: 'center',
@@ -111,7 +111,7 @@ export const ThemeMarketplace: React.FC = () => {
           background: 'rgba(255,255,255,0.04)',
           border: '1px solid var(--arix-border)',
           borderRadius: 4,
-          color: '#fff',
+          color: 'var(--arix-text-primary)',
           fontSize: 11,
           outline: 'none',
           marginBottom: 12
@@ -156,7 +156,7 @@ export const ThemeMarketplace: React.FC = () => {
                       background: 'rgba(0,0,0,0.6)',
                       padding: '2px 6px',
                       borderRadius: 3,
-                      color: '#fff'
+                      color: 'var(--arix-text-primary)'
                     }}
                   >
                     Active
@@ -164,7 +164,14 @@ export const ThemeMarketplace: React.FC = () => {
                 )}
               </div>
               <div style={{ padding: 8 }}>
-                <div style={{ fontSize: 11, fontWeight: 600, color: '#fff', marginBottom: 2 }}>
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    color: 'var(--arix-text-primary)',
+                    marginBottom: 2
+                  }}
+                >
                   {theme.name}
                 </div>
                 <div style={{ fontSize: 9, color: 'var(--arix-text-secondary)', marginBottom: 6 }}>
@@ -184,7 +191,7 @@ export const ThemeMarketplace: React.FC = () => {
                       cursor: 'pointer',
                       background: isActive ? 'var(--arix-accent)' : 'rgba(59,130,238,0.15)',
                       border: 'none',
-                      color: isActive ? '#fff' : '#3b82f6'
+                      color: isActive ? 'var(--arix-on-accent)' : 'var(--arix-info)'
                     }}
                   >
                     {isActive ? 'Active' : 'Apply'}
@@ -198,7 +205,7 @@ export const ThemeMarketplace: React.FC = () => {
                       cursor: 'pointer',
                       background: isInstalled ? 'rgba(239,68,68,0.15)' : 'rgba(34,197,94,0.15)',
                       border: 'none',
-                      color: isInstalled ? '#ef4444' : '#22c55e'
+                      color: isInstalled ? 'var(--arix-danger)' : 'var(--arix-success)'
                     }}
                   >
                     {isInstalled ? 'Installed' : 'Install'}

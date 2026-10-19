@@ -188,7 +188,7 @@ export const ScreenshotDiff: React.FC<ScreenshotDiffProps> = ({ leadId }) => {
             <StatCard
               label="Diff %"
               value={`${diffResult.diffPercentage}%`}
-              color={diffResult.diffPercentage > 5 ? '#ef4444' : '#22c55e'}
+              color={diffResult.diffPercentage > 5 ? 'var(--arix-danger)' : 'var(--arix-success)'}
               icon={<BarChart2 size={12} />}
             />
             <StatCard
@@ -209,7 +209,7 @@ export const ScreenshotDiff: React.FC<ScreenshotDiffProps> = ({ leadId }) => {
               style={{
                 marginTop: 8,
                 fontSize: 10,
-                color: '#22c55e',
+                color: 'var(--arix-success)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4
@@ -222,7 +222,7 @@ export const ScreenshotDiff: React.FC<ScreenshotDiffProps> = ({ leadId }) => {
               style={{
                 marginTop: 8,
                 fontSize: 10,
-                color: '#ef4444',
+                color: 'var(--arix-danger)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4

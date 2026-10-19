@@ -6,6 +6,7 @@ interface RecentFilesProps {
   onSelect: (item: RecentItem) => void
 }
 
+/* eslint-disable no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues per item type */
 const TYPE_ICONS: Record<string, React.ReactNode> = {
   leads: <Users size={10} color="#3b82f6" />,
   emails: <Mail size={10} color="#22c55e" />,
@@ -18,6 +19,7 @@ const TYPE_ICONS: Record<string, React.ReactNode> = {
   sections: <ChevronRight size={10} color="#a855f7" />,
   workspaces: <Folder size={10} color="#22c55e" />
 }
+/* eslint-enable no-restricted-syntax */
 
 export const RecentFiles: React.FC<RecentFilesProps> = ({ onSelect }) => {
   const { recentItems, loadRecentItems, clearRecent } = useGlobalSearchStore()
@@ -75,7 +77,7 @@ export const RecentFiles: React.FC<RecentFilesProps> = ({ onSelect }) => {
               fontSize: 9,
               cursor: 'pointer',
               background: filter === f ? 'rgba(59,130,238,0.15)' : 'transparent',
-              color: filter === f ? '#fff' : 'var(--arix-text-secondary)',
+              color: filter === f ? 'var(--arix-text-primary)' : 'var(--arix-text-secondary)',
               border: 'none',
               textTransform: 'capitalize'
             }}
@@ -101,12 +103,14 @@ export const RecentFiles: React.FC<RecentFilesProps> = ({ onSelect }) => {
           onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.03)')}
           onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--arix-bg-surface)')}
         >
-          <span>{TYPE_ICONS[item.type] || <FileText size={10} color="#6b7280" />}</span>
+          <span>
+            {TYPE_ICONS[item.type] || <FileText size={10} color="var(--arix-text-secondary)" />}
+          </span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
               style={{
                 fontSize: 11,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap'
@@ -140,7 +144,7 @@ export const RecentFiles: React.FC<RecentFilesProps> = ({ onSelect }) => {
           padding: '6px 12px',
           cursor: 'pointer',
           background: 'rgba(239,68,68,0.1)',
-          color: '#ef4444',
+          color: 'var(--arix-danger)',
           fontSize: 10,
           display: 'flex',
           alignItems: 'center',

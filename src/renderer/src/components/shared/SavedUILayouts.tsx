@@ -86,7 +86,7 @@ export const SavedUILayouts: React.FC = () => {
         style={{
           fontSize: 12,
           fontWeight: 600,
-          color: '#fff',
+          color: 'var(--arix-text-primary)',
           marginBottom: 12,
           display: 'flex',
           alignItems: 'center',
@@ -107,7 +107,7 @@ export const SavedUILayouts: React.FC = () => {
             background: 'rgba(255,255,255,0.04)',
             border: '1px solid var(--arix-border)',
             borderRadius: 4,
-            color: '#fff',
+            color: 'var(--arix-text-primary)',
             fontSize: 11,
             outline: 'none'
           }}
@@ -122,9 +122,9 @@ export const SavedUILayouts: React.FC = () => {
             borderRadius: 4,
             fontSize: 10,
             cursor: 'pointer',
-            background: '#3b82f6',
+            background: 'var(--arix-info)',
             border: 'none',
-            color: '#fff',
+            color: 'var(--arix-on-accent)',
             display: 'flex',
             alignItems: 'center',
             gap: 4
@@ -199,7 +199,9 @@ export const SavedUILayouts: React.FC = () => {
             }}
           >
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>{layout.name}</div>
+              <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                {layout.name}
+              </div>
               <div style={{ fontSize: 9, color: 'var(--arix-text-secondary)' }}>
                 {new Date(layout.createdAt).toLocaleDateString()}
               </div>
@@ -213,7 +215,7 @@ export const SavedUILayouts: React.FC = () => {
                 cursor: 'pointer',
                 background: 'rgba(59,130,238,0.15)',
                 border: 'none',
-                color: '#3b82f6'
+                color: 'var(--arix-info)'
               }}
             >
               Load
@@ -227,7 +229,7 @@ export const SavedUILayouts: React.FC = () => {
                 cursor: 'pointer',
                 background: 'rgba(239,68,68,0.15)',
                 border: 'none',
-                color: '#ef4444'
+                color: 'var(--arix-danger)'
               }}
             >
               <Trash2 size={8} />

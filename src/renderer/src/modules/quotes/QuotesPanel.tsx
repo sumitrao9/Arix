@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import toast from 'react-hot-toast'
 import { FileText, Plus, Trash2, CheckCircle2, XCircle, Download, Send } from 'lucide-react'
 
 interface QuoteItem {
@@ -106,8 +107,8 @@ export const QuotesPanel: React.FC = () => {
   }
 
   const generatePDF = (quote: Quote) => {
-    alert(
-      `Generating PDF for quote ${quote.id}...\n\nTotal: $${quote.total.toFixed(2)}\nItems: ${quote.items.length}`
+    toast.success(
+      `Generating PDF for ${quote.id} — $${quote.total.toFixed(2)}, ${quote.items.length} item${quote.items.length === 1 ? '' : 's'}`
     )
   }
 
@@ -365,11 +366,11 @@ export const QuotesPanel: React.FC = () => {
                             : 'rgba(255,255,255,0.06)',
                     color:
                       quote.status === 'approved'
-                        ? '#22c55e'
+                        ? 'var(--arix-success)'
                         : quote.status === 'rejected'
-                          ? '#ef4444'
+                          ? 'var(--arix-danger)'
                           : quote.status === 'sent'
-                            ? '#f59e0b'
+                            ? 'var(--arix-warning)'
                             : 'var(--arix-text-secondary)',
                     textTransform: 'capitalize'
                   }}
@@ -416,7 +417,7 @@ export const QuotesPanel: React.FC = () => {
                     background: 'transparent',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: '#22c55e',
+                    color: 'var(--arix-success)',
                     cursor: 'pointer',
                     fontSize: 10
                   }}
@@ -446,7 +447,7 @@ export const QuotesPanel: React.FC = () => {
                     background: 'transparent',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: '#ef4444',
+                    color: 'var(--arix-danger)',
                     cursor: 'pointer',
                     fontSize: 10
                   }}
@@ -494,10 +495,10 @@ export const QuotesPanel: React.FC = () => {
                           : 'rgba(245,158,11,0.15)',
                     color:
                       order.status === 'delivered'
-                        ? '#22c55e'
+                        ? 'var(--arix-success)'
                         : order.status === 'shipped'
-                          ? '#3b82f6'
-                          : '#f59e0b',
+                          ? 'var(--arix-info)'
+                          : 'var(--arix-warning)',
                     textTransform: 'capitalize'
                   }}
                 >

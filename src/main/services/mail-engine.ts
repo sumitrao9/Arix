@@ -305,7 +305,7 @@ export class MailEngine extends EventEmitter {
       }
 
       const { powerMonitor } = require('electron')
-      if (powerMonitor && powerMonitor.isOnBattery()) {
+      if (powerMonitor && powerMonitor.onBatteryPower) {
         this.log('warn', `Throttling sync for ${account.email}: running on battery power`)
         return true
       }

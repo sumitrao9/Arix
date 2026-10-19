@@ -1,4 +1,5 @@
 import { ipcMain, session } from 'electron'
+import { basename } from 'path'
 import { db } from '../db/client'
 import { browserProfiles, browserExtensions, proxyPool } from '../db/schema'
 import { eq as eqDrizzle } from 'drizzle-orm'
@@ -324,7 +325,9 @@ export function setupBrowserConfigHandlers(container: any, db: any, store: any) 
         ? session.fromPartition?.(sessionId) || session.defaultSession
         : session.defaultSession
       const manager = new CookieManager(targetSession)
-      return { success: true, data: await manager.exportCookies(profileId, url) }
+      // exportCookies writes a JSON file and returns its path.
+      const filePath = await manager.exportCookies(profileId, url)
+      return { success: true, path: filePath, filename: basename(filePath), data: filePath }
     } catch (e: any) {
       return { success: false, error: e.message }
     }
@@ -418,14 +421,23 @@ export function setupBrowserConfigHandlers(container: any, db: any, store: any) 
     }
   })
 
-  ipcMain.handle('headless:screenshot', async (_, { url, profileId }) => {
+  // Accepts either an existing tabId (screenshot that tab in place) or a url
+  // (open a throwaway headless tab, capture, close). Returns a bare filesystem
+  // path -- callers add their own file:// prefix.
+  ipcMain.handle('headless:screenshot', async (_, { url, profileId, tabId } = {}) => {
     const manager = new HeadlessBrowserManager()
     try {
-      const tabId = await manager.createHeadlessTab(url, profileId || 'headless')
-      await manager.waitForLoad(tabId, url)
-      const filePath = await manager.captureScreenshot(tabId)
-      await manager.closeTab(tabId)
-      return { success: true, path: `file://${filePath}` }
+      let targetTab = tabId
+      let ephemeral = false
+      if (!targetTab) {
+        if (!url) return { success: false, error: 'Either tabId or url is required' }
+        targetTab = await manager.createHeadlessTab(url, profileId || 'headless')
+        ephemeral = true
+        await manager.waitForLoad(targetTab, url)
+      }
+      const filePath = await manager.captureScreenshot(targetTab)
+      if (ephemeral) await manager.closeTab(targetTab)
+      return { success: true, path: filePath, filename: basename(filePath) }
     } catch (e: any) {
       return { success: false, error: e.message }
     }

@@ -104,27 +104,31 @@ export const JobsPanel: React.FC = () => {
   const statusColor = (status: string) => {
     switch (status) {
       case 'running':
-        return '#22c55e'
+        return 'var(--arix-success)'
       case 'scheduled':
-        return '#3b82f6'
+        return 'var(--arix-info)'
       case 'paused':
-        return '#f59e0b'
+        return 'var(--arix-warning)'
       case 'failed':
-        return '#ef4444'
+        return 'var(--arix-danger)'
       default:
-        return '#a09cbb'
+        return 'var(--arix-text-secondary)'
     }
   }
 
   const priorityColor = (p: string) =>
-    p === 'high' ? '#ef4444' : p === 'medium' ? '#f59e0b' : '#3b82f6'
+    p === 'high'
+      ? 'var(--arix-danger)'
+      : p === 'medium'
+        ? 'var(--arix-warning)'
+        : 'var(--arix-info)'
 
   const tabStyle = (tab: string): React.CSSProperties => ({
     padding: '8px 16px',
     borderRadius: 8,
     border: activeTab === tab ? '1px solid var(--arix-accent)' : '1px solid rgba(255,255,255,0.08)',
     background: activeTab === tab ? 'var(--arix-accent)' : 'transparent',
-    color: '#fff',
+    color: 'var(--arix-on-accent)',
     cursor: 'pointer',
     fontSize: 12,
     fontWeight: 600,
@@ -145,7 +149,7 @@ export const JobsPanel: React.FC = () => {
         gap: 16,
         overflow: 'hidden',
         color: 'var(--arix-text-primary)',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)'
+        background: 'linear-gradient(to bottom, var(--arix-surface-tint) 0%, var(--arix-bg-2) 100%)'
       }}
     >
       {/* Header */}
@@ -184,7 +188,7 @@ export const JobsPanel: React.FC = () => {
             padding: '8px 14px',
             background: 'rgba(255,255,255,0.05)',
             border: '1px solid var(--arix-border)',
-            color: '#fff',
+            color: 'var(--arix-text-primary)',
             borderRadius: 8,
             cursor: 'pointer',
             fontSize: 12
@@ -232,7 +236,7 @@ export const JobsPanel: React.FC = () => {
               <span
                 style={{
                   fontSize: 10,
-                  color: '#22c55e',
+                  color: 'var(--arix-success)',
                   background: 'rgba(34,197,94,0.1)',
                   padding: '2px 8px',
                   borderRadius: 4,
@@ -265,9 +269,12 @@ export const JobsPanel: React.FC = () => {
                   }}
                 />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>{job.name}</div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                    {job.name}
+                  </div>
                   <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
-                    {job.cron} · Next: <span style={{ color: '#a5b4fc' }}>{job.nextRun}</span>
+                    {job.cron} · Next:{' '}
+                    <span style={{ color: 'var(--arix-accent-2)' }}>{job.nextRun}</span>
                   </div>
                 </div>
                 <span
@@ -298,7 +305,7 @@ export const JobsPanel: React.FC = () => {
                     borderRadius: 6,
                     border: '1px solid var(--arix-border)',
                     background: 'transparent',
-                    color: job.status === 'paused' ? '#22c55e' : '#f59e0b',
+                    color: job.status === 'paused' ? 'var(--arix-success)' : 'var(--arix-warning)',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -363,7 +370,9 @@ export const JobsPanel: React.FC = () => {
                   <tbody>
                     {jobs.map((job: any) => (
                       <tr key={job.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                        <td style={{ padding: '10px 12px', color: '#fff' }}>{job.type}</td>
+                        <td style={{ padding: '10px 12px', color: 'var(--arix-text-primary)' }}>
+                          {job.type}
+                        </td>
                         <td style={{ padding: '10px 12px' }}>
                           {job.attempts}/{job.maxAttempts}
                         </td>
@@ -384,7 +393,7 @@ export const JobsPanel: React.FC = () => {
                         <td
                           style={{
                             padding: '10px 12px',
-                            color: '#ef4444',
+                            color: 'var(--arix-danger)',
                             maxWidth: 120,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
@@ -400,7 +409,7 @@ export const JobsPanel: React.FC = () => {
                               padding: '4px 10px',
                               background: 'rgba(99,102,241,0.15)',
                               border: '1px solid rgba(99,102,241,0.3)',
-                              color: '#a5b4fc',
+                              color: 'var(--arix-accent-2)',
                               borderRadius: 6,
                               cursor: 'pointer',
                               fontSize: 10,
@@ -443,7 +452,9 @@ export const JobsPanel: React.FC = () => {
               }}
             >
               <div>
-                <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>Token Bucket</div>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
+                  Token Bucket
+                </div>
                 <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
                   Live refill rate visualization
                 </div>
@@ -455,11 +466,11 @@ export const JobsPanel: React.FC = () => {
                   alignItems: 'center',
                   gap: 6,
                   padding: '8px 14px',
-                  background: engineRunning ? '#ef444420' : 'rgba(34,197,94,0.15)',
+                  background: engineRunning ? 'var(--arix-danger)20' : 'rgba(34,197,94,0.15)',
                   border: engineRunning
                     ? '1px solid rgba(239,68,68,0.3)'
                     : '1px solid rgba(34,197,94,0.3)',
-                  color: engineRunning ? '#ef4444' : '#22c55e',
+                  color: engineRunning ? 'var(--arix-danger)' : 'var(--arix-success)',
                   borderRadius: 8,
                   cursor: 'pointer',
                   fontSize: 12,
@@ -491,7 +502,10 @@ export const JobsPanel: React.FC = () => {
                   <span>Available tokens</span>
                   <span
                     style={{
-                      color: tokens > rateLimiter.burstCapacity * 0.5 ? '#22c55e' : '#f59e0b',
+                      color:
+                        tokens > rateLimiter.burstCapacity * 0.5
+                          ? 'var(--arix-success)'
+                          : 'var(--arix-warning)',
                       fontWeight: 700
                     }}
                   >
@@ -512,27 +526,35 @@ export const JobsPanel: React.FC = () => {
                       width: `${tokenPercent}%`,
                       background:
                         tokenPercent > 50
-                          ? 'linear-gradient(90deg, #22c55e, #34d399)'
+                          ? 'linear-gradient(90deg, var(--arix-success), #34d399)'
                           : tokenPercent > 20
-                            ? 'linear-gradient(90deg, #f59e0b, #fbbf24)'
-                            : 'linear-gradient(90deg, #ef4444, #f87171)',
+                            ? 'linear-gradient(90deg, var(--arix-warning), #fbbf24)'
+                            : 'linear-gradient(90deg, var(--arix-danger), #f87171)',
                       borderRadius: 7,
                       transition: 'width 0.5s ease, background 0.5s ease'
                     }}
                   />
                 </div>
               </div>
-              <Shield size={20} color={tokens > 5 ? '#22c55e' : '#ef4444'} />
+              <Shield size={20} color={tokens > 5 ? 'var(--arix-success)' : 'var(--arix-danger)'} />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
               {[
                 {
                   label: 'Refill Rate',
                   value: `${rateLimiter.tokensPerSecond}/s`,
-                  color: '#3b82f6'
+                  color: 'var(--arix-info)'
                 },
-                { label: 'Burst Cap', value: rateLimiter.burstCapacity, color: '#a78bfa' },
-                { label: 'Cooldown', value: `${rateLimiter.cooldownMs}ms`, color: '#f59e0b' }
+                {
+                  label: 'Burst Cap',
+                  value: rateLimiter.burstCapacity,
+                  color: 'var(--arix-accent-2)'
+                },
+                {
+                  label: 'Cooldown',
+                  value: `${rateLimiter.cooldownMs}ms`,
+                  color: 'var(--arix-warning)'
+                }
               ].map((s) => (
                 <div
                   key={s.label}
@@ -565,7 +587,7 @@ export const JobsPanel: React.FC = () => {
               gap: 16
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
               Rate Limit Configuration
             </div>
             {[
@@ -616,7 +638,9 @@ export const JobsPanel: React.FC = () => {
                   }}
                 >
                   <div>
-                    <span style={{ color: '#fff', fontWeight: 600 }}>{cfg.label}</span>
+                    <span style={{ color: 'var(--arix-text-primary)', fontWeight: 600 }}>
+                      {cfg.label}
+                    </span>
                     <span
                       style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginLeft: 8 }}
                     >
@@ -652,7 +676,14 @@ export const JobsPanel: React.FC = () => {
               padding: 20
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', marginBottom: 12 }}>
+            <div
+              style={{
+                fontSize: 14,
+                fontWeight: 700,
+                color: 'var(--arix-text-primary)',
+                marginBottom: 12
+              }}
+            >
               Auto Back-off Rules
             </div>
             {[
@@ -660,25 +691,25 @@ export const JobsPanel: React.FC = () => {
                 rule: '429 Too Many Requests',
                 action: `Wait ${rateLimiter.cooldownMs * rateLimiter.backoffMultiplier}ms, retry up to 3×`,
                 icon: AlertCircle,
-                color: '#f59e0b'
+                color: 'var(--arix-warning)'
               },
               {
                 rule: 'SMTP Rate Limit Hit',
                 action: 'Pause campaign, notify, resume after 1hr',
                 icon: Shield,
-                color: '#ef4444'
+                color: 'var(--arix-danger)'
               },
               {
                 rule: '3 Consecutive Failures',
                 action: `Exponential back-off: ${rateLimiter.backoffMultiplier}x multiplier`,
                 icon: AlertCircle,
-                color: '#a78bfa'
+                color: 'var(--arix-accent-2)'
               },
               {
                 rule: 'Successful Recovery',
                 action: 'Reset back-off counter, resume normal rate',
                 icon: CheckCircle2,
-                color: '#22c55e'
+                color: 'var(--arix-success)'
               }
             ].map((r) => {
               const Icon = r.icon
@@ -695,7 +726,11 @@ export const JobsPanel: React.FC = () => {
                 >
                   <Icon size={14} color={r.color} style={{ marginTop: 2, flexShrink: 0 }} />
                   <div>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>{r.rule}</div>
+                    <div
+                      style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+                    >
+                      {r.rule}
+                    </div>
                     <div
                       style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}
                     >

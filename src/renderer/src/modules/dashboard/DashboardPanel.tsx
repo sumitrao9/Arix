@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
+import { useStatsStore } from '../../stores/stats.store'
 import {
   Search,
   Command,
@@ -41,16 +42,7 @@ import {
   CheckSquare
 } from 'lucide-react'
 import { useUIStore } from '../../stores/ui.store'
-import { Bar } from 'react-chartjs-2'
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip as ChartTooltip,
-  Legend
-} from 'chart.js'
+import { LazyBarChart } from '../../components/shared/LazyChart'
 import { ProgressOverlay } from '../../modules/feedback/ProgressOverlay'
 import { DiscoveryTips } from '../../modules/feedback/DiscoveryTips'
 import { EmptyState } from '../../components/shared/EmptyState'
@@ -58,39 +50,18 @@ import { LiveProgressBar } from '../../modules/feedback/LiveProgressBar'
 import { ContextTooltip } from '../../modules/feedback/ContextTooltip'
 
 export const SystemMonitor: React.FC = () => {
-  const [stats, setStats] = useState<any>(null)
-  const [error, setError] = useState<string | null>(null)
+  // System stats now come from the shared stats store (single poller, pushed
+  // on job/email events) instead of a dedicated 10s polling interval here.
+  const stats = useStatsStore((s) => s.systemStats)
+  const refreshStats = useStatsStore((s) => s.refresh)
 
   useEffect(() => {
-    const fetchStats = async () => {
-      try {
-        const s = await (window as any).electron?.ipcRenderer.invoke('sys:getStats')
-        if (s) {
-          setStats(s)
-          setError(null)
-        } else {
-          setError('System stats not available')
-        }
-      } catch (e) {
-        setError('System monitoring not implemented')
-      }
-    }
-    fetchStats()
-    const interval = setInterval(fetchStats, 10000)
-    return () => clearInterval(interval)
-  }, [])
-
-  if (error) {
-    return (
-      <div style={{ padding: 10, textAlign: 'center', color: '#a09cbb' }}>
-        <p style={{ margin: 0, fontSize: 12 }}>🛠️ System monitoring coming soon</p>
-      </div>
-    )
-  }
+    void refreshStats()
+  }, [refreshStats])
 
   if (!stats)
     return (
-      <div style={{ padding: 8, color: '#8b5cf6', fontSize: 11 }}>
+      <div style={{ padding: 8, color: 'var(--arix-accent)', fontSize: 11 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ animation: 'arix-spin 0.8s linear infinite' }}>⏳</span>
           Loading diagnostics...
@@ -105,7 +76,7 @@ export const SystemMonitor: React.FC = () => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Globe size={14} color="#f59e0b" />
+        <Globe size={14} color="var(--arix-warning)" />
         <div style={{ flex: 1 }}>
           <div
             style={{
@@ -115,12 +86,14 @@ export const SystemMonitor: React.FC = () => {
               marginBottom: 2
             }}
           >
-            <span style={{ color: '#e2e0ed' }}>CPU Usage</span>
-            <span style={{ color: '#a09cbb' }}>{stats.loadAvg?.[0]?.toFixed(1) || '0'}%</span>
+            <span style={{ color: 'var(--arix-text-primary)' }}>CPU Usage</span>
+            <span style={{ color: 'var(--arix-text-secondary)' }}>
+              {stats.loadAvg?.[0]?.toFixed(1) || '0'}%
+            </span>
           </div>
           <LiveProgressBar
             value={Math.min((stats.loadAvg?.[0] || 0) * 10, 100)}
-            color="#f59e0b"
+            color="var(--arix-warning)"
             height={4}
             showValue={false}
           />
@@ -128,7 +101,7 @@ export const SystemMonitor: React.FC = () => {
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <Server size={14} color="#8b5cf6" />
+        <Server size={14} color="var(--arix-accent)" />
         <div style={{ flex: 1 }}>
           <div
             style={{
@@ -138,17 +111,20 @@ export const SystemMonitor: React.FC = () => {
               marginBottom: 2
             }}
           >
-            <span style={{ color: '#e2e0ed' }}>Memory (RAM)</span>
-            <span style={{ color: '#a09cbb' }}>{memPercent}%</span>
+            <span style={{ color: 'var(--arix-text-primary)' }}>Memory (RAM)</span>
+            <span style={{ color: 'var(--arix-text-secondary)' }}>{memPercent}%</span>
           </div>
-          <LiveProgressBar value={memPercent} color="#8b5cf6" height={4} showValue={false} />
+          <LiveProgressBar
+            value={memPercent}
+            color="var(--arix-accent)"
+            height={4}
+            showValue={false}
+          />
         </div>
       </div>
     </div>
   )
 }
-
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, ChartTooltip, Legend)
 
 interface WidgetConfig {
   id: string
@@ -195,6 +171,7 @@ const DEFAULT_WIDGETS: WidgetConfig[] = [
   { id: 'systemHealth', title: '💻 System Diagnostics', collapsed: false, pinned: false, order: 9 }
 ]
 
+/* eslint-disable no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues per quick action card */
 const QUICK_ACTIONS = [
   {
     id: 'new_lead',
@@ -257,12 +234,14 @@ const QUICK_ACTIONS = [
     target: 'reports'
   }
 ]
+/* eslint-enable no-restricted-syntax */
 
 export const DashboardPanel: React.FC = () => {
   const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen)
   const setActiveModule = useUIStore((s) => s.setActiveModule)
   const themeMode = useUIStore((s) => s.themeMode)
 
+  // eslint-disable-next-line no-restricted-syntax -- transient fallback parsed as RGB channels by getAlphaColor() before the CSS accent token loads; not a static style value
   const [accentColor, setAccentColor] = useState('#ff003c')
 
   useEffect(() => {
@@ -289,8 +268,6 @@ export const DashboardPanel: React.FC = () => {
 
   const [widgets, setWidgets] = useState<WidgetConfig[]>([])
   const [notes, setNotes] = useState('')
-  const [leadsCount, setLeadsCount] = useState({ total: 0, qualified: 0, contacted: 0, replied: 0 })
-  const [runningJobsList, setRunningJobsList] = useState<any[]>([])
   const [actionClicks, setActionClicks] = useState<Record<string, number>>(() => {
     try {
       return JSON.parse(localStorage.getItem('quick-action-clicks') || '{}')
@@ -298,15 +275,69 @@ export const DashboardPanel: React.FC = () => {
       return {}
     }
   })
-  const [timeline, setTimeline] = useState<any[]>([])
-  const [systemStats, setSystemStats] = useState({
-    totalLeads: 0,
-    activeCampaigns: 0,
-    runningJobs: 0,
-    connectedIntegrations: 0
-  })
 
-  // Load layout and data
+  // Shared stats snapshot: single poller + push events, refreshed once on mount.
+  const overview = useStatsStore((s) => s.overview)
+  const refreshStats = useStatsStore((s) => s.refresh)
+
+  useEffect(() => {
+    void refreshStats()
+  }, [refreshStats])
+
+  const leadsCount = {
+    total: overview?.leads.total ?? 0,
+    qualified: overview?.leads.qualified ?? 0,
+    contacted: overview?.leads.contacted ?? 0,
+    replied: overview?.leads.replied ?? 0
+  }
+
+  const systemStats = {
+    totalLeads: overview?.leads.total ?? 0,
+    activeCampaigns: (overview?.emailAccounts ?? 0) > 0 ? 1 : 0,
+    runningJobs: (overview?.jobs.running ?? 0) + (overview?.jobs.queued ?? 0),
+    connectedIntegrations: overview?.emailAccounts ?? 0
+  }
+
+  const runningJobsList = overview?.jobs.recent ?? []
+
+  const timeline = useMemo(() => {
+    const jobs = overview?.jobs.recent ?? []
+    if (jobs.length === 0) return []
+    const now = Date.now()
+    const timelineItems = jobs
+      .slice(-10)
+      .reverse()
+      .map((j) => {
+        const elapsed = Math.floor((now - (j.runAt || 0)) / 1000)
+        const timeAgo = elapsed < 60 ? `${elapsed}s ago` : `${Math.floor(elapsed / 60)}m ago`
+        const statusColors: Record<string, string> = {
+          completed: 'var(--arix-success)',
+          running: 'var(--arix-warning)',
+          queued: 'var(--arix-info)',
+          failed: 'var(--arix-danger)'
+        }
+        return {
+          id: j.id,
+          title: `Job '${j.type}' ${j.status.toUpperCase()}`,
+          time: timeAgo,
+          module: 'jobs',
+          color: statusColors[j.status] || 'var(--arix-text-secondary)'
+        }
+      })
+
+    return [
+      {
+        id: 'automation-header',
+        title: 'Automation Engine Active',
+        time: '',
+        module: 'automation',
+        color: 'var(--arix-accent)'
+      },
+      ...timelineItems
+    ]
+  }, [overview])
+
+  // Load layout and notes once on mount
   useEffect(() => {
     const saved = localStorage.getItem('arix-widgets-layout')
     if (saved) {
@@ -323,91 +354,6 @@ export const DashboardPanel: React.FC = () => {
     if (savedNotes) {
       setNotes(savedNotes)
     }
-
-    const loadStats = async () => {
-      try {
-        // @ts-ignore
-        const leadsList = (await window.electron?.ipcRenderer.invoke('leads:list')) || []
-        // @ts-ignore
-        const emailsList = (await window.electron?.ipcRenderer.invoke('email-accounts:list')) || []
-        // @ts-ignore
-        const jobsList = (await window.electron?.ipcRenderer.invoke('jobs:list')) || []
-        // @ts-ignore
-        const automationStats = (await window.electron?.ipcRenderer.invoke('automation:stats')) || {
-          success: false,
-          stats: {}
-        }
-
-        setSystemStats({
-          totalLeads: leadsList.length,
-          activeCampaigns: emailsList.length > 0 ? 1 : 0,
-          runningJobs: jobsList.filter((j: any) => j.status === 'running' || j.status === 'queued')
-            .length,
-          connectedIntegrations: emailsList.length
-        })
-
-        const qualified = leadsList.filter((l: any) => l.status === 'Qualified').length
-        const replied = leadsList.filter((l: any) => l.status === 'Replied').length
-        const contacted = leadsList.filter(
-          (l: any) => l.status === 'Sent' || l.status === 'Contacted'
-        ).length
-        setLeadsCount({
-          total: leadsList.length,
-          qualified,
-          contacted,
-          replied
-        })
-
-        setRunningJobsList(jobsList)
-
-        // Build real timeline from jobs
-        if (jobsList.length > 0) {
-          const now = Date.now()
-          const timelineItems = jobsList
-            .slice(-10)
-            .reverse()
-            .map((j: any) => {
-              const elapsed = Math.floor((now - (j.runAt || 0)) / 1000)
-              const timeAgo = elapsed < 60 ? `${elapsed}s ago` : `${Math.floor(elapsed / 60)}m ago`
-              const statusIcons: Record<string, string> = {
-                completed: '✓',
-                running: '⚙',
-                queued: '⋯',
-                failed: '✗'
-              }
-              const statusColors: Record<string, string> = {
-                completed: '#10b981',
-                running: '#f59e0b',
-                queued: '#3b82f6',
-                failed: '#ef4444'
-              }
-              return {
-                id: j.id,
-                title: `Job '${j.type}' ${j.status.toUpperCase()}`,
-                time: timeAgo,
-                module: 'jobs',
-                color: statusColors[j.status] || '#a09cbb'
-              }
-            })
-
-          setTimeline([
-            {
-              id: 'automation-header',
-              title: 'Automation Engine Active',
-              time: '',
-              module: 'automation',
-              color: '#6366f1'
-            },
-            ...timelineItems
-          ])
-        }
-      } catch (e) {
-        console.error(e)
-      }
-    }
-    loadStats()
-    const interval = setInterval(loadStats, 10000)
-    return () => clearInterval(interval)
   }, [])
 
   const saveLayout = (updated: WidgetConfig[]) => {
@@ -442,10 +388,9 @@ export const DashboardPanel: React.FC = () => {
 
   const handleRetryJob = async (jobId: string) => {
     try {
-      // @ts-ignore
-      await window.electron?.ipcRenderer.invoke('jobs:retry', { jobId })
-      const jobsList = (await (window as any).electron?.ipcRenderer.invoke('jobs:list')) || []
-      setRunningJobsList(jobsList)
+      await window.arix?.jobsRetry(jobId)
+      // Push-refresh from the shared store instead of re-fetching the whole list.
+      void refreshStats()
     } catch (e) {
       console.error(e)
     }
@@ -499,11 +444,11 @@ export const DashboardPanel: React.FC = () => {
     scales: {
       x: {
         grid: { color: 'rgba(255, 255, 255, 0.04)' },
-        ticks: { color: '#a09cbb', font: { size: 10 } }
+        ticks: { color: 'var(--arix-text-secondary)', font: { size: 10 } }
       },
       y: {
         grid: { color: 'rgba(255, 255, 255, 0.04)' },
-        ticks: { color: '#a09cbb', font: { size: 10 } }
+        ticks: { color: 'var(--arix-text-secondary)', font: { size: 10 } }
       }
     }
   }
@@ -515,7 +460,7 @@ export const DashboardPanel: React.FC = () => {
         height: '100%',
         width: '100%',
         overflowY: 'auto',
-        color: '#ffffff',
+        color: 'var(--arix-text-primary)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -552,10 +497,10 @@ export const DashboardPanel: React.FC = () => {
               Operations Workspace
             </h1>
             <ContextTooltip content="Central command, diagnostics, and workspace widgets for Arix">
-              <Info size={14} color="#a09cbb" style={{ cursor: 'help' }} />
+              <Info size={14} color="var(--arix-text-secondary)" style={{ cursor: 'help' }} />
             </ContextTooltip>
           </div>
-          <span style={{ fontSize: '12px', color: '#a09cbb' }}>
+          <span style={{ fontSize: '12px', color: 'var(--arix-text-secondary)' }}>
             Central command, diagnostics, and workspace widgets for Arix
           </span>
         </div>
@@ -579,8 +524,15 @@ export const DashboardPanel: React.FC = () => {
           onMouseOver={(e) => (e.currentTarget.style.borderColor = 'var(--arix-accent)')}
           onMouseOut={(e) => (e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.12)')}
         >
-          <Search size={16} color="#a09cbb" style={{ marginRight: '12px' }} />
-          <span style={{ flex: 1, color: '#a09cbb', fontSize: '14px', fontWeight: 500 }}>
+          <Search size={16} color="var(--arix-text-secondary)" style={{ marginRight: '12px' }} />
+          <span
+            style={{
+              flex: 1,
+              color: 'var(--arix-text-secondary)',
+              fontSize: '14px',
+              fontWeight: 500
+            }}
+          >
             Search leads or trigger commands...
           </span>
           <div
@@ -591,7 +543,7 @@ export const DashboardPanel: React.FC = () => {
               background: 'rgba(255,255,255,0.08)',
               padding: '2px 8px',
               borderRadius: '6px',
-              color: '#a09cbb',
+              color: 'var(--arix-text-secondary)',
               fontSize: '11px',
               fontWeight: 600
             }}
@@ -639,7 +591,7 @@ export const DashboardPanel: React.FC = () => {
             <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--arix-accent)' }}>
               {systemStats.runningJobs}
             </div>
-            <div style={{ fontSize: '11px', color: '#a09cbb', marginTop: 2 }}>
+            <div style={{ fontSize: '11px', color: 'var(--arix-text-secondary)', marginTop: 2 }}>
               Running & Queue Jobs
             </div>
           </div>
@@ -651,10 +603,12 @@ export const DashboardPanel: React.FC = () => {
               borderRadius: '8px'
             }}
           >
-            <div style={{ fontSize: '20px', fontWeight: 800, color: '#10b981' }}>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--arix-success)' }}>
               {leadsCount.replied}
             </div>
-            <div style={{ fontSize: '11px', color: '#a09cbb', marginTop: 2 }}>Replied Threads</div>
+            <div style={{ fontSize: '11px', color: 'var(--arix-text-secondary)', marginTop: 2 }}>
+              Replied Threads
+            </div>
           </div>
           <div
             style={{
@@ -664,10 +618,10 @@ export const DashboardPanel: React.FC = () => {
               borderRadius: '8px'
             }}
           >
-            <div style={{ fontSize: '20px', fontWeight: 800, color: '#f59e0b' }}>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--arix-warning)' }}>
               {leadsCount.contacted}
             </div>
-            <div style={{ fontSize: '11px', color: '#a09cbb', marginTop: 2 }}>
+            <div style={{ fontSize: '11px', color: 'var(--arix-text-secondary)', marginTop: 2 }}>
               Emails Sent Today
             </div>
           </div>
@@ -679,10 +633,13 @@ export const DashboardPanel: React.FC = () => {
               borderRadius: '8px'
             }}
           >
+            {/* eslint-disable-next-line no-restricted-syntax -- 4th distinct stat-tile hue (pink), no semantic token fits alongside accent/success/warning used by the other three tiles */}
             <div style={{ fontSize: '20px', fontWeight: 800, color: '#ec4899' }}>
               {leadsCount.total}
             </div>
-            <div style={{ fontSize: '11px', color: '#a09cbb', marginTop: 2 }}>Active CRM Leads</div>
+            <div style={{ fontSize: '11px', color: 'var(--arix-text-secondary)', marginTop: 2 }}>
+              Active CRM Leads
+            </div>
           </div>
         </div>
       </div>
@@ -765,14 +722,20 @@ export const DashboardPanel: React.FC = () => {
                     style={{
                       fontSize: '13px',
                       fontWeight: 700,
-                      color: '#e2e0ed',
+                      color: 'var(--arix-text-primary)',
                       textTransform: 'uppercase',
                       letterSpacing: '0.03em'
                     }}
                   >
                     {widget.title}
                   </span>
-                  {isPinned && <Pin size={10} color="#6366f1" style={{ fill: '#6366f1' }} />}
+                  {isPinned && (
+                    <Pin
+                      size={10}
+                      color="var(--arix-accent)"
+                      style={{ fill: 'var(--arix-accent)' }}
+                    />
+                  )}
                 </div>
 
                 {/* Control Actions */}
@@ -783,7 +746,7 @@ export const DashboardPanel: React.FC = () => {
                     style={{
                       background: 'transparent',
                       border: 'none',
-                      color: '#a09cbb',
+                      color: 'var(--arix-text-secondary)',
                       cursor: 'pointer',
                       opacity: index === 0 ? 0.3 : 1
                     }}
@@ -796,7 +759,7 @@ export const DashboardPanel: React.FC = () => {
                     style={{
                       background: 'transparent',
                       border: 'none',
-                      color: '#a09cbb',
+                      color: 'var(--arix-text-secondary)',
                       cursor: 'pointer',
                       opacity: index === widgets.length - 1 ? 0.3 : 1
                     }}
@@ -808,7 +771,7 @@ export const DashboardPanel: React.FC = () => {
                     style={{
                       background: 'transparent',
                       border: 'none',
-                      color: isPinned ? '#6366f1' : '#a09cbb',
+                      color: isPinned ? 'var(--arix-accent)' : 'var(--arix-text-secondary)',
                       cursor: 'pointer'
                     }}
                   >
@@ -819,7 +782,7 @@ export const DashboardPanel: React.FC = () => {
                     style={{
                       background: 'transparent',
                       border: 'none',
-                      color: '#a09cbb',
+                      color: 'var(--arix-text-secondary)',
                       cursor: 'pointer'
                     }}
                   >
@@ -864,7 +827,7 @@ export const DashboardPanel: React.FC = () => {
                                 background: `linear-gradient(135deg, ${item.bgColor} 0%, rgba(255,255,255,0.01) 100%)`,
                                 border: `1px solid ${item.borderColor}`,
                                 borderRadius: '6px',
-                                color: '#fff',
+                                color: 'var(--arix-text-primary)',
                                 padding: '10px 8px',
                                 cursor: 'pointer',
                                 display: 'flex',
@@ -893,7 +856,13 @@ export const DashboardPanel: React.FC = () => {
                                 >
                                   <span>{item.title}</span>
                                 </div>
-                                <div style={{ fontSize: '9px', color: '#a09cbb', marginTop: 2 }}>
+                                <div
+                                  style={{
+                                    fontSize: '9px',
+                                    color: 'var(--arix-text-secondary)',
+                                    marginTop: 2
+                                  }}
+                                >
                                   {item.desc}
                                 </div>
                               </div>
@@ -917,8 +886,16 @@ export const DashboardPanel: React.FC = () => {
                             borderRadius: '4px'
                           }}
                         >
-                          <span style={{ fontSize: '11px', color: '#a09cbb' }}>Leads</span>
-                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#6366f1' }}>
+                          <span style={{ fontSize: '11px', color: 'var(--arix-text-secondary)' }}>
+                            Leads
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              color: 'var(--arix-accent)'
+                            }}
+                          >
                             {leadsCount.total}
                           </span>
                         </div>
@@ -931,8 +908,16 @@ export const DashboardPanel: React.FC = () => {
                             borderRadius: '4px'
                           }}
                         >
-                          <span style={{ fontSize: '11px', color: '#a09cbb' }}>Qualified</span>
-                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#10b981' }}>
+                          <span style={{ fontSize: '11px', color: 'var(--arix-text-secondary)' }}>
+                            Qualified
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              color: 'var(--arix-success)'
+                            }}
+                          >
                             {leadsCount.qualified}
                           </span>
                         </div>
@@ -945,8 +930,12 @@ export const DashboardPanel: React.FC = () => {
                             borderRadius: '4px'
                           }}
                         >
-                          <span style={{ fontSize: '11px', color: '#a09cbb' }}>Contacted</span>
-                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#3b82f6' }}>
+                          <span style={{ fontSize: '11px', color: 'var(--arix-text-secondary)' }}>
+                            Contacted
+                          </span>
+                          <span
+                            style={{ fontSize: '12px', fontWeight: 700, color: 'var(--arix-info)' }}
+                          >
                             {leadsCount.contacted}
                           </span>
                         </div>
@@ -959,8 +948,16 @@ export const DashboardPanel: React.FC = () => {
                             borderRadius: '4px'
                           }}
                         >
-                          <span style={{ fontSize: '11px', color: '#a09cbb' }}>Replies</span>
-                          <span style={{ fontSize: '12px', fontWeight: 700, color: '#f59e0b' }}>
+                          <span style={{ fontSize: '11px', color: 'var(--arix-text-secondary)' }}>
+                            Replies
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              color: 'var(--arix-warning)'
+                            }}
+                          >
                             {leadsCount.replied}
                           </span>
                         </div>
@@ -968,7 +965,7 @@ export const DashboardPanel: React.FC = () => {
 
                       {/* Funnel Chart */}
                       <div style={{ height: '100px', position: 'relative' }}>
-                        <Bar data={chartData} options={chartOptions} />
+                        <LazyBarChart data={chartData} options={chartOptions} />
                       </div>
                     </div>
                   )}
@@ -997,13 +994,24 @@ export const DashboardPanel: React.FC = () => {
                             }}
                           >
                             <div>
-                              <div style={{ fontSize: '11px', fontWeight: 500, color: '#e2e0ed' }}>
+                              <div
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: 500,
+                                  color: 'var(--arix-text-primary)'
+                                }}
+                              >
                                 {job.type}
                               </div>
-                              <div style={{ fontSize: '9px', color: '#a09cbb' }}>
+                              <div style={{ fontSize: '9px', color: 'var(--arix-text-secondary)' }}>
                                 Status:{' '}
                                 <span
-                                  style={{ color: job.status === 'failed' ? '#ef4444' : '#f59e0b' }}
+                                  style={{
+                                    color:
+                                      job.status === 'failed'
+                                        ? 'var(--arix-danger)'
+                                        : 'var(--arix-warning)'
+                                  }}
                                 >
                                   {job.status}
                                 </span>
@@ -1014,7 +1022,7 @@ export const DashboardPanel: React.FC = () => {
                                 onClick={() => handleRetryJob(job.id)}
                                 style={{
                                   background: 'var(--arix-accent)',
-                                  color: '#fff',
+                                  color: 'var(--arix-on-accent)',
                                   border: 'none',
                                   borderRadius: '4px',
                                   padding: '2px 8px',
@@ -1047,7 +1055,7 @@ export const DashboardPanel: React.FC = () => {
                           <span style={{ color: item.color, fontSize: '8px' }}>●</span>
                           <span
                             style={{
-                              color: '#e2e0ed',
+                              color: 'var(--arix-text-primary)',
                               overflow: 'hidden',
                               textOverflow: 'ellipsis',
                               whiteSpace: 'nowrap',
@@ -1056,13 +1064,15 @@ export const DashboardPanel: React.FC = () => {
                           >
                             {item.title}
                           </span>
-                          <span style={{ color: '#a09cbb', fontSize: '9px' }}>{item.time}</span>
+                          <span style={{ color: 'var(--arix-text-secondary)', fontSize: '9px' }}>
+                            {item.time}
+                          </span>
                           <button
-                            onClick={() => setActiveModule(item.module)}
+                            onClick={() => setActiveModule(item.module as any)}
                             style={{
                               background: 'rgba(255,255,255,0.06)',
                               border: 'none',
-                              color: '#a09cbb',
+                              color: 'var(--arix-text-secondary)',
                               fontSize: '9px',
                               padding: '1px 6px',
                               borderRadius: '3px',
@@ -1071,11 +1081,11 @@ export const DashboardPanel: React.FC = () => {
                             }}
                             onMouseOver={(e) => {
                               e.currentTarget.style.background = 'var(--arix-accent)'
-                              e.currentTarget.style.color = '#fff'
+                              e.currentTarget.style.color = 'var(--arix-on-accent)'
                             }}
                             onMouseOut={(e) => {
                               e.currentTarget.style.background = 'rgba(255,255,255,0.06)'
-                              e.currentTarget.style.color = '#a09cbb'
+                              e.currentTarget.style.color = 'var(--arix-text-secondary)'
                             }}
                           >
                             Revisit
@@ -1099,12 +1109,16 @@ export const DashboardPanel: React.FC = () => {
                           borderRadius: '4px'
                         }}
                       >
-                        <span style={{ color: '#e2e0ed' }}>GitHub Repository</span>
+                        <span style={{ color: 'var(--arix-text-primary)' }}>GitHub Repository</span>
                         <a
                           href="https://github.com"
                           target="_blank"
                           rel="noreferrer"
-                          style={{ color: '#3b82f6', textDecoration: 'none', fontSize: '10px' }}
+                          style={{
+                            color: 'var(--arix-info)',
+                            textDecoration: 'none',
+                            fontSize: '10px'
+                          }}
                         >
                           Open
                         </a>
@@ -1120,10 +1134,16 @@ export const DashboardPanel: React.FC = () => {
                           borderRadius: '4px'
                         }}
                       >
-                        <span style={{ color: '#e2e0ed' }}>Lead Strategy Sheet</span>
+                        <span style={{ color: 'var(--arix-text-primary)' }}>
+                          Lead Strategy Sheet
+                        </span>
                         <a
                           href="#"
-                          style={{ color: '#3b82f6', textDecoration: 'none', fontSize: '10px' }}
+                          style={{
+                            color: 'var(--arix-info)',
+                            textDecoration: 'none',
+                            fontSize: '10px'
+                          }}
                         >
                           Open
                         </a>
@@ -1145,10 +1165,10 @@ export const DashboardPanel: React.FC = () => {
                           borderRadius: '4px'
                         }}
                       >
-                        <Clock size={11} color="#f59e0b" />
+                        <Clock size={11} color="var(--arix-warning)" />
                         <span
                           style={{
-                            color: '#e2e0ed',
+                            color: 'var(--arix-text-primary)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -1170,10 +1190,10 @@ export const DashboardPanel: React.FC = () => {
                           borderRadius: '4px'
                         }}
                       >
-                        <Clock size={11} color="#f59e0b" />
+                        <Clock size={11} color="var(--arix-warning)" />
                         <span
                           style={{
-                            color: '#e2e0ed',
+                            color: 'var(--arix-text-primary)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -1200,7 +1220,7 @@ export const DashboardPanel: React.FC = () => {
                           background: 'rgba(0,0,0,0.2)',
                           border: '1px solid rgba(255,255,255,0.08)',
                           borderRadius: '6px',
-                          color: '#fff',
+                          color: 'var(--arix-text-primary)',
                           padding: '6px 8px',
                           fontSize: '11px',
                           outline: 'none',
@@ -1225,10 +1245,10 @@ export const DashboardPanel: React.FC = () => {
                           borderRadius: '4px'
                         }}
                       >
-                        <FileSpreadsheet size={12} color="#10b981" />
+                        <FileSpreadsheet size={12} color="var(--arix-success)" />
                         <span
                           style={{
-                            color: '#e2e0ed',
+                            color: 'var(--arix-text-primary)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -1237,7 +1257,9 @@ export const DashboardPanel: React.FC = () => {
                         >
                           imported_outreach_leads.csv
                         </span>
-                        <span style={{ color: '#a09cbb', fontSize: '10px' }}>4.2 KB</span>
+                        <span style={{ color: 'var(--arix-text-secondary)', fontSize: '10px' }}>
+                          4.2 KB
+                        </span>
                       </div>
                       <div
                         style={{
@@ -1250,10 +1272,10 @@ export const DashboardPanel: React.FC = () => {
                           borderRadius: '4px'
                         }}
                       >
-                        <FileSpreadsheet size={12} color="#3b82f6" />
+                        <FileSpreadsheet size={12} color="var(--arix-info)" />
                         <span
                           style={{
-                            color: '#e2e0ed',
+                            color: 'var(--arix-text-primary)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap',
@@ -1262,7 +1284,9 @@ export const DashboardPanel: React.FC = () => {
                         >
                           campaign_performance_report.csv
                         </span>
-                        <span style={{ color: '#a09cbb', fontSize: '10px' }}>18.1 KB</span>
+                        <span style={{ color: 'var(--arix-text-secondary)', fontSize: '10px' }}>
+                          18.1 KB
+                        </span>
                       </div>
                     </div>
                   )}
@@ -1282,6 +1306,7 @@ export const DashboardPanel: React.FC = () => {
                           borderRadius: '4px'
                         }}
                       >
+                        {/* eslint-disable-next-line no-restricted-syntax -- authentic Gmail brand color, not an app accent */}
                         <Mail size={12} color="#EA4335" />
                         <span style={{ fontSize: '11px' }}>Gmail</span>
                         <span
@@ -1290,7 +1315,7 @@ export const DashboardPanel: React.FC = () => {
                             width: 5,
                             height: 5,
                             borderRadius: '50%',
-                            background: '#10b981'
+                            background: 'var(--arix-success)'
                           }}
                         />
                       </div>
@@ -1304,6 +1329,7 @@ export const DashboardPanel: React.FC = () => {
                           borderRadius: '4px'
                         }}
                       >
+                        {/* eslint-disable-next-line no-restricted-syntax -- authentic LinkedIn brand color, not an app accent */}
                         <Briefcase size={12} color="#0A66C2" />
                         <span style={{ fontSize: '11px' }}>LinkedIn</span>
                         <span
@@ -1312,7 +1338,7 @@ export const DashboardPanel: React.FC = () => {
                             width: 5,
                             height: 5,
                             borderRadius: '50%',
-                            background: '#6b7280'
+                            background: 'var(--arix-text-tertiary)'
                           }}
                         />
                       </div>
@@ -1326,7 +1352,7 @@ export const DashboardPanel: React.FC = () => {
                           borderRadius: '4px'
                         }}
                       >
-                        <GitBranch size={12} color="#6366f1" />
+                        <GitBranch size={12} color="var(--arix-accent)" />
                         <span style={{ fontSize: '11px' }}>GitHub</span>
                         <span
                           style={{
@@ -1334,7 +1360,7 @@ export const DashboardPanel: React.FC = () => {
                             width: 5,
                             height: 5,
                             borderRadius: '50%',
-                            background: '#10b981'
+                            background: 'var(--arix-success)'
                           }}
                         />
                       </div>
@@ -1348,7 +1374,7 @@ export const DashboardPanel: React.FC = () => {
                           borderRadius: '4px'
                         }}
                       >
-                        <FileText size={12} color="#e2e0ed" />
+                        <FileText size={12} color="var(--arix-text-primary)" />
                         <span style={{ fontSize: '11px' }}>Notion</span>
                         <span
                           style={{
@@ -1356,7 +1382,7 @@ export const DashboardPanel: React.FC = () => {
                             width: 5,
                             height: 5,
                             borderRadius: '50%',
-                            background: '#6b7280'
+                            background: 'var(--arix-text-tertiary)'
                           }}
                         />
                       </div>
@@ -1372,26 +1398,30 @@ export const DashboardPanel: React.FC = () => {
                           display: 'flex',
                           justifyContent: 'space-between',
                           fontSize: '11px',
-                          color: '#a09cbb',
+                          color: 'var(--arix-text-secondary)',
                           borderTop: '1px solid rgba(255, 255, 255, 0.05)',
                           paddingTop: '6px',
                           marginTop: 4
                         }}
                       >
                         <span>Database: Connected</span>
-                        <span style={{ color: '#10b981', fontWeight: 600 }}>Active</span>
+                        <span style={{ color: 'var(--arix-success)', fontWeight: 600 }}>
+                          Active
+                        </span>
                       </div>
                       <div
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',
                           fontSize: '11px',
-                          color: '#a09cbb',
+                          color: 'var(--arix-text-secondary)',
                           paddingTop: '4px'
                         }}
                       >
                         <span>Automation Engine</span>
-                        <span style={{ color: '#10b981', fontWeight: 600 }}>Running</span>
+                        <span style={{ color: 'var(--arix-success)', fontWeight: 600 }}>
+                          Running
+                        </span>
                       </div>
                     </div>
                   )}

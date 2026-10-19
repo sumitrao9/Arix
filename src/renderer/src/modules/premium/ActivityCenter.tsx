@@ -27,9 +27,9 @@ export const ActivityCenter: React.FC<ActivityCenterProps> = ({
 
   const typeColor = (type: string) => {
     if (type === 'notification') return '#0a84ff'
-    if (type === 'message') return '#22c55e'
-    if (type === 'update') return '#f59e0b'
-    if (type === 'error') return '#ef4444'
+    if (type === 'message') return 'var(--arix-success)'
+    if (type === 'update') return 'var(--arix-warning)'
+    if (type === 'error') return 'var(--arix-danger)'
     return 'var(--arix-text-secondary)'
   }
 

@@ -1,8 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
+import * as path from 'path'
+import * as os from 'os'
 
+// userData is placed in the OS temp dir so the path-traversal cases are
+// platform-neutral: the temp dir is never under $HOME on macOS/Linux and on
+// Windows it is under the user profile (like the real app).
 vi.mock('electron', () => ({
   app: {
-    getPath: () => 'C:\\Users\\SY\\AppData\\Roaming\\arix'
+    getPath: () => require('path').join(require('os').tmpdir(), 'arix-test-userdata')
   }
 }))
 
@@ -21,34 +26,38 @@ vi.mock('dns', () => ({
 import { isSafePath, isUrlSafe } from './security'
 
 describe('isSafePath', () => {
-  const userData = 'C:\\Users\\SY\\AppData\\Roaming\\arix'
+  const userData = path.join(os.tmpdir(), 'arix-test-userdata')
+  const home = os.homedir()
 
   it('allows paths within userData', () => {
-    expect(isSafePath(`${userData}\\notes\\test.md`)).toBe(true)
+    expect(isSafePath(path.join(userData, 'notes', 'test.md'))).toBe(true)
   })
 
   it('allows paths within the home directory', () => {
-    expect(isSafePath('C:\\Users\\SY\\Documents\\project')).toBe(true)
+    expect(isSafePath(path.join(home, 'Documents', 'project'))).toBe(true)
   })
 
   it('allows the home directory itself', () => {
-    expect(isSafePath('C:\\Users\\SY')).toBe(true)
+    expect(isSafePath(home)).toBe(true)
   })
 
-  it('blocks path traversal outside userData', () => {
-    expect(isSafePath(`${userData}\\..\\..\\..\\..\\..\\Windows\\System32\\cmd.exe`)).toBe(false)
+  it('allows paths under home but outside userData', () => {
+    expect(isSafePath(path.join(home, 'AppData', 'Local', 'Temp', 'evil.txt'))).toBe(true)
   })
 
-  it('blocks absolute paths outside userData and home', () => {
-    expect(isSafePath('C:\\Windows\\System32\\cmd.exe')).toBe(false)
+  it('blocks path traversal escaping userData', () => {
+    const escape = path.join(userData, '..', '..', '..', '..', '..', 'escaped.txt')
+    expect(isSafePath(escape)).toBe(false)
   })
 
-  it('blocks absolute system paths under home but outside userData', () => {
-    expect(isSafePath('C:\\Users\\SY\\AppData\\Local\\Temp\\evil.exe')).toBe(true)
+  it('blocks paths outside both userData and home', () => {
+    // Climb above $HOME (-> filesystem root) and drop a file there.
+    const outside = path.resolve(path.join(home, '..', '..', 'outside.txt'))
+    expect(isSafePath(outside)).toBe(false)
   })
 
   it('blocks null bytes', () => {
-    expect(isSafePath('C:\\Users\\SY\\test\0evil')).toBe(false)
+    expect(isSafePath(path.join(home, 'test\0evil'))).toBe(false)
   })
 
   it('blocks empty paths', () => {

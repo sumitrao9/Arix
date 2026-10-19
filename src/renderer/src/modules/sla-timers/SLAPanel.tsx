@@ -77,13 +77,13 @@ const getStatusColor = (status: string) => {
 const getStatusTextColor = (status: string) => {
   switch (status) {
     case 'active':
-      return '#3b82f6'
+      return 'var(--arix-info)'
     case 'breached':
-      return '#ef4444'
+      return 'var(--arix-danger)'
     case 'resolved':
-      return '#22c55e'
+      return 'var(--arix-success)'
     case 'paused':
-      return '#f59e0b'
+      return 'var(--arix-warning)'
     case 'inactive':
       return '#6b7280'
     default:
@@ -94,13 +94,13 @@ const getStatusTextColor = (status: string) => {
 const getStatusIcon = (status: string) => {
   switch (status) {
     case 'active':
-      return <Clock size={12} color="#3b82f6" />
+      return <Clock size={12} color="var(--arix-info)" />
     case 'breached':
-      return <AlertTriangle size={12} color="#ef4444" />
+      return <AlertTriangle size={12} color="var(--arix-danger)" />
     case 'resolved':
-      return <CheckCircle size={12} color="#22c55e" />
+      return <CheckCircle size={12} color="var(--arix-success)" />
     case 'paused':
-      return <Clock size={12} color="#f59e0b" />
+      return <Clock size={12} color="var(--arix-warning)" />
     default:
       return <XCircle size={12} color="#6b7280" />
   }
@@ -144,14 +144,18 @@ export const SLAPanel: React.FC = () => {
       // @ts-ignore
       const statsRes = await window.electron?.ipcRenderer.invoke('sla:stats')
       // @ts-ignore
-      const timersRes = await window.electron?.ipcRenderer.invoke('sla:check')
+      const timersRes = await window.electron?.ipcRenderer.invoke('sla:getTimers')
       // @ts-ignore
       const escalationsRes = await window.electron?.ipcRenderer.invoke('sla:getEscalations')
 
-      setTemplates(templatesRes || [])
-      setTimers(timersRes || [])
-      setEscalations(escalationsRes || [])
-      setStats(statsRes || null)
+      // Every sla: handler wraps its payload in { success, <field> } -- these
+      // were previously assigned the whole response object instead of the
+      // array/value inside it, so templates.map()/timers.filter() etc threw
+      // as soon as the panel actually rendered a non-empty state.
+      setTemplates(templatesRes?.templates || [])
+      setTimers(timersRes?.timers || [])
+      setEscalations(escalationsRes?.escalations || [])
+      setStats(statsRes?.stats || null)
       setError(null)
     } catch (err: any) {
       console.error(err)
@@ -375,19 +379,19 @@ export const SLAPanel: React.FC = () => {
     {
       label: 'Active',
       value: stats?.activeTimers ?? activeTimers.length,
-      icon: <Clock size={18} color="#3b82f6" />,
+      icon: <Clock size={18} color="var(--arix-info)" />,
       bg: 'rgba(59, 130, 246, 0.1)'
     },
     {
       label: 'Breached',
       value: stats?.breachedTimers ?? breachedTimers.length,
-      icon: <XCircle size={18} color="#ef4444" />,
+      icon: <XCircle size={18} color="var(--arix-danger)" />,
       bg: 'rgba(239, 68, 68, 0.1)'
     },
     {
       label: 'Compliance',
       value: `${stats?.complianceRate ?? 0}%`,
-      icon: <CheckCircle size={18} color="#22c55e" />,
+      icon: <CheckCircle size={18} color="var(--arix-success)" />,
       bg: 'rgba(34, 197, 94, 0.1)'
     }
   ]
@@ -646,10 +650,10 @@ export const SLAPanel: React.FC = () => {
                               width: `${template.complianceRate}%`,
                               background:
                                 template.complianceRate >= 90
-                                  ? '#22c55e'
+                                  ? 'var(--arix-success)'
                                   : template.complianceRate >= 70
-                                    ? '#f59e0b'
-                                    : '#ef4444',
+                                    ? 'var(--arix-warning)'
+                                    : 'var(--arix-danger)',
                               borderRadius: 2,
                               transition: 'width 0.3s ease'
                             }}
@@ -667,7 +671,7 @@ export const SLAPanel: React.FC = () => {
                           padding: '5px 10px',
                           background: 'rgba(59, 130, 246, 0.15)',
                           border: '1px solid rgba(59, 130, 246, 0.3)',
-                          color: '#3b82f6',
+                          color: 'var(--arix-info)',
                           borderRadius: 6,
                           cursor:
                             checkingId === template.id || template.status !== 'active'
@@ -689,7 +693,7 @@ export const SLAPanel: React.FC = () => {
                           padding: '5px 10px',
                           background: 'rgba(239, 68, 68, 0.15)',
                           border: '1px solid rgba(239, 68, 68, 0.3)',
-                          color: '#ef4444',
+                          color: 'var(--arix-danger)',
                           borderRadius: 6,
                           cursor: 'pointer',
                           fontSize: 10,
@@ -770,7 +774,7 @@ export const SLAPanel: React.FC = () => {
                       <div
                         style={{
                           fontSize: 11,
-                          color: breached ? '#ef4444' : 'var(--arix-text-secondary)',
+                          color: breached ? 'var(--arix-danger)' : 'var(--arix-text-secondary)',
                           fontWeight: breached ? 600 : 400
                         }}
                       >
@@ -792,12 +796,12 @@ export const SLAPanel: React.FC = () => {
                           height: '100%',
                           width: `${breached ? 100 : progressPercent}%`,
                           background: breached
-                            ? '#ef4444'
+                            ? 'var(--arix-danger)'
                             : progressPercent < 50
-                              ? '#22c55e'
+                              ? 'var(--arix-success)'
                               : progressPercent < 80
-                                ? '#f59e0b'
-                                : '#ef4444',
+                                ? 'var(--arix-warning)'
+                                : 'var(--arix-danger)',
                           borderRadius: 3,
                           transition: 'width 0.3s ease, background 0.3s ease'
                         }}
@@ -872,7 +876,7 @@ export const SLAPanel: React.FC = () => {
                         fontWeight: 600
                       }}
                     >
-                      <AlertTriangle size={12} color="#ef4444" />
+                      <AlertTriangle size={12} color="var(--arix-danger)" />
                       {esc.templateName || `Timer ${esc.timerId}`}
                       <span
                         style={{
@@ -883,7 +887,7 @@ export const SLAPanel: React.FC = () => {
                           background: esc.resolved
                             ? 'rgba(34, 197, 94, 0.15)'
                             : 'rgba(239, 68, 68, 0.15)',
-                          color: esc.resolved ? '#22c55e' : '#ef4444',
+                          color: esc.resolved ? 'var(--arix-success)' : 'var(--arix-danger)',
                           textTransform: 'uppercase',
                           letterSpacing: '0.5px'
                         }}
@@ -900,7 +904,7 @@ export const SLAPanel: React.FC = () => {
                           padding: '4px 10px',
                           background: 'rgba(34, 197, 94, 0.15)',
                           border: '1px solid rgba(34, 197, 94, 0.3)',
-                          color: '#22c55e',
+                          color: 'var(--arix-success)',
                           borderRadius: 6,
                           cursor: 'pointer',
                           fontSize: 10,
@@ -949,7 +953,7 @@ export const SLAPanel: React.FC = () => {
                           key={idx}
                           style={{
                             fontSize: 9,
-                            color: '#3b82f6',
+                            color: 'var(--arix-info)',
                             padding: '1px 6px',
                             borderRadius: 3,
                             background: 'rgba(59, 130, 246, 0.1)'

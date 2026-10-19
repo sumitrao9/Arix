@@ -111,9 +111,9 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
   }
 
   const getStatusIcon = (plugin: LoadedPlugin) => {
-    if (plugin.error) return <XCircle size={10} color="#ef4444" />
+    if (plugin.error) return <XCircle size={10} color="var(--arix-danger)" />
     return plugin.active ? (
-      <CheckCircle size={10} color="#22c55e" />
+      <CheckCircle size={10} color="var(--arix-success)" />
     ) : (
       <Pause size={10} color="var(--arix-text-secondary)" />
     )
@@ -148,7 +148,7 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
             background: 'var(--arix-accent)',
             border: 'none',
             borderRadius: 6,
-            color: '#fff',
+            color: 'var(--arix-on-accent)',
             fontSize: 10,
             cursor: 'pointer',
             display: 'flex',
@@ -187,7 +187,7 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
               background: 'var(--arix-accent)',
               border: 'none',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               fontSize: 11,
               cursor: 'pointer'
             }}
@@ -225,10 +225,12 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
                   ) : (
                     <Plug
                       size={14}
-                      color={plugin.active ? '#3b82f6' : 'var(--arix-text-secondary)'}
+                      color={plugin.active ? 'var(--arix-info)' : 'var(--arix-text-secondary)'}
                     />
                   )}
-                  <span style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>
+                  <span
+                    style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+                  >
                     {plugin.manifest.name}
                   </span>
                   <span
@@ -280,9 +282,9 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
                     style={{
                       padding: 3,
                       background: 'transparent',
-                      border: '1px solid #ef4444',
+                      border: '1px solid var(--arix-danger)',
                       borderRadius: 3,
-                      color: '#ef4444',
+                      color: 'var(--arix-danger)',
                       cursor: 'pointer',
                       fontSize: 9
                     }}
@@ -305,7 +307,7 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
                     border: '1px solid rgba(239,68,68,0.3)',
                     borderRadius: 4,
                     fontSize: 9,
-                    color: '#ef4444'
+                    color: 'var(--arix-danger)'
                   }}
                 >
                   Error: {plugin.error}
@@ -322,7 +324,7 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
                         padding: '2px 6px',
                         background: 'rgba(59,130,238,0.15)',
                         borderRadius: 3,
-                        color: '#3b82f6'
+                        color: 'var(--arix-info)'
                       }}
                     >
                       {perm}
@@ -342,15 +344,19 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
                   color: 'var(--arix-text-secondary)'
                 }}
               >
-                <span style={{ fontWeight: 600, color: '#fbbf24' }}>Trust Boundary:</span>{' '}
+                <span style={{ fontWeight: 600, color: 'var(--arix-warning)' }}>
+                  Trust Boundary:
+                </span>{' '}
                 {plugin.active
                   ? 'Active — has access to IPC, file system, and configured permissions'
                   : 'Inactive — no access to host resources'}
                 {plugin.manifest.permissions && plugin.manifest.permissions.includes('fs') && (
-                  <span style={{ color: '#f59e0b', marginLeft: 4 }}>⚠ File access</span>
+                  <span style={{ color: 'var(--arix-warning)', marginLeft: 4 }}>⚠ File access</span>
                 )}
                 {plugin.manifest.permissions && plugin.manifest.permissions.includes('network') && (
-                  <span style={{ color: '#f59e0b', marginLeft: 4 }}>⚠ Network access</span>
+                  <span style={{ color: 'var(--arix-warning)', marginLeft: 4 }}>
+                    ⚠ Network access
+                  </span>
                 )}
               </div>
 
@@ -397,7 +403,14 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
               padding: 20
             }}
           >
-            <h4 style={{ margin: '0 0 12px 0', fontSize: 12, fontWeight: 600, color: '#fff' }}>
+            <h4
+              style={{
+                margin: '0 0 12px 0',
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--arix-text-primary)'
+              }}
+            >
               Install Plugin
             </h4>
             <p style={{ margin: '0 0 12px 0', fontSize: 10, color: 'var(--arix-text-secondary)' }}>
@@ -414,7 +427,7 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 10,
                 outline: 'none'
               }}
@@ -444,7 +457,7 @@ export const PluginManager: React.FC<PluginManagerProps> = ({ onInstall }) => {
                   background: 'var(--arix-accent)',
                   border: 'none',
                   borderRadius: 6,
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   fontSize: 11,
                   cursor: 'pointer'
                 }}

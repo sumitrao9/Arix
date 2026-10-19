@@ -40,7 +40,32 @@ export default defineConfig(
       '@typescript-eslint/no-empty-function': 'off',
       'react-hooks/static-components': 'off',
       'react-hooks/purity': 'off',
-      'react/no-unescaped-entities': 'off'
+      'react/no-unescaped-entities': 'off',
+      // Warn (not error) on raw hex colors in renderer code. A prior pass
+      // moved the shared status/surface palette onto CSS custom properties
+      // (--arix-danger, --arix-accent, ...) so theming and the accent engine
+      // reach it; ~90 files still carry one-off hex (chart series colors,
+      // brand accents) that was out of scope for that pass. Erroring would
+      // fail the build on all of them today, so this stays a warning: it
+      // surfaces in `npm run lint` for review without blocking anything,
+      // and it catches *new* hardcoded colors in code going forward.
+      'no-restricted-syntax': [
+        'warn',
+        {
+          selector: 'Literal[value=/^#([0-9a-fA-F]{3}){1,2}$/]',
+          message:
+            'Raw hex color literal. Prefer an existing --arix-* token (see src/renderer/src/styles/tokens.css) so it responds to theme/accent changes.'
+        }
+      ]
+    }
+  },
+  {
+    files: ['src/renderer/src/theme/accent.ts', 'src/renderer/src/theme/accent.test.ts'],
+    rules: {
+      // This module's entire job is deriving colors from raw hex input/output
+      // (the OS accent, WCAG contrast math) -- it is the implementation
+      // behind the tokens, not a consumer of them.
+      'no-restricted-syntax': 'off'
     }
   },
   eslintConfigPrettier

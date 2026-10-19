@@ -112,6 +112,7 @@ export const IPC_CHANNELS = {
 
   // System
   SYS_GET_STATS: 'sys:getStats' as const,
+  STATS_OVERVIEW: 'stats:overview' as const,
 
   // Health
   HEALTH_CHECK_WEBSITE: 'health:checkWebsite' as const,
@@ -125,9 +126,14 @@ export const IPC_CHANNELS = {
 
   // Reports
   REPORTS_EMAIL_STATS: 'reports:emailStats' as const,
+  REPORTS_TREND_STATS: 'reports:trendStats' as const,
+  REPORTS_WEEKLY_EMAIL_STATS: 'reports:weeklyEmailStats' as const,
 
   // Downloads
   DOWNLOADS_LIST: 'downloads:list' as const,
+
+  // Email Tracking Events
+  EMAIL_GET_TRACKING_EVENTS: 'email:getTrackingEvents' as const,
 
   // Automations
   AUTOMATIONS_LOAD: 'automations:load' as const,
@@ -158,7 +164,7 @@ export const IPC_CHANNELS = {
 
   // Terminal
   TERMINAL_CREATE: 'terminal:create' as const,
-  TERMINAL_INPUT: 'terminal:input' as const,
+  TERMINAL_INPUT: 'terminal:write' as const,
   TERMINAL_RESIZE: 'terminal:resize' as const,
   TERMINAL_KILL: 'terminal:kill' as const,
 
@@ -176,6 +182,7 @@ export const IPC_CHANNELS = {
 
   // Crawler
   CRAWLER_PLAN: 'crawler:plan' as const,
+  CRAWLER_CRAWL: 'crawler:crawl' as const,
 
   // Extension
   EXTENSION_LOAD: 'extension:load' as const,
@@ -313,6 +320,7 @@ export const IPC_CHANNELS = {
   SLA_STATS: 'sla:stats' as const,
 
   // Pipeline & Deal Tracker
+  // Pipeline & Deal Tracker
   PIPELINE_GET_DEALS: 'pipeline:getDeals' as const,
   PIPELINE_SAVE_DEAL: 'pipeline:saveDeal' as const,
   PIPELINE_UPDATE_DEAL: 'pipeline:updateDeal' as const,
@@ -321,6 +329,132 @@ export const IPC_CHANNELS = {
   PIPELINE_FORECAST: 'pipeline:forecast' as const,
   PIPELINE_WIN_LOSS: 'pipeline:winLoss' as const,
   PIPELINE_STATS: 'pipeline:stats' as const,
+  PIPELINE_GET_VIEW: 'pipeline:getPipelineView' as const,
+
+  // Invoicing
+  INVOICE_LIST: 'invoice:list' as const,
+  INVOICE_GET: 'invoice:getById' as const,
+  INVOICE_CREATE: 'invoice:create' as const,
+  INVOICE_UPDATE: 'invoice:update' as const,
+  INVOICE_DELETE: 'invoice:delete' as const,
+  INVOICE_SEND: 'invoice:send' as const,
+  INVOICE_RECORD_PAYMENT: 'invoice:recordPayment' as const,
+  INVOICE_GET_STATS: 'invoice:stats' as const,
+  INVOICE_PAYMENTS: 'invoice:payments' as const,
+
+  // Tasks
+  TASK_LIST: 'tasks:list' as const,
+  TASK_GET: 'tasks:get' as const,
+  TASK_CREATE: 'tasks:create' as const,
+  TASK_UPDATE: 'tasks:update' as const,
+  TASK_DELETE: 'tasks:delete' as const,
+
+  // Milestones
+  MILESTONE_LIST: 'milestones:list' as const,
+  MILESTONE_GET: 'milestones:get' as const,
+  MILESTONE_CREATE: 'milestones:create' as const,
+  MILESTONE_UPDATE: 'milestones:update' as const,
+  MILESTONE_DELETE: 'milestones:delete' as const,
+
+  // Time Tracking
+  TIME_LIST: 'time:list' as const,
+  TIME_GET: 'time:get' as const,
+  TIME_START: 'time:start' as const,
+  TIME_STOP: 'time:stop' as const,
+  TIME_CREATE: 'time:create' as const,
+  TIME_UPDATE: 'time:update' as const,
+  TIME_DELETE: 'time:delete' as const,
+  TIME_STATS: 'time:stats' as const,
+
+  // Project Templates
+  TEMPLATE_LIST: 'templates:list' as const,
+  TEMPLATE_GET: 'templates:get' as const,
+  TEMPLATE_CREATE: 'templates:create' as const,
+  TEMPLATE_UPDATE: 'templates:update' as const,
+  TEMPLATE_DELETE: 'templates:delete' as const,
+  TEMPLATE_CLONE: 'templates:clone' as const,
+  KICKOFF_GET: 'kickoff:get' as const,
+  KICKOFF_CREATE: 'kickoff:create' as const,
+  KICKOFF_UPDATE: 'kickoff:update' as const,
+
+  // Client Portal
+  PORTAL_LIST: 'portal:list' as const,
+  PORTAL_GET: 'portal:get' as const,
+  PORTAL_CREATE: 'portal:create' as const,
+  PORTAL_UPDATE: 'portal:update' as const,
+  PORTAL_DELETE: 'portal:delete' as const,
+
+  // Test Cases / QA
+  TESTCASE_LIST: 'testcase:list' as const,
+  TESTCASE_GET: 'testcase:get' as const,
+  TESTCASE_CREATE: 'testcase:create' as const,
+  TESTCASE_UPDATE: 'testcase:update' as const,
+  TESTCASE_DELETE: 'testcase:delete' as const,
+  TESTCASE_RUN: 'testcase:run' as const,
+  QUALITYGATE_GET: 'qualitygate:get' as const,
+
+  // CI/CD Pipelines
+  CICD_LIST: 'cicd:list' as const,
+  CICD_GET: 'cicd:get' as const,
+  CICD_CREATE: 'cicd:create' as const,
+  CICD_UPDATE: 'cicd:update' as const,
+  CICD_DELETE: 'cicd:delete' as const,
+  CICD_RUN: 'cicd:run' as const,
+
+  // Risk Register
+  RISK_LIST: 'risk:list' as const,
+  RISK_GET: 'risk:get' as const,
+  RISK_CREATE: 'risk:create' as const,
+  RISK_UPDATE: 'risk:update' as const,
+  RISK_DELETE: 'risk:delete' as const,
+  DEPENDENCY_LIST: 'dependency:list' as const,
+  DEPENDENCY_ADD: 'dependency:add' as const,
+  DEPENDENCY_REMOVE: 'dependency:remove' as const,
+
+  // RBAC
+  RBAC_ROLES: 'rbac:roles' as const,
+  RBAC_PERMISSIONS: 'rbac:permissions' as const,
+  RBAC_USER_ROLES: 'rbac:userRoles' as const,
+  RBAC_CREATE_ROLE: 'rbac:createRole' as const,
+  RBAC_UPDATE_ROLE: 'rbac:updateRole' as const,
+  RBAC_DELETE_ROLE: 'rbac:deleteRole' as const,
+  RBAC_ASSIGN_ROLE: 'rbac:assignRole' as const,
+  RBAC_REMOVE_ROLE: 'rbac:removeRole' as const,
+
+  // Vendors
+  VENDOR_LIST: 'vendor:list' as const,
+  VENDOR_GET: 'vendor:get' as const,
+  VENDOR_CREATE: 'vendor:create' as const,
+  VENDOR_UPDATE: 'vendor:update' as const,
+  VENDOR_DELETE: 'vendor:delete' as const,
+
+  // Tickets
+  TICKET_LIST: 'ticket:list' as const,
+  TICKET_GET: 'ticket:get' as const,
+  TICKET_CREATE: 'ticket:create' as const,
+  TICKET_UPDATE: 'ticket:update' as const,
+  TICKET_DELETE: 'ticket:delete' as const,
+
+  // Change Requests
+  CHANGE_LIST: 'change:list' as const,
+  CHANGE_GET: 'change:get' as const,
+  CHANGE_CREATE: 'change:create' as const,
+  CHANGE_UPDATE: 'change:update' as const,
+  CHANGE_APPROVE: 'change:approve' as const,
+  CHANGE_REJECT: 'change:reject' as const,
+
+  // Renewal Pipeline
+  RENEWAL_LIST: 'renewal:list' as const,
+  RENEWAL_GET: 'renewal:get' as const,
+  RENEWAL_CREATE: 'renewal:create' as const,
+  RENEWAL_UPDATE: 'renewal:update' as const,
+
+  // Plugins (hot-reload uses existing reload channel)
+  PLUGIN_HOT_RELOAD: 'plugins:reload' as const,
+
+  // Activity Timeline
+  ACTIVITY_LIST: 'activity:list' as const,
+  ACTIVITY_GET: 'activity:get' as const,
 
   // Files
   FILES_GET_METADATA: 'files:getMetadata' as const,
@@ -340,7 +474,15 @@ export const IPC_CHANNELS = {
   FILES_GET_FOLDER_SIZE: 'files:getFolderSize' as const,
   FILES_GET_RECENT_CHANGES: 'files:getRecentChanges' as const,
   FILES_GET_FILE_SIZE: 'files:getFileSize' as const,
-  FILES_GET_DIRECTORY_SIZE: 'files:getDirectorySize' as const
+  FILES_GET_DIRECTORY_SIZE: 'files:getDirectorySize' as const,
+
+  // Notifications
+  NOTIFICATIONS_LIST: 'notifications:list' as const,
+  NOTIFICATIONS_READ: 'notifications:read' as const,
+  NOTIFICATIONS_DISMISS: 'notifications:dismiss' as const,
+  NOTIFICATIONS_DISMISS_ALL: 'notifications:dismiss-all' as const,
+  NOTIFICATIONS_PREFS: 'notifications:prefs' as const,
+  NOTIFICATIONS_PREFS_UPDATE: 'notifications:prefs:update' as const
 } as const
 
 export type ChannelName = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS]

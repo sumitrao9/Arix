@@ -213,7 +213,7 @@ export const UniversalOmnibox: React.FC<UniversalOmniboxProps> = ({ onNavigate }
           type: 'search',
           title: s.name,
           subtitle: s.query,
-          icon: <Bookmark size={12} color="#fbbf24" />,
+          icon: <Bookmark size={12} color="var(--arix-warning)" />,
           action: () => {
             setQuery(s.query)
             setShowSaveDialog(false)
@@ -227,7 +227,7 @@ export const UniversalOmnibox: React.FC<UniversalOmniboxProps> = ({ onNavigate }
           type: 'file',
           title: item.title,
           subtitle: item.subtitle,
-          icon: <FileText size={12} color="#8b5cf6" />,
+          icon: <FileText size={12} color="var(--arix-accent-2)" />,
           action: () =>
             handleNavigate({
               id: item.id,
@@ -245,7 +245,7 @@ export const UniversalOmnibox: React.FC<UniversalOmniboxProps> = ({ onNavigate }
           type: 'search',
           title: h.query,
           subtitle: `${h.resultCount} results`,
-          icon: <History size={12} color="#6b7280" />,
+          icon: <History size={12} color="var(--arix-text-secondary)" />,
           action: () => {
             setQuery(h.query)
             search()
@@ -262,7 +262,7 @@ export const UniversalOmnibox: React.FC<UniversalOmniboxProps> = ({ onNavigate }
         type: 'search' as const,
         title: r.title,
         subtitle: r.subtitle,
-        icon: <Search size={12} color="#3b82f6" />,
+        icon: <Search size={12} color="var(--arix-info)" />,
         action: () =>
           handleNavigate({
             id: r.id,
@@ -378,7 +378,7 @@ export const UniversalOmnibox: React.FC<UniversalOmniboxProps> = ({ onNavigate }
             padding: '6px 8px',
             background: 'transparent',
             border: 'none',
-            color: '#fff',
+            color: 'var(--arix-text-primary)',
             fontSize: 12,
             outline: 'none'
           }}
@@ -414,6 +414,7 @@ export const UniversalOmnibox: React.FC<UniversalOmniboxProps> = ({ onNavigate }
               zIndex: 10
             }}
           >
+            {/* eslint-disable no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues per filter type */}
             {Object.entries({
               leads: { icon: <Users size={10} />, label: 'Leads', color: '#3b82f6' },
               emails: { icon: <Mail size={10} />, label: 'Emails', color: '#22c55e' },
@@ -421,29 +422,30 @@ export const UniversalOmnibox: React.FC<UniversalOmniboxProps> = ({ onNavigate }
               files: { icon: <FileText size={10} />, label: 'Files', color: '#8b5cf6' },
               notes: { icon: <Tag size={10} />, label: 'Notes', color: '#ec4899' },
               plugins: { icon: <Settings size={10} />, label: 'Plugins', color: '#f59e0b' }
-            }).map(([type, cfg]) => {
-              const active = typeFilters.includes(type as SearchableType)
-              return (
-                <button
-                  key={type}
-                  onClick={() => toggleTypeFilter(type as SearchableType)}
-                  style={{
-                    padding: '4px 8px',
-                    borderRadius: 4,
-                    fontSize: 9,
-                    cursor: 'pointer',
-                    background: active ? `${cfg.color}20` : 'transparent',
-                    color: active ? cfg.color : 'var(--arix-text-secondary)',
-                    border: `1px solid ${active ? cfg.color : 'var(--arix-border)'}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 4
-                  }}
-                >
-                  {cfg.icon} {cfg.label}
-                </button>
-              )
-            })}
+            }) /* eslint-enable no-restricted-syntax */
+              .map(([type, cfg]) => {
+                const active = typeFilters.includes(type as SearchableType)
+                return (
+                  <button
+                    key={type}
+                    onClick={() => toggleTypeFilter(type as SearchableType)}
+                    style={{
+                      padding: '4px 8px',
+                      borderRadius: 4,
+                      fontSize: 9,
+                      cursor: 'pointer',
+                      background: active ? `${cfg.color}20` : 'transparent',
+                      color: active ? cfg.color : 'var(--arix-text-secondary)',
+                      border: `1px solid ${active ? cfg.color : 'var(--arix-border)'}`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 4
+                    }}
+                  >
+                    {cfg.icon} {cfg.label}
+                  </button>
+                )
+              })}
           </div>
         )}
       </div>
@@ -508,7 +510,7 @@ export const UniversalOmnibox: React.FC<UniversalOmniboxProps> = ({ onNavigate }
                 <div
                   style={{
                     fontSize: 11,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontWeight: idx === selectedIndex ? 600 : 400,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -637,7 +639,7 @@ export const UniversalOmnibox: React.FC<UniversalOmniboxProps> = ({ onNavigate }
                 background: 'rgba(255,255,255,0.04)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 10,
                 outline: 'none'
               }}

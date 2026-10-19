@@ -104,8 +104,8 @@ export const FileCompare: React.FC<FileCompareProps> = ({ comparison, onClose })
             border: '1px solid rgba(34,197,94,0.3)'
           }}
         >
-          <Check size={16} color="#22c55e" />
-          <span style={{ fontSize: 12, color: '#22c55e' }}>Files are identical</span>
+          <Check size={16} color="var(--arix-success)" />
+          <span style={{ fontSize: 12, color: 'var(--arix-success)' }}>Files are identical</span>
         </div>
       ) : (
         <div style={{ fontSize: 11 }}>

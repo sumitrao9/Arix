@@ -19,68 +19,19 @@ interface EmailAccount {
   status?: string
 }
 
-const MOCK_THREADS: Thread[] = [
-  {
-    id: 't1',
-    from: 'john@apexsoftware.com',
-    subject: 'Re: Website Redesign Proposal',
-    snippet:
-      'Thanks for reaching out — we would love to hop on a call this Thursday at 2 PM to discuss pricing...',
-    date: 'Today 11:30 AM',
-    read: false,
-    accountId: ''
-  },
-  {
-    id: 't2',
-    from: 'marketing@vertex.com',
-    subject: 'Partnership Inquiry',
-    snippet:
-      'I reviewed your pricing model. Can you send over a customized proposal with enterprise tiers?',
-    date: 'Yesterday 4:15 PM',
-    read: false,
-    accountId: ''
-  },
-  {
-    id: 't3',
-    from: 'ceo@buildright.io',
-    subject: 'Cold Email Follow-up',
-    snippet:
-      'Actually yes, we have been looking for exactly this kind of tool. Timing is perfect for Q3 launch.',
-    date: 'Mon 9:00 AM',
-    read: true,
-    accountId: ''
-  },
-  {
-    id: 't4',
-    from: 'info@techfusion.co',
-    subject: 'Re: Can Arix help with our workflow?',
-    snippet: 'Impressive demo video! Our team is interested. What does onboarding look like?',
-    date: 'Sun 2:40 PM',
-    read: true,
-    accountId: ''
-  },
-  {
-    id: 't5',
-    from: 'ops@scalecorp.com',
-    subject: 'Pricing Request',
-    snippet: 'We have around 3,000 leads per month. Looking for a scalable solution.',
-    date: 'Jul 27',
-    read: true,
-    accountId: ''
-  }
-]
-
-const AI_DRAFT_TEMPLATES = [
-  (from: string) =>
-    `Hi ${from.split('@')[0]},\n\nThank you for your reply! I'd love to schedule a call to walk you through Arix's capabilities in more detail.\n\nWould Tuesday at 2 PM or Wednesday at 10 AM work for you?\n\nBest,\nThe Arix Team`,
-  (from: string) =>
-    `Hi ${from.split('@')[0]},\n\nGreat to hear from you! Based on your message, I think Arix would be a perfect fit for your workflow.\n\nI'll send over a personalized proposal with pricing tailored to your volume within the next 24 hours.\n\nLooking forward to connecting!\n\nBest regards,\nArix Team`,
-  (from: string) =>
-    `Hello ${from.split('@')[0]},\n\nThank you for your interest in Arix! For teams of your size, we offer custom enterprise plans starting at scale.\n\nI'd love to set up a 30-minute demo call to show you exactly how we can streamline your lead pipeline.\n\nPlease let me know your availability this week.\n\nWarm regards,\nArix Sales Team`
+const AI_DRAFT_TEMPLATES: ((name: string) => string)[] = [
+  (name) =>
+    `Hi ${name},\n\nThanks for your note — great to connect. I'd love to learn more about your current priorities and see if there's a fit.\n\nBest`,
+  (name) =>
+    `Hi ${name},\n\nFollowing up on our conversation. Here's a quick recap of what we discussed and a couple of next steps I'd suggest.\n\nBest`,
+  (name) =>
+    `Hi ${name},\n\nReally enjoyed our chat. I put together a short outline of how we could help — happy to walk through it whenever you're free.\n\nBest`
 ]
 
 export const EmailAccountsPanel: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'inbox' | 'sent' | 'compose' | 'accounts'>('inbox')
+  const [activeTab, setActiveTab] = useState<
+    'inbox' | 'sent' | 'compose' | 'accounts' | 'reply-intel'
+  >('inbox')
   const [accounts, setAccounts] = useState<EmailAccount[]>([])
   const [threads, setThreads] = useState<Thread[]>([])
   const [selectedThread, setSelectedThread] = useState<Thread | null>(null)
@@ -169,17 +120,31 @@ export const EmailAccountsPanel: React.FC = () => {
     if (!email || !password) return
     setIsLoading(true)
     try {
-      await (window as any).electron?.ipcRenderer.invoke('email-accounts:add', {
+      const addRes = await (window as any).electron?.ipcRenderer.invoke('email-accounts:add', {
         email,
         provider,
         authType: 'app_password',
-        credentials: password
+        appPassword: password
       })
       setEmail('')
       setPassword('')
+      if (addRes?.ok && addRes.id) {
+        const verifyRes = await (window as any).electron?.ipcRenderer.invoke(
+          'email-accounts:verify',
+          { id: addRes.id }
+        )
+        if (verifyRes?.ok) {
+          toast.success('Account connected and verified!')
+        } else {
+          toast.error(`Account added but couldn't connect: ${verifyRes?.error || 'unknown error'}`)
+        }
+      } else if (!addRes?.ok) {
+        toast.error(addRes?.error || 'Failed to add account')
+      }
       await loadData()
     } catch (err: any) {
       console.error(err)
+      toast.error('Failed to add account: ' + err.message)
     }
     setIsLoading(false)
   }
@@ -245,7 +210,7 @@ export const EmailAccountsPanel: React.FC = () => {
     borderRadius: 8,
     border: activeTab === tab ? '1px solid var(--arix-accent)' : '1px solid rgba(255,255,255,0.08)',
     background: activeTab === tab ? 'var(--arix-accent)' : 'transparent',
-    color: '#fff',
+    color: 'var(--arix-on-accent)',
     cursor: 'pointer',
     fontSize: 12,
     fontWeight: 600,
@@ -264,7 +229,8 @@ export const EmailAccountsPanel: React.FC = () => {
         gap: 20,
         overflow: 'hidden',
         color: 'var(--arix-text-primary)',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
+        background:
+          'linear-gradient(to bottom, var(--arix-surface-tint) 0%, var(--arix-bg-2) 100%)',
         fontFamily: 'Inter, system-ui, sans-serif'
       }}
     >
@@ -302,8 +268,8 @@ export const EmailAccountsPanel: React.FC = () => {
           {unread > 0 && (
             <span
               style={{
-                background: '#ef4444',
-                color: '#fff',
+                background: 'var(--arix-danger)',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 10,
                 padding: '0 5px',
                 fontSize: 9,
@@ -320,7 +286,7 @@ export const EmailAccountsPanel: React.FC = () => {
             <span
               style={{
                 background: 'rgba(99,102,241,0.5)',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 10,
                 padding: '0 5px',
                 fontSize: 9,
@@ -336,6 +302,9 @@ export const EmailAccountsPanel: React.FC = () => {
         </button>
         <button style={tabStyle('accounts')} onClick={() => setActiveTab('accounts')}>
           <Users size={14} /> Accounts
+        </button>
+        <button style={tabStyle('reply-intel')} onClick={() => setActiveTab('reply-intel')}>
+          <Sparkles size={14} /> Reply Intel
         </button>
       </div>
 
@@ -426,7 +395,9 @@ export const EmailAccountsPanel: React.FC = () => {
                       style={{
                         fontSize: 12,
                         fontWeight: thread.read ? 500 : 700,
-                        color: thread.read ? 'var(--arix-text-secondary)' : '#fff',
+                        color: thread.read
+                          ? 'var(--arix-text-secondary)'
+                          : 'var(--arix-text-primary)',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
@@ -445,7 +416,9 @@ export const EmailAccountsPanel: React.FC = () => {
                     style={{
                       fontSize: 11,
                       fontWeight: thread.read ? 400 : 600,
-                      color: thread.read ? 'var(--arix-text-secondary)' : '#e2e0ed',
+                      color: thread.read
+                        ? 'var(--arix-text-secondary)'
+                        : 'var(--arix-text-primary)',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap'
@@ -511,14 +484,29 @@ export const EmailAccountsPanel: React.FC = () => {
                     flexShrink: 0
                   }}
                 >
-                  <div style={{ fontSize: 15, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
+                  <div
+                    style={{
+                      fontSize: 15,
+                      fontWeight: 700,
+                      color: 'var(--arix-text-primary)',
+                      marginBottom: 4
+                    }}
+                  >
                     {selectedThread.subject}
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
-                    From: <strong style={{ color: '#a5b4fc' }}>{selectedThread.from}</strong> ·{' '}
-                    {selectedThread.date}
+                    From:{' '}
+                    <strong style={{ color: 'var(--arix-accent-2)' }}>{selectedThread.from}</strong>{' '}
+                    · {selectedThread.date}
                   </div>
-                  <div style={{ fontSize: 12, color: '#e2e0ed', marginTop: 10, lineHeight: 1.6 }}>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: 'var(--arix-text-primary)',
+                      marginTop: 10,
+                      lineHeight: 1.6
+                    }}
+                  >
                     {selectedThread.snippet}
                   </div>
                 </div>
@@ -560,7 +548,7 @@ export const EmailAccountsPanel: React.FC = () => {
                         padding: '6px 12px',
                         background: 'rgba(139,92,246,0.15)',
                         border: '1px solid rgba(139,92,246,0.3)',
-                        color: '#c4b5fd',
+                        color: 'var(--arix-accent-2)',
                         borderRadius: 8,
                         cursor: isGenerating ? 'not-allowed' : 'pointer',
                         fontSize: 11,
@@ -575,7 +563,7 @@ export const EmailAccountsPanel: React.FC = () => {
                               height: 10,
                               borderRadius: '50%',
                               border: '2px solid rgba(196,181,253,0.3)',
-                              borderTopColor: '#c4b5fd',
+                              borderTopColor: 'var(--arix-accent-2)',
                               animation: 'spin 0.7s linear infinite'
                             }}
                           />
@@ -597,7 +585,7 @@ export const EmailAccountsPanel: React.FC = () => {
                       resize: 'none',
                       background: 'rgba(0,0,0,0.3)',
                       border: '1px solid rgba(255,255,255,0.08)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       borderRadius: 8,
                       padding: 12,
                       fontSize: 12,
@@ -637,7 +625,7 @@ export const EmailAccountsPanel: React.FC = () => {
                         padding: '8px 18px',
                         background: 'var(--arix-accent)',
                         border: 'none',
-                        color: '#fff',
+                        color: 'var(--arix-on-accent)',
                         borderRadius: 8,
                         cursor: isSending ? 'not-allowed' : 'pointer',
                         fontSize: 12,
@@ -729,7 +717,7 @@ export const EmailAccountsPanel: React.FC = () => {
                         style={{
                           fontSize: 12,
                           fontWeight: 600,
-                          color: '#fff',
+                          color: 'var(--arix-text-primary)',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',
@@ -745,7 +733,7 @@ export const EmailAccountsPanel: React.FC = () => {
                     <div
                       style={{
                         fontSize: 11,
-                        color: '#e2e0ed',
+                        color: 'var(--arix-text-primary)',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap'
@@ -811,7 +799,7 @@ export const EmailAccountsPanel: React.FC = () => {
                     whiteSpace: 'pre-wrap',
                     fontSize: 13,
                     lineHeight: 1.6,
-                    color: '#e2e0ed'
+                    color: 'var(--arix-text-primary)'
                   }}
                 >
                   {(selectedThread as any).bodyText || selectedThread.snippet}
@@ -854,7 +842,7 @@ export const EmailAccountsPanel: React.FC = () => {
                   padding: '8px 12px',
                   background: 'rgba(255,255,255,0.05)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 8,
                   fontSize: 12,
                   outline: 'none'
@@ -879,7 +867,7 @@ export const EmailAccountsPanel: React.FC = () => {
                   padding: '8px 12px',
                   background: 'rgba(255,255,255,0.05)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 8,
                   fontSize: 12,
                   outline: 'none'
@@ -905,7 +893,7 @@ export const EmailAccountsPanel: React.FC = () => {
                   padding: '8px 12px',
                   background: 'rgba(255,255,255,0.05)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 8,
                   fontSize: 12,
                   outline: 'none'
@@ -925,7 +913,7 @@ export const EmailAccountsPanel: React.FC = () => {
                   padding: '10px 12px',
                   background: 'rgba(255,255,255,0.05)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 8,
                   fontSize: 12,
                   resize: 'vertical',
@@ -945,7 +933,7 @@ export const EmailAccountsPanel: React.FC = () => {
                 padding: '10px 22px',
                 background: 'var(--arix-accent)',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 8,
                 cursor: isSending ? 'not-allowed' : 'pointer',
                 fontSize: 13,
@@ -999,7 +987,7 @@ export const EmailAccountsPanel: React.FC = () => {
                   padding: '8px 12px',
                   background: 'rgba(255,255,255,0.05)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 8,
                   fontSize: 12,
                   outline: 'none'
@@ -1012,7 +1000,7 @@ export const EmailAccountsPanel: React.FC = () => {
                   padding: '8px 12px',
                   background: 'rgba(255,255,255,0.05)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 8,
                   fontSize: 12,
                   outline: 'none'
@@ -1035,7 +1023,7 @@ export const EmailAccountsPanel: React.FC = () => {
                   padding: '8px 40px 8px 12px',
                   background: 'rgba(255,255,255,0.05)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 8,
                   fontSize: 12,
                   outline: 'none',
@@ -1070,7 +1058,7 @@ export const EmailAccountsPanel: React.FC = () => {
                 padding: '8px 18px',
                 background: 'var(--arix-accent)',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 8,
                 cursor: 'pointer',
                 fontSize: 12,
@@ -1111,7 +1099,11 @@ export const EmailAccountsPanel: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Mail size={16} color="var(--arix-accent)" />
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: 12, color: '#fff' }}>{acc.email}</div>
+                    <div
+                      style={{ fontWeight: 600, fontSize: 12, color: 'var(--arix-text-primary)' }}
+                    >
+                      {acc.email}
+                    </div>
                     <div
                       style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}
                     >
@@ -1123,7 +1115,7 @@ export const EmailAccountsPanel: React.FC = () => {
                   style={{
                     fontSize: 10,
                     background: 'rgba(34,197,94,0.1)',
-                    color: '#22c55e',
+                    color: 'var(--arix-success)',
                     padding: '2px 8px',
                     borderRadius: 4,
                     fontWeight: 600
@@ -1136,7 +1128,297 @@ export const EmailAccountsPanel: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* REPLY INTELLIGENCE TAB */}
+      {activeTab === 'reply-intel' && (
+        <div
+          style={{
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+            overflowY: 'auto',
+            padding: 4
+          }}
+        >
+          <ReplyIntelligence />
+        </div>
+      )}
       <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
+    </div>
+  )
+}
+
+interface ReplyIntel {
+  id: string
+  leadId: string
+  leadName: string
+  subject: string
+  replyText: string
+  sentiment: 'positive' | 'neutral' | 'negative' | 'interested' | 'not_interested'
+  detectedAt: number
+  action?: string
+}
+
+const ReplyIntelligence: React.FC = () => {
+  const [replies, setReplies] = useState<ReplyIntel[]>([])
+  const [isLoading, setIsLoading] = useState(false)
+  const [filter, setFilter] = useState<string>('all')
+
+  const loadReplies = async () => {
+    setIsLoading(true)
+    try {
+      // @ts-ignore
+      const result = await window.electron?.ipcRenderer.invoke('automation:listTriggers')
+      // Use replies table for reply intelligence
+      // @ts-ignore
+      const events = await window.electron?.ipcRenderer.invoke('email:getReplies', {
+        leadId: undefined,
+        limit: 50
+      })
+
+      const mapped: ReplyIntel[] = (events || []).map((e: any) => ({
+        id: e.id,
+        leadId: e.leadId || '',
+        leadName: e.leadName || 'Unknown',
+        subject: e.subject || '',
+        replyText: e.replyText || '',
+        sentiment: classifySentiment(e.replyText || ''),
+        detectedAt: e.createdAt || Date.now(),
+        action: suggestAction(e.replyText || '')
+      }))
+
+      setReplies(mapped)
+    } catch (e) {
+      console.error(e)
+    }
+    setIsLoading(false)
+  }
+
+  const classifySentiment = (text: string): ReplyIntel['sentiment'] => {
+    const lower = text.toLowerCase()
+    if (
+      /\b(yes|interested|sounds good|love|amazing|excited|let's|schedule|book|call|meeting)\b/i.test(
+        lower
+      )
+    )
+      return 'interested'
+    if (/\b(no|not interested|stop|unsubscribe|busy|not right|no thanks|remove)\b/i.test(lower))
+      return 'not_interested'
+    if (/\b(thanks|thank you|great|good|ok|okay|sure)\b/i.test(lower)) return 'positive'
+    if (/\b(maybe|later|not now|timing|budget|price|expensive)\b/i.test(lower)) return 'neutral'
+    return 'neutral'
+  }
+
+  const suggestAction = (text: string): string => {
+    const lower = text.toLowerCase()
+    if (/\b(yes|interested|schedule|book|call|meeting)\b/i.test(lower)) return 'Book meeting'
+    if (/\b(no|not interested|stop|unsubscribe)\b/i.test(lower)) return 'Stop sequence'
+    if (/\b(maybe|later|not now|timing|budget)\b/i.test(lower)) return 'Re-engage later'
+    return 'Review manually'
+  }
+
+  useEffect(() => {
+    loadReplies()
+  }, [])
+
+  const filtered = filter === 'all' ? replies : replies.filter((r) => r.sentiment === filter)
+
+  const sentimentColor = (s: string) => {
+    switch (s) {
+      case 'interested':
+        return {
+          bg: 'rgba(34,197,94,0.15)',
+          text: 'var(--arix-success)',
+          border: 'rgba(34,197,94,0.3)'
+        }
+      case 'positive':
+        return {
+          bg: 'rgba(59,130,246,0.15)',
+          text: 'var(--arix-info)',
+          border: 'rgba(59,130,246,0.3)'
+        }
+      case 'not_interested':
+        return {
+          bg: 'rgba(239,68,68,0.15)',
+          text: 'var(--arix-danger)',
+          border: 'rgba(239,68,68,0.3)'
+        }
+      case 'neutral':
+        return {
+          bg: 'rgba(245,158,11,0.15)',
+          text: 'var(--arix-warning)',
+          border: 'rgba(245,158,11,0.3)'
+        }
+      default:
+        return {
+          bg: 'rgba(255,255,255,0.06)',
+          text: 'var(--arix-text-secondary)',
+          border: 'rgba(255,255,255,0.08)'
+        }
+    }
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, height: '100%' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <h3
+            style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+          >
+            Reply Intelligence
+          </h3>
+          <p style={{ margin: '4px 0 0 0', fontSize: 11, color: 'var(--arix-text-secondary)' }}>
+            AI-classified replies · {replies.length} total
+          </p>
+        </div>
+        <button
+          onClick={loadReplies}
+          style={{
+            padding: '6px 12px',
+            background: 'rgba(255,255,255,0.06)',
+            border: '1px solid rgba(255,255,255,0.08)',
+            color: 'var(--arix-text-primary)',
+            borderRadius: 6,
+            cursor: 'pointer',
+            fontSize: 11,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4
+          }}
+        >
+          <RefreshCw size={12} /> Refresh
+        </button>
+      </div>
+
+      {/* Filter chips */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {['all', 'interested', 'positive', 'neutral', 'not_interested'].map((f) => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            style={{
+              padding: '4px 10px',
+              background: filter === f ? 'var(--arix-accent)' : 'rgba(255,255,255,0.04)',
+              border: `1px solid ${filter === f ? 'var(--arix-accent)' : 'rgba(255,255,255,0.08)'}`,
+              color: filter === f ? 'var(--arix-on-accent)' : 'var(--arix-text-secondary)',
+              borderRadius: 4,
+              cursor: 'pointer',
+              fontSize: 10,
+              fontWeight: 600,
+              textTransform: 'capitalize'
+            }}
+          >
+            {f === 'not_interested' ? 'Not Interested' : f}
+          </button>
+        ))}
+      </div>
+
+      {/* Replies list */}
+      <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {filtered.length === 0 ? (
+          <div
+            style={{
+              textAlign: 'center',
+              padding: 40,
+              color: 'var(--arix-text-secondary)',
+              fontSize: 12
+            }}
+          >
+            No replies yet. Replies will appear here when leads respond to outreach.
+          </div>
+        ) : (
+          filtered.map((reply) => {
+            const colors = sentimentColor(reply.sentiment)
+            return (
+              <div
+                key={reply.id}
+                style={{
+                  padding: 14,
+                  background: 'rgba(0,0,0,0.2)',
+                  borderRadius: 8,
+                  border: '1px solid rgba(255,255,255,0.04)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-start'
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+                    >
+                      {reply.leadName}
+                    </div>
+                    <div
+                      style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}
+                    >
+                      {reply.subject}
+                    </div>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 600,
+                      padding: '2px 8px',
+                      borderRadius: 4,
+                      background: colors.bg,
+                      color: colors.text,
+                      border: `1px solid ${colors.border}`,
+                      textTransform: 'capitalize'
+                    }}
+                  >
+                    {reply.sentiment.replace('_', ' ')}
+                  </span>
+                </div>
+
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: 'var(--arix-text-secondary)',
+                    padding: 8,
+                    background: 'rgba(0,0,0,0.2)',
+                    borderRadius: 4,
+                    borderLeft: `2px solid ${colors.text}`
+                  }}
+                >
+                  "{reply.replyText.slice(0, 200)}
+                  {reply.replyText.length > 200 ? '...' : ''}"
+                </div>
+
+                <div
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                >
+                  <span style={{ fontSize: 9, color: 'var(--arix-text-secondary)' }}>
+                    {new Date(reply.detectedAt).toLocaleString()}
+                  </span>
+                  {reply.action && (
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 600,
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        background: 'rgba(99,102,241,0.15)',
+                        color: 'var(--arix-accent-2)',
+                        border: '1px solid rgba(99,102,241,0.3)'
+                      }}
+                    >
+                      {reply.action}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )
+          })
+        )}
+      </div>
     </div>
   )
 }

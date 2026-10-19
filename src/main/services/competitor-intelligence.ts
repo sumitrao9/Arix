@@ -389,6 +389,7 @@ export async function addDefaultCompetitors(): Promise<void> {
       domain: 'hubspot.com',
       aliases: ['hubspot', 'hs'],
       keywords: ['hubspot', 'hub spot'],
+      // eslint-disable-next-line no-restricted-syntax -- literal brand color for named competitor, not theme-driven
       color: '#ff7a59',
       priority: 'high'
     },
@@ -397,6 +398,7 @@ export async function addDefaultCompetitors(): Promise<void> {
       domain: 'salesforce.com',
       aliases: ['sfdc', 'sales force'],
       keywords: ['salesforce', 'crm salesforce'],
+      // eslint-disable-next-line no-restricted-syntax -- literal brand color for named competitor, not theme-driven
       color: '#00a1e0',
       priority: 'high'
     },
@@ -405,6 +407,7 @@ export async function addDefaultCompetitors(): Promise<void> {
       domain: 'mailchimp.com',
       aliases: ['mc'],
       keywords: ['mailchimp', 'mail chimp'],
+      // eslint-disable-next-line no-restricted-syntax -- literal brand color for named competitor, not theme-driven
       color: '#ffe01b',
       priority: 'medium'
     },
@@ -413,6 +416,7 @@ export async function addDefaultCompetitors(): Promise<void> {
       domain: 'activecampaign.com',
       aliases: ['ac'],
       keywords: ['activecampaign', 'active campaign'],
+      // eslint-disable-next-line no-restricted-syntax -- literal brand color for named competitor, not theme-driven
       color: '#2d3e50',
       priority: 'medium'
     },
@@ -421,6 +425,7 @@ export async function addDefaultCompetitors(): Promise<void> {
       domain: 'convertkit.com',
       aliases: ['ck'],
       keywords: ['convertkit', 'convert kit'],
+      // eslint-disable-next-line no-restricted-syntax -- literal brand color for named competitor, not theme-driven
       color: '#ffab00',
       priority: 'medium'
     }
@@ -468,6 +473,7 @@ function calculateThreatLevel(
 }
 
 function getRandomColor(): string {
+  /* eslint-disable no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues */
   const colors = [
     '#ff6b6b',
     '#4ecdc4',
@@ -478,5 +484,6 @@ function getRandomColor(): string {
     '#fd79a8',
     '#00b894'
   ]
+  /* eslint-enable no-restricted-syntax */
   return colors[Math.floor(Math.random() * colors.length)]
 }

@@ -117,7 +117,8 @@ export const GitPanel: React.FC = () => {
         gap: 20,
         overflowY: 'auto',
         color: 'var(--arix-text-primary)',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
+        background:
+          'linear-gradient(to bottom, var(--arix-surface-tint) 0%, var(--arix-bg-2) 100%)',
         fontFamily: 'Inter, system-ui, sans-serif',
         boxSizing: 'border-box'
       }}
@@ -160,7 +161,7 @@ export const GitPanel: React.FC = () => {
               background: showConfig ? 'rgba(255,255,255,0.08)' : 'transparent',
               border: '1px solid var(--arix-border)',
               borderRadius: 8,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               cursor: 'pointer',
               fontSize: 12
             }}
@@ -178,7 +179,7 @@ export const GitPanel: React.FC = () => {
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid var(--arix-border)',
               borderRadius: 8,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               cursor: 'pointer',
               fontSize: 12
             }}
@@ -218,7 +219,7 @@ export const GitPanel: React.FC = () => {
                 padding: '8px 12px',
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 borderRadius: 6,
                 fontSize: 12,
                 outline: 'none'
@@ -235,7 +236,7 @@ export const GitPanel: React.FC = () => {
                   padding: '8px 40px 8px 12px',
                   background: 'rgba(0,0,0,0.3)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 6,
                   fontSize: 12,
                   outline: 'none',
@@ -282,7 +283,7 @@ export const GitPanel: React.FC = () => {
                 padding: '6px 12px',
                 background: 'var(--arix-accent)',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 6,
                 cursor: 'pointer',
                 fontSize: 12,
@@ -355,7 +356,8 @@ export const GitPanel: React.FC = () => {
                           file.working_dir === 'D'
                             ? 'rgba(239,68,68,0.15)'
                             : 'rgba(16,185,129,0.15)',
-                        color: file.working_dir === 'D' ? '#ef4444' : '#10b981',
+                        color:
+                          file.working_dir === 'D' ? 'var(--arix-danger)' : 'var(--arix-success)',
                         border: `1px solid ${file.working_dir === 'D' ? 'rgba(239,68,68,0.3)' : 'rgba(16,185,129,0.3)'}`
                       }}
                     >
@@ -377,7 +379,7 @@ export const GitPanel: React.FC = () => {
                   fontSize: 12
                 }}
               >
-                <CheckCircle size={24} color="#10b981" />
+                <CheckCircle size={24} color="var(--arix-success)" />
                 No uncommitted changes. Working directory clean!
               </div>
             )}
@@ -402,7 +404,7 @@ export const GitPanel: React.FC = () => {
                 padding: '10px 12px',
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 borderRadius: 8,
                 fontSize: 12,
                 outline: 'none',
@@ -416,7 +418,7 @@ export const GitPanel: React.FC = () => {
                 width: '100%',
                 padding: '10px',
                 background: 'var(--arix-accent)',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 border: 'none',
                 borderRadius: 8,
                 cursor: 'pointer',
@@ -482,7 +484,14 @@ export const GitPanel: React.FC = () => {
                     {new Date(c.date).toLocaleDateString()}
                   </span>
                 </div>
-                <div style={{ fontSize: 12, fontWeight: 500, color: '#fff', marginBottom: 4 }}>
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 500,
+                    color: 'var(--arix-text-primary)',
+                    marginBottom: 4
+                  }}
+                >
                   {c.message}
                 </div>
                 <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>

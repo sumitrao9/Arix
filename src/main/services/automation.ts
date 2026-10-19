@@ -24,64 +24,117 @@ type NicheTemplates = {
 }
 
 const NICHE_TEMPLATES: NicheTemplates[] = [
+  // 1. WhatsApp Bots & Instant Booking Automations
   {
-    keywords: ['tech', 'automation', 'software', 'agency', 'consulting', 'digital', 'saas'],
+    keywords: [
+      'whatsapp',
+      'bot',
+      'chat',
+      'salon',
+      'clinic',
+      'dentist',
+      'doctor',
+      'gym',
+      'fitness',
+      'spa',
+      'hotel',
+      'restaurant',
+      'real estate',
+      'realtor',
+      'booking'
+    ],
     touches: [
       {
-        subject: `Automating operational bottlenecks at {name}`,
-        body: `Hi,\n\nI was looking at {name} and noticed several workflows that could be automated to save your team hours of manual effort daily.\n\nI'm a software engineer specializing in custom automation pipelines, custom tools, and AI infrastructure that helps businesses scale operations and increase profit margins.\n\nAre you open to a quick 5-minute chat this week?\n\nBest,\nAutomation Architect`
+        subject: `Automated WhatsApp booking & inquiry bot for {name}`,
+        body: `Hi,\n\nI was looking at {name} and noticed how many customer inquiries and appointment bookings likely come in after hours or during busy peak times.\n\nI build custom 24/7 WhatsApp AI Chatbots that automatically answer FAQs, qualify leads, schedule bookings, and send instant appointment confirmations directly inside WhatsApp without your team lifting a finger.\n\nWould you be open to a quick 3-minute video demo showing how it works for {category} businesses?\n\nBest regards,\nAutomation & Chatbot Engineer`
       },
       {
-        subject: `Following up — automation ideas for {name}`,
-        body: `Hi,\n\nJust wanted to loop back in from my last message. I work with businesses in the tech space to eliminate repetitive workflows and build custom software that runs 24/7.\n\nIf you're currently relying on manual processes for reporting, outreach, or data handling — there's a strong case to automate them.\n\nHappy to share a few specific ideas. Would a short call work?\n\nBest,\nAutomation Architect`
+        subject: `Quick question re: WhatsApp customer flow for {name}`,
+        body: `Hi,\n\nFollowing up on my note from earlier this week. Most {category} businesses miss 30-40% of potential bookings simply because customers don't get an instant reply when messaging on WhatsApp or Instagram.\n\nOur automated WhatsApp bot connects directly with your calendar and responds within 5 seconds, capturing customers before they check competitors.\n\nHappy to show you a quick live sandbox with your business info. Worth a 5-minute chat?\n\nBest,\nAutomation & Chatbot Engineer`
       },
       {
-        subject: `Last note — custom automation for {name}`,
-        body: `Hi,\n\nI'll keep this brief — I've sent a couple of notes about automation opportunities for {name}. If the timing isn't right, no worries at all.\n\nBut if you ever need help building custom tools, automation pipelines, or AI-powered workflows, I'd love to connect.\n\nFeel free to reply anytime.\n\nBest,\nAutomation Architect`
+        subject: `Last check-in — WhatsApp booking system for {name}`,
+        body: `Hi,\n\nI know inboxes get flooded so I won't follow up again after this.\n\nIf you ever want to automate your customer inquiries, increase repeat bookings, and deploy an intelligent WhatsApp bot for {name}, feel free to keep my contact handy.\n\nHave a great week!\n\nBest,\nAutomation & Chatbot Engineer`
       }
     ]
   },
+  // 2. High-Performance Web Development & Modern Redesigns
   {
     keywords: [
       'web',
       'design',
       'store',
-      'restaurant',
-      'local',
-      'service',
-      'retail',
       'shop',
-      'clinic'
+      'retail',
+      'ecommerce',
+      'plumber',
+      'electrician',
+      'roofing',
+      'contractor',
+      'hvac',
+      'law',
+      'legal',
+      'firm',
+      'agency'
     ],
     touches: [
       {
-        subject: `Quick website optimization ideas for {name}`,
-        body: `Hi,\n\nI was reviewing the web presence for {name} and spotted a few quick wins that could boost your conversions and online bookings.\n\nI'm a web developer and ads specialist — I build high-performance sites and set up ad campaigns designed to increase revenue for businesses in the {category} space.\n\nWould you be open to reviewing a couple of suggestions on a brief call?\n\nBest,\nWeb & Ads Developer`
+        subject: `Website modernization & conversion upgrade for {name}`,
+        body: `Hi,\n\nI came across {name} while looking at top businesses in the {category} space. You've built a solid brand reputation, but your current web presence could easily be driving 2x-3x more qualified leads and customer calls.\n\nI'm a full-stack web developer specializing in ultra-fast, modern, mobile-first websites with integrated lead capture, SEO optimization, and instant WhatsApp chat widgets.\n\nI put together a few quick mockup ideas for how {name}'s site could look and convert. Open to checking them out?\n\nBest regards,\nLead Web Developer`
       },
       {
-        subject: `Re: website ideas for {name}`,
-        body: `Hi,\n\nCircling back from my previous message. I know inboxes get busy!\n\nIn short — I noticed {name} could potentially capture more leads and bookings with a few targeted changes to the site and a small ad campaign.\n\nI can put together a quick free audit if you're interested. Takes about 10 minutes to walk through together.\n\nBest,\nWeb & Ads Developer`
+        subject: `Re: website ideas & free audit for {name}`,
+        body: `Hi,\n\nCircling back from my previous message. In short: over 75% of local searches happen on mobile devices where speed and instant call/WhatsApp actions make or break the sale.\n\nI can send over a 5-minute Loom audit of {name}'s online setup highlighting 3 quick tweaks you can make immediately to boost Google rankings and conversions.\n\nWould you like me to share that over?\n\nBest,\nLead Web Developer`
       },
       {
-        subject: `One last note — {name}`,
-        body: `Hi,\n\nThis will be my last follow-up — I don't want to clutter your inbox.\n\nIf you're ever looking to improve your website's performance, run targeted ads, or get more leads from your online presence, feel free to reach out.\n\nI'd be happy to help whenever the timing is right.\n\nBest,\nWeb & Ads Developer`
+        subject: `Final note — web dev & growth for {name}`,
+        body: `Hi,\n\nI'll keep this brief — if you're ever looking to revamp {name}'s website, build custom web apps, or add automated lead generation tools, I'd love to help whenever the timing aligns.\n\nFeel free to reply anytime.\n\nBest,\nLead Web Developer`
       }
     ]
   },
+  // 3. Custom AI, Workflow Automation & Backend Systems
+  {
+    keywords: [
+      'tech',
+      'automation',
+      'software',
+      'consulting',
+      'digital',
+      'saas',
+      'finance',
+      'logistics',
+      'b2b'
+    ],
+    touches: [
+      {
+        subject: `Automating repetitive operational bottlenecks at {name}`,
+        body: `Hi,\n\nI was reviewing {name} and spotted several workflow areas that could be automated to save your team dozens of manual hours every week.\n\nI engineer custom automation pipelines, AI integration tools, CRM sync routines, and custom web applications that scale your operations without increasing overhead.\n\nAre you open to a brief 5-minute conversation to see where automation would deliver the highest ROI for your team?\n\nBest,\nAutomation Architect`
+      },
+      {
+        subject: `Following up — automation pipelines for {name}`,
+        body: `Hi,\n\nJust wanted to loop back in. We recently helped a similar company eliminate manual data entry and lead follow-up delays using custom webhooks and AI automations.\n\nIf {name} handles manual reporting, customer routing, or data reconciliation, there's likely an immediate 5x efficiency gain waiting to be unlocked.\n\nOpen to a short call this week?\n\nBest,\nAutomation Architect`
+      },
+      {
+        subject: `Last note — custom systems & automation for {name}`,
+        body: `Hi,\n\nLast message from me. If you ever need custom software, WhatsApp bots, or end-to-end automation infrastructure built for {name}, I'm always available to connect.\n\nWishing you continued success!\n\nBest,\nAutomation Architect`
+      }
+    ]
+  },
+  // 4. Universal Fallback (Web Dev + WhatsApp Bot + Automation)
   {
     keywords: [],
     touches: [
       {
-        subject: `Improving revenue systems at {name}`,
-        body: `Hi,\n\nI wanted to reach out because I specialize in helping businesses like {name} leverage automation, custom software, and AI infrastructure to drive new revenue and scale without adding headcount.\n\nWhether it's custom web development, ad setup, or workflow automation, I build systems that work around the clock.\n\nLet me know if you'd like to explore opportunities.\n\nBest,\nSystems & Automation Developer`
+        subject: `Growing revenue & digital systems at {name}`,
+        body: `Hi,\n\nI wanted to reach out directly because I specialize in helping businesses like {name} grow revenue through modern web development, 24/7 WhatsApp customer bots, and custom workflow automations.\n\nWhether you need a high-converting website redesign, an automated WhatsApp booking assistant, or software to streamline your daily operations, I build systems that deliver real results.\n\nWould you be open to exploring opportunities on a quick 5-minute chat?\n\nBest,\nWeb & Automation Specialist`
       },
       {
-        subject: `Following up — {name}`,
-        body: `Hi,\n\nJust following up on my last message. If you're currently dealing with manual processes, slow systems, or want to explore automation or AI tools for your business — I'm happy to show you what's possible.\n\nNo pressure, just a quick chat.\n\nBest,\nSystems & Automation Developer`
+        subject: `Following up — digital growth ideas for {name}`,
+        body: `Hi,\n\nJust following up on my previous message. If you're currently looking to get more local leads, automate customer replies via WhatsApp, or upgrade your online presence, I'd love to share a few specific ideas tailored for {name}.\n\nNo pitch, just practical growth steps. Would a brief call work?\n\nBest,\nWeb & Automation Specialist`
       },
       {
         subject: `Final note — {name}`,
-        body: `Hi,\n\nLast message from me. I help businesses build software and automation systems that grow revenue without growing overhead.\n\nIf you ever need that kind of help, I'm one reply away.\n\nWishing you the best,\nSystems & Automation Developer`
+        body: `Hi,\n\nI won't crowd your inbox any further. If you ever need web development, WhatsApp bots, or automation systems built to scale {name}, feel free to reach out anytime.\n\nWishing you all the best,\nWeb & Automation Specialist`
       }
     ]
   }
@@ -227,6 +280,26 @@ export class AutomationService {
         console.warn(
           `[Automation] Qualified lead (${lead.businessName}) but no accounts available within daily limit.`
         )
+        // Notify the user — lead is hot but needs manual follow-up
+        const { addBriefItem: addBrief } = await import('./executive-brief')
+        const { sendNotification } = await import('./notification-router')
+        addBrief({
+          type: 'follow_up',
+          title: `Follow up: ${lead.businessName}`,
+          description: `High-score lead (${score}) needs outreach — email accounts at daily limit`,
+          priority: 'high',
+          source: 'automation',
+          entityId: leadId,
+          completedAt: undefined
+        })
+        sendNotification({
+          title: `Hot lead needs attention: ${lead.businessName}`,
+          body: `Score ${score} but email quota full — please follow up manually`,
+          priority: 'high',
+          category: 'executive',
+          source: 'automation',
+          entityId: leadId
+        })
         return
       }
       const toEmail =

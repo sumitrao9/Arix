@@ -22,9 +22,7 @@ export const CaptchaSolverConfig: React.FC<CaptchaSolverConfigProps> = ({ profil
 
   const loadConfig = async () => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('captcha:get-config', {
-        profileId
-      })
+      const result = await window.arix?.captchaGetConfig()
       if (result) {
         setConfig(result)
       }
@@ -40,10 +38,9 @@ export const CaptchaSolverConfig: React.FC<CaptchaSolverConfigProps> = ({ profil
   const saveConfig = async () => {
     setIsLoading(true)
     try {
-      await (window as any).electron?.ipcRenderer.invoke('captcha:save-config', {
-        profileId,
-        config
-      })
+      // Handler signature is { provider, apiKey }; the old raw call sent the
+      // whole config object under the wrong key, silently storing nothing.
+      await window.arix?.captchaSaveConfig(config.provider, config.apiKey)
     } catch (e: any) {
       console.error('Failed to save captcha config:', e)
     } finally {
@@ -54,9 +51,7 @@ export const CaptchaSolverConfig: React.FC<CaptchaSolverConfigProps> = ({ profil
   const checkBalance = async () => {
     setIsLoading(true)
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('captcha:get-balance', {
-        profileId
-      })
+      const result = await window.arix?.captchaGetBalance(config.provider, config.apiKey)
       setBalance(result?.balance)
     } catch (e: any) {
       console.error('Failed to check balance:', e)
@@ -220,7 +215,12 @@ export const CaptchaSolverConfig: React.FC<CaptchaSolverConfigProps> = ({ profil
               <RefreshCw size={10} /> Check Balance
             </button>
             {balance !== null && (
-              <span style={{ fontSize: 11, color: balance > 0 ? '#22c55e' : '#ef4444' }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  color: balance > 0 ? 'var(--arix-success)' : 'var(--arix-danger)'
+                }}
+              >
                 Balance: ${balance.toFixed(2)}
               </span>
             )}

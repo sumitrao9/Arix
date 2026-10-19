@@ -92,14 +92,19 @@ const CATEGORIES = [
 const typeIcon = (type: Asset['type']) => {
   switch (type) {
     case 'image':
+      // eslint-disable-next-line no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues per file type
       return <Image size={16} color="#a78bfa" />
     case 'video':
+      // eslint-disable-next-line no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues per file type
       return <Film size={16} color="#f472b6" />
     case 'script':
+      // eslint-disable-next-line no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues per file type
       return <FileText size={16} color="#34d399" />
     case 'document':
+      // eslint-disable-next-line no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues per file type
       return <FileText size={16} color="#60a5fa" />
     default:
+      // eslint-disable-next-line no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues per file type
       return <File size={16} color="#94a3b8" />
   }
 }
@@ -180,7 +185,7 @@ export const AssetManagerPanel: React.FC = () => {
     gap: 20,
     overflow: 'hidden',
     color: 'var(--arix-text-primary)',
-    background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
+    background: 'linear-gradient(to bottom, var(--arix-surface-tint) 0%, var(--arix-bg-2) 100%)',
     fontFamily: 'Inter, system-ui, sans-serif'
   }
 
@@ -236,7 +241,7 @@ export const AssetManagerPanel: React.FC = () => {
               padding: '8px 8px 8px 32px',
               background: 'rgba(255,255,255,0.05)',
               border: '1px solid var(--arix-border)',
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               borderRadius: 8,
               fontSize: 12,
               outline: 'none'
@@ -252,7 +257,7 @@ export const AssetManagerPanel: React.FC = () => {
             padding: '8px 14px',
             background: 'var(--arix-accent)',
             border: 'none',
-            color: '#fff',
+            color: 'var(--arix-on-accent)',
             borderRadius: 8,
             cursor: 'pointer',
             fontSize: 12,
@@ -289,7 +294,7 @@ export const AssetManagerPanel: React.FC = () => {
             color="var(--arix-accent)"
             style={{ margin: '0 auto 8px', display: 'block' }}
           />
-          <div style={{ fontSize: 13, color: '#fff', fontWeight: 600 }}>
+          <div style={{ fontSize: 13, color: 'var(--arix-text-primary)', fontWeight: 600 }}>
             Drop files here or click to browse
           </div>
           <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 4 }}>
@@ -327,7 +332,7 @@ export const AssetManagerPanel: React.FC = () => {
                   ? '1px solid var(--arix-accent)'
                   : '1px solid rgba(255,255,255,0.1)',
               background: activeCategory === cat ? 'var(--arix-accent)' : 'transparent',
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               fontSize: 11,
               fontWeight: 600,
               cursor: 'pointer'
@@ -403,7 +408,7 @@ export const AssetManagerPanel: React.FC = () => {
                   style={{
                     fontSize: 12,
                     fontWeight: 600,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
                     whiteSpace: 'nowrap'
@@ -425,7 +430,7 @@ export const AssetManagerPanel: React.FC = () => {
                     padding: '2px 6px',
                     borderRadius: 4,
                     background: 'rgba(99,102,241,0.15)',
-                    color: '#a5b4fc',
+                    color: 'var(--arix-accent-2)',
                     fontWeight: 600
                   }}
                 >
@@ -461,7 +466,7 @@ export const AssetManagerPanel: React.FC = () => {
                   borderRadius: 6,
                   border: '1px solid rgba(239,68,68,0.2)',
                   background: 'transparent',
-                  color: '#ef4444',
+                  color: 'var(--arix-danger)',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',

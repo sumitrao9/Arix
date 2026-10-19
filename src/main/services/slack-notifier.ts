@@ -25,6 +25,7 @@ const EVENT_TEMPLATES: Record<string, (data: any) => { text: string; attachments
     text: `📊 *Campaign Milestone* — ${d.campaignName || 'Campaign'} reached ${d.metric || 'target'}`,
     attachments: [
       {
+        // eslint-disable-next-line no-restricted-syntax -- Slack attachment color, sent to Slack's API which requires a literal hex string (main process, no CSS token cascade)
         color: '#3b82f6',
         fields: [
           { title: 'Variant', value: d.variant || 'N/A', short: true },
@@ -35,12 +36,16 @@ const EVENT_TEMPLATES: Record<string, (data: any) => { text: string; attachments
   }),
   lead_replied: (d: any) => ({
     text: `💌 *New Reply* — ${d.businessName || 'Lead'} replied`,
-    attachments: [{ color: '#22c55e', text: d.snippet || '' }]
+    attachments: [
+      // eslint-disable-next-line no-restricted-syntax -- Slack attachment color, see note above
+      { color: '#22c55e', text: d.snippet || '' }
+    ]
   }),
   lead_escalation: (d: any) => ({
     text: `⚠️ *SLA Escalation* — ${d.businessName || 'Lead'} (ID: ${d.leadId}) exceeded response SLA`,
     attachments: [
       {
+        // eslint-disable-next-line no-restricted-syntax -- Slack attachment color, see note above
         color: '#ef4444',
         fields: [
           { title: 'Timer', value: d.timerName || 'SLA Timer', short: true },
@@ -53,6 +58,7 @@ const EVENT_TEMPLATES: Record<string, (data: any) => { text: string; attachments
     text: `✅ *Workflow Completed* — ${d.workflowName || 'Workflow'} finished successfully`,
     attachments: [
       {
+        // eslint-disable-next-line no-restricted-syntax -- Slack attachment color, see note above
         color: '#10b981',
         fields: [{ title: 'Execution', value: d.executionId || 'N/A', short: true }]
       }
@@ -60,12 +66,16 @@ const EVENT_TEMPLATES: Record<string, (data: any) => { text: string; attachments
   }),
   workflow_failed: (d: any) => ({
     text: `❌ *Workflow Failed* — ${d.workflowName || 'Workflow'} encountered an error`,
-    attachments: [{ color: '#ef4444', text: d.error || '' }]
+    attachments: [
+      // eslint-disable-next-line no-restricted-syntax -- Slack attachment color, see note above
+      { color: '#ef4444', text: d.error || '' }
+    ]
   }),
   campaign_winner: (d: any) => ({
     text: `🏆 *A/B Test Winner* — Variant ${d.winningVariant} won ${d.campaignName || 'campaign'}`,
     attachments: [
       {
+        // eslint-disable-next-line no-restricted-syntax -- Slack attachment color, see note above
         color: '#f59e0b',
         fields: [
           { title: 'Confidence', value: `${d.confidence || 95}%`, short: true },
@@ -76,7 +86,10 @@ const EVENT_TEMPLATES: Record<string, (data: any) => { text: string; attachments
   }),
   ab_test_complete: (d: any) => ({
     text: `📈 *A/B Test Complete* — ${d.campaignName || 'Campaign'} results finalized`,
-    attachments: [{ color: '#8b5cf6', text: JSON.stringify(d.variants || {}, null, 2) }]
+    attachments: [
+      // eslint-disable-next-line no-restricted-syntax -- Slack attachment color, see note above
+      { color: '#8b5cf6', text: JSON.stringify(d.variants || {}, null, 2) }
+    ]
   })
 }
 

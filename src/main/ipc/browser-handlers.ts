@@ -14,6 +14,9 @@ import {
   AUTO_SCROLL_JS,
   HOVER_JS,
   DETECT_CAPTCHA_JS,
+  CLICK_SEARCH_THIS_AREA_JS,
+  ZOOM_IN_JS,
+  ZOOM_OUT_JS,
   UNIVERSAL_SCRAPE_JS,
   UNIVERSAL_AUTO_SCROLL_JS,
   UNIVERSAL_NEXT_PAGE_JS,
@@ -212,6 +215,32 @@ export function setupBrowserHandlers(container: any, db: any, store: any) {
         }
 
         emit({ status: 'running', round, totalSaved, roundSaved, rowsFound: rows.length })
+
+        // 4. If Google Maps results plateau or every 4 rounds: trigger 'Search this area' or subtle zoom/pan
+        if (!useUniversal && round % 3 === 0) {
+          try {
+            const searched =
+              await container.tabManager.executeScriptInActiveTab(CLICK_SEARCH_THIS_AREA_JS)
+            if (searched) {
+              emit({
+                status: 'running',
+                round,
+                totalSaved,
+                message: '🗺️ Clicked "Search this area" for new local listings...'
+              })
+              await new Promise((r) => setTimeout(r, 2000))
+            } else if (roundSaved === 0 && round > 2) {
+              // Zoom out slightly to broaden discovery radius
+              await container.tabManager.executeScriptInActiveTab(ZOOM_OUT_JS)
+              await new Promise((r) => setTimeout(r, 1200))
+              await container.tabManager
+                .executeScriptInActiveTab(CLICK_SEARCH_THIS_AREA_JS)
+                .catch(() => {})
+            }
+          } catch (e) {
+            console.warn('browser:autoScrape search-this-area error', e)
+          }
+        }
 
         if (useUniversal && round > 2) {
           try {

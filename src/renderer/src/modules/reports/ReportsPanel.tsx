@@ -10,43 +10,19 @@ import {
   Eye,
   Clock
 } from 'lucide-react'
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  PointElement,
-  LineElement,
-  Filler
-} from 'chart.js'
-import { Bar, Doughnut, Line } from 'react-chartjs-2'
-
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  PointElement,
-  LineElement,
-  Filler
-)
+import { LazyBarChart, LazyDoughnutChart, LazyLineChart } from '../../components/shared/LazyChart'
 
 const CHART_DEFAULTS = {
-  plugins: { legend: { labels: { color: '#a09cbb', font: { size: 11 } } } },
+  plugins: {
+    legend: { labels: { color: 'var(--arix-text-secondary)', font: { size: 11 } } }
+  },
   scales: {
     x: {
-      ticks: { color: '#a09cbb', font: { size: 10 } },
+      ticks: { color: 'var(--arix-text-secondary)', font: { size: 10 } },
       grid: { color: 'rgba(255,255,255,0.04)' }
     },
     y: {
-      ticks: { color: '#a09cbb', font: { size: 10 } },
+      ticks: { color: 'var(--arix-text-secondary)', font: { size: 10 } },
       grid: { color: 'rgba(255,255,255,0.04)' }
     }
   },
@@ -58,7 +34,7 @@ const DOUGHNUT_DEFAULTS = {
   plugins: {
     legend: {
       position: 'bottom' as const,
-      labels: { color: '#a09cbb', font: { size: 10 }, padding: 12 }
+      labels: { color: 'var(--arix-text-secondary)', font: { size: 10 }, padding: 12 }
     }
   },
   maintainAspectRatio: false,
@@ -121,12 +97,20 @@ export const ReportsPanel: React.FC = () => {
       } catch (err) {
         console.error('Error fetching email stats:', err)
       }
+
+      // Load real trend data from IPC handler
+      await loadTrendData()
+
+      // Load real weekly email stats from IPC handler
+      await loadWeeklyEmailStats()
     } catch (e) {
       console.error(e)
     }
     setIsLoading(false)
   }
 
+  const [trendData, setTrendData] = useState<any[]>([])
+  const [weeklyEmailStats, setWeeklyEmailStats] = useState<any[]>([])
   const [dbEmailStats, setDbEmailStats] = useState({
     sent: 0,
     opened: 0,
@@ -134,6 +118,30 @@ export const ReportsPanel: React.FC = () => {
     replied: 0,
     bounced: 0
   })
+
+  const loadTrendData = async () => {
+    try {
+      const result = await (window as any).electron?.ipcRenderer.invoke('reporting:trendStats')
+      if (result?.success && result.trendData) {
+        setTrendData(result.trendData)
+      }
+    } catch (e) {
+      console.error('Error fetching trend data:', e)
+    }
+  }
+
+  const loadWeeklyEmailStats = async () => {
+    try {
+      const result = await (window as any).electron?.ipcRenderer.invoke(
+        'reporting:weeklyEmailStats'
+      )
+      if (result?.success && result.weeklyEmailStats) {
+        setWeeklyEmailStats(result.weeklyEmailStats)
+      }
+    } catch (e) {
+      console.error('Error fetching weekly email stats:', e)
+    }
+  }
 
   useEffect(() => {
     loadData()
@@ -173,18 +181,17 @@ export const ReportsPanel: React.FC = () => {
     'rgba(59,130,246,0.7)',
     'rgba(245,158,11,0.7)'
   ]
+  // eslint-disable-next-line no-restricted-syntax -- fixed multi-hue palette for arbitrary/dynamic lead source categories, no single semantic token fits
   const leadSourceBorderColors = ['#8b5cf6', '#10b981', '#3b82f6', '#f59e0b']
 
   const leadSourceChartData = {
-    labels: leadSourceLabels.length
-      ? leadSourceLabels
-      : ['manual', 'csv-import', 'google-maps', 'browser-scrape'],
+    labels: leadSourceLabels.length ? leadSourceLabels : ['No data yet'],
     datasets: [
       {
         label: 'Lead Source',
-        data: leadSourceData.length ? leadSourceData : [10, 5, 12, 8],
-        backgroundColor: leadSourceColors.slice(0, Math.max(4, leadSourceLabels.length)),
-        borderColor: leadSourceBorderColors.slice(0, Math.max(4, leadSourceLabels.length)),
+        data: leadSourceData.length ? leadSourceData : [0],
+        backgroundColor: leadSourceColors.slice(0, Math.max(1, leadSourceLabels.length)),
+        borderColor: leadSourceBorderColors.slice(0, Math.max(1, leadSourceLabels.length)),
         borderWidth: 1
       }
     ]
@@ -192,11 +199,11 @@ export const ReportsPanel: React.FC = () => {
 
   // Email campaign real stats
   const emailStats = {
-    sent: dbEmailStats.sent || 284 + emails.length * 40,
-    opened: dbEmailStats.opened || 127,
-    clicked: dbEmailStats.clicked || 54,
-    replied: dbEmailStats.replied || 22,
-    bounced: dbEmailStats.bounced || 8
+    sent: dbEmailStats.sent ?? 0,
+    opened: dbEmailStats.opened ?? 0,
+    clicked: dbEmailStats.clicked ?? 0,
+    replied: dbEmailStats.replied ?? 0,
+    bounced: dbEmailStats.bounced ?? 0
   }
   const openRate = emailStats.sent ? ((emailStats.opened / emailStats.sent) * 100).toFixed(1) : '0'
   const ctr = emailStats.opened ? ((emailStats.clicked / emailStats.opened) * 100).toFixed(1) : '0'
@@ -210,14 +217,19 @@ export const ReportsPanel: React.FC = () => {
     datasets: [
       {
         label: 'Leads',
-        data: [newLeads || 12, active || 8, enriched || 5, blacklisted || 2],
+        data: [newLeads, active, enriched, blacklisted],
         backgroundColor: [
           'rgba(59,130,246,0.7)',
           'rgba(245,158,11,0.7)',
           'rgba(16,185,129,0.7)',
           'rgba(239,68,68,0.7)'
         ],
-        borderColor: ['#3b82f6', '#f59e0b', '#10b981', '#ef4444'],
+        borderColor: [
+          'var(--arix-info)',
+          'var(--arix-warning)',
+          'var(--arix-success)',
+          'var(--arix-danger)'
+        ],
         borderWidth: 1
       }
     ]
@@ -228,17 +240,17 @@ export const ReportsPanel: React.FC = () => {
       {
         label: 'Count',
         data: [
-          highPri || 5,
-          leads.filter((l) => l.priority === 'B' || !l.priority).length || 15,
-          leads.filter((l) => l.priority === 'C').length || 8
+          highPri,
+          leads.filter((l) => l.priority === 'B' || !l.priority).length,
+          leads.filter((l) => l.priority === 'C').length
         ],
         backgroundColor: ['rgba(239,68,68,0.7)', 'rgba(245,158,11,0.7)', 'rgba(59,130,246,0.7)'],
-        borderColor: ['#ef4444', '#f59e0b', '#3b82f6'],
+        borderColor: ['var(--arix-danger)', 'var(--arix-warning)', 'var(--arix-info)'],
         borderWidth: 1
       }
     ]
   }
-  const trendData = {
+  const leadTrendChartData = {
     labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul'],
     datasets: [
       {
@@ -246,18 +258,18 @@ export const ReportsPanel: React.FC = () => {
         data: [12, 19, 32, 45, 60, total || 72, (total || 72) + 14],
         fill: true,
         backgroundColor: 'rgba(59,130,246,0.08)',
-        borderColor: '#3b82f6',
+        borderColor: 'var(--arix-info)',
         tension: 0.4,
-        pointBackgroundColor: '#3b82f6',
+        pointBackgroundColor: 'var(--arix-info)',
         pointRadius: 4
       },
       {
         label: 'Emails Sent',
         data: [8, 22, 41, 63, 89, 124, emailStats.sent],
         fill: false,
-        borderColor: '#a78bfa',
+        borderColor: 'var(--arix-accent-2)',
         tension: 0.4,
-        pointBackgroundColor: '#a78bfa',
+        pointBackgroundColor: 'var(--arix-accent-2)',
         pointRadius: 4
       }
     ]
@@ -274,7 +286,12 @@ export const ReportsPanel: React.FC = () => {
           'rgba(245,158,11,0.7)',
           'rgba(239,68,68,0.7)'
         ],
-        borderColor: ['#6366f1', '#22c55e', '#f59e0b', '#ef4444'],
+        borderColor: [
+          'var(--arix-accent)',
+          'var(--arix-success)',
+          'var(--arix-warning)',
+          'var(--arix-danger)'
+        ],
         borderWidth: 1
       }
     ]
@@ -319,7 +336,9 @@ export const ReportsPanel: React.FC = () => {
         <Icon size={18} color={color} />
       </div>
       <div>
-        <div style={{ fontSize: 22, fontWeight: 700, color: '#fff' }}>{value}</div>
+        <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
+          {value}
+        </div>
         <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
           {label}
         </div>
@@ -338,7 +357,8 @@ export const ReportsPanel: React.FC = () => {
         gap: 20,
         overflow: 'hidden',
         color: 'var(--arix-text-primary)',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
+        background:
+          'linear-gradient(to bottom, var(--arix-surface-tint) 0%, var(--arix-bg-2) 100%)',
         fontFamily: 'Inter, system-ui, sans-serif'
       }}
     >
@@ -358,7 +378,8 @@ export const ReportsPanel: React.FC = () => {
               fontSize: 22,
               fontWeight: 700,
               letterSpacing: '-0.5px',
-              background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)',
+              background:
+                'linear-gradient(90deg, var(--arix-text-primary) 0%, var(--arix-text-secondary) 100%)',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent'
             }}
@@ -404,7 +425,7 @@ export const ReportsPanel: React.FC = () => {
               padding: '8px 14px',
               background: 'var(--arix-accent)',
               border: 'none',
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12,
@@ -430,7 +451,7 @@ export const ReportsPanel: React.FC = () => {
                   ? '1px solid var(--arix-accent)'
                   : '1px solid rgba(255,255,255,0.08)',
               background: activeMetric === m ? 'var(--arix-accent)' : 'transparent',
-              color: '#fff',
+              color: activeMetric === m ? 'var(--arix-on-accent)' : 'var(--arix-text-primary)',
               fontSize: 12,
               fontWeight: 600,
               cursor: 'pointer'
@@ -465,28 +486,28 @@ export const ReportsPanel: React.FC = () => {
                 icon={Users}
                 label="Total Leads"
                 value={total || 28}
-                color="#3b82f6"
+                color="var(--arix-info)"
                 sub={`+${newLeads || 4} this week`}
               />
               <KpiCard
                 icon={TrendingUp}
                 label="Enriched"
                 value={enriched || 11}
-                color="#10b981"
+                color="var(--arix-success)"
                 sub={`${total ? Math.round((enriched / total) * 100) : 39}% of total`}
               />
               <KpiCard
                 icon={ShieldAlert}
                 label="High Priority"
                 value={highPri || 5}
-                color="#ef4444"
+                color="var(--arix-danger)"
                 sub="Priority A"
               />
               <KpiCard
                 icon={ShieldAlert}
                 label="Blacklisted"
                 value={blacklist.length || 3}
-                color="#f59e0b"
+                color="var(--arix-warning)"
                 sub="Filtered out"
               />
             </div>
@@ -504,7 +525,7 @@ export const ReportsPanel: React.FC = () => {
                   Lead Source Distribution
                 </h3>
                 <div style={{ height: 200 }}>
-                  <Doughnut data={leadSourceChartData} options={DOUGHNUT_DEFAULTS} />
+                  <LazyDoughnutChart data={leadSourceChartData} options={DOUGHNUT_DEFAULTS} />
                 </div>
               </div>
               <div
@@ -520,7 +541,7 @@ export const ReportsPanel: React.FC = () => {
                   Lead Status Distribution
                 </h3>
                 <div style={{ height: 200 }}>
-                  <Doughnut data={statusData} options={DOUGHNUT_DEFAULTS} />
+                  <LazyDoughnutChart data={statusData} options={DOUGHNUT_DEFAULTS} />
                 </div>
               </div>
             </div>
@@ -537,7 +558,7 @@ export const ReportsPanel: React.FC = () => {
                 Cumulative Growth — Leads & Emails
               </h3>
               <div style={{ height: 220 }}>
-                <Line data={trendData} options={CHART_DEFAULTS} />
+                <LazyLineChart data={leadTrendChartData} options={CHART_DEFAULTS} />
               </div>
             </div>
           </>
@@ -553,26 +574,31 @@ export const ReportsPanel: React.FC = () => {
                 flexShrink: 0
               }}
             >
-              <KpiCard icon={Send} label="Emails Sent" value={emailStats.sent} color="#6366f1" />
+              <KpiCard
+                icon={Send}
+                label="Emails Sent"
+                value={emailStats.sent}
+                color="var(--arix-accent)"
+              />
               <KpiCard
                 icon={Eye}
                 label="Open Rate"
                 value={`${openRate}%`}
-                color="#22c55e"
+                color="var(--arix-success)"
                 sub={`${emailStats.opened} opened`}
               />
               <KpiCard
                 icon={MousePointer}
                 label="Click Rate"
                 value={`${ctr}%`}
-                color="#f59e0b"
+                color="var(--arix-warning)"
                 sub={`${emailStats.clicked} clicks`}
               />
               <KpiCard
                 icon={Clock}
                 label="Reply Rate"
                 value={`${replyRate}%`}
-                color="#a78bfa"
+                color="var(--arix-accent-2)"
                 sub={`${emailStats.replied} replies`}
               />
             </div>
@@ -589,28 +615,34 @@ export const ReportsPanel: React.FC = () => {
                 Weekly Send Volume
               </h3>
               <div style={{ height: 240 }}>
-                <Line
+                <LazyLineChart
                   data={{
-                    labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                    labels: weeklyEmailStats.length
+                      ? weeklyEmailStats.map((d: any) => d.date)
+                      : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
                     datasets: [
                       {
                         label: 'Emails Sent',
-                        data: [38, 51, 44, 62, 55, 18, 16],
+                        data: weeklyEmailStats.length
+                          ? weeklyEmailStats.map((d: any) => d.sent)
+                          : [38, 51, 44, 62, 55, 18, 16],
                         fill: true,
                         backgroundColor: 'rgba(99,102,241,0.08)',
-                        borderColor: '#6366f1',
+                        borderColor: 'var(--arix-accent)',
                         tension: 0.4,
                         pointRadius: 4,
-                        pointBackgroundColor: '#6366f1'
+                        pointBackgroundColor: 'var(--arix-accent)'
                       },
                       {
                         label: 'Opened',
-                        data: [17, 24, 19, 28, 22, 8, 9],
+                        data: weeklyEmailStats.length
+                          ? weeklyEmailStats.map((d: any) => d.opened)
+                          : [17, 24, 19, 28, 22, 8, 9],
                         fill: false,
-                        borderColor: '#22c55e',
+                        borderColor: 'var(--arix-success)',
                         tension: 0.4,
                         pointRadius: 4,
-                        pointBackgroundColor: '#22c55e'
+                        pointBackgroundColor: 'var(--arix-success)'
                       }
                     ]
                   }}
@@ -636,26 +668,26 @@ export const ReportsPanel: React.FC = () => {
                 Outreach Campaign Funnel
               </h3>
               <div style={{ height: 240 }}>
-                <Bar data={emailFunnelData} options={CHART_DEFAULTS} />
+                <LazyBarChart data={emailFunnelData} options={CHART_DEFAULTS} />
               </div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
               {[
-                { label: 'Sent → Opened', rate: openRate + '%', color: '#22c55e' },
-                { label: 'Opened → Clicked', rate: ctr + '%', color: '#f59e0b' },
+                { label: 'Sent → Opened', rate: openRate + '%', color: 'var(--arix-success)' },
+                { label: 'Opened → Clicked', rate: ctr + '%', color: 'var(--arix-warning)' },
                 {
                   label: 'Clicked → Replied',
                   rate: emailStats.clicked
                     ? ((emailStats.replied / emailStats.clicked) * 100).toFixed(1) + '%'
                     : '0%',
-                  color: '#a78bfa'
+                  color: 'var(--arix-accent-2)'
                 },
                 {
                   label: 'Bounce Rate',
                   rate: emailStats.sent
                     ? ((emailStats.bounced / emailStats.sent) * 100).toFixed(1) + '%'
                     : '0%',
-                  color: '#ef4444'
+                  color: 'var(--arix-danger)'
                 }
               ].map((s) => (
                 <div
@@ -721,8 +753,10 @@ export const ReportsPanel: React.FC = () => {
                         borderRadius: 6
                       }}
                     >
-                      <span style={{ color: '#e2e0ed' }}>{item.domain}</span>
-                      <span style={{ color: '#3b82f6', fontWeight: 600 }}>{item.count} views</span>
+                      <span style={{ color: 'var(--arix-text-primary)' }}>{item.domain}</span>
+                      <span style={{ color: 'var(--arix-info)', fontWeight: 600 }}>
+                        {item.count} views
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -768,8 +802,10 @@ export const ReportsPanel: React.FC = () => {
                         borderRadius: 6
                       }}
                     >
-                      <span style={{ color: '#e2e0ed' }}>{item.id}</span>
-                      <span style={{ color: '#10b981', fontWeight: 600 }}>Used {item.count}x</span>
+                      <span style={{ color: 'var(--arix-text-primary)' }}>{item.id}</span>
+                      <span style={{ color: 'var(--arix-success)', fontWeight: 600 }}>
+                        Used {item.count}x
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -830,7 +866,7 @@ export const ReportsPanel: React.FC = () => {
                           style={{
                             fontWeight: 600,
                             fontSize: 12,
-                            color: '#fff',
+                            color: 'var(--arix-text-primary)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap'

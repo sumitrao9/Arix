@@ -35,29 +35,8 @@ export const DiscoveryPanel: React.FC = () => {
       // @ts-ignore
       const res = await window.electron?.ipcRenderer.invoke('crawler:plan', { domain })
       setCrawlPlan(res)
-
-      const mockDiscovered = [
-        {
-          businessName: `Apex Software ${location || 'HQ'}`,
-          website: domain,
-          phone: '+1 555-0100',
-          rating: 4.5,
-          reviewCount: 24,
-          email: `info@${domain}`,
-          address: `100 Tech Way, ${location || 'US'}`
-        },
-        {
-          businessName: `Vertex Creative`,
-          website: domain,
-          phone: '+1 555-0101',
-          rating: 4.2,
-          reviewCount: 12,
-          email: `contact@${domain}`,
-          address: `200 Innovation Dr, ${location || 'US'}`
-        }
-      ]
-      setDiscoveredLeads(mockDiscovered)
-      setSelectedLeadIndices(mockDiscovered.map((_, i) => i))
+      setDiscoveredLeads([])
+      setSelectedLeadIndices([])
 
       setCrawlProgress({
         status: 'idle',
@@ -66,7 +45,8 @@ export const DiscoveryPanel: React.FC = () => {
           `Crawl planned successfully for domain: ${res.domain}`,
           `Source configured: ${source.toUpperCase()}`,
           `Filters: Min Rating ${minRating}★, Min Reviews ${minReviews}`,
-          `Found ${res.totalUrls} allowed URLs based on robots.txt and sitemaps.`
+          `Found ${res.totalUrls} allowed URLs based on robots.txt and sitemaps.`,
+          'Ready to execute. Click "Start Discovery Crawl" to begin.'
         ]
       })
     } catch (err: any) {
@@ -75,7 +55,7 @@ export const DiscoveryPanel: React.FC = () => {
     setIsLoading(false)
   }
 
-  const handleStartCrawl = () => {
+  const handleStartCrawl = async () => {
     if (!crawlPlan) return
     setCrawlProgress((prev) => ({
       ...prev,
@@ -84,41 +64,59 @@ export const DiscoveryPanel: React.FC = () => {
       logs: [...prev.logs, 'Initializing discovery crawler worker...', 'Starting page requests...']
     }))
 
-    let progress = 0
-    const interval = setInterval(() => {
-      progress += 25
-      if (progress >= 100) {
-        clearInterval(interval)
-        setCrawlProgress((prev) => ({
-          status: 'completed',
-          progress: 100,
-          logs: [
-            ...prev.logs,
-            `Successfully crawled page: ${crawlPlan.urls[0] || '/'}`,
-            `Scraped decision maker contact email: info@${crawlPlan.domain}`,
-            `Crawl completed. Found ${discoveredLeads.length} leads matching filters.`
-          ]
-        }))
+    try {
+      // @ts-ignore
+      const result = await window.electron?.ipcRenderer.invoke('crawler:crawl', {
+        plan: crawlPlan,
+        options: {
+          minRating: parseFloat(minRating),
+          minReviews: parseFloat(minReviews),
+          niche: niche || undefined,
+          location: location || undefined,
+          maxPages: crawlPlan.urls.length
+        }
+      })
+
+      setDiscoveredLeads(result.leads || [])
+      setSelectedLeadIndices((result.leads || []).map((_: any, i: number) => i))
+
+      setCrawlProgress((prev) => ({
+        status:
+          result.status === 'success'
+            ? 'completed'
+            : result.status === 'partial'
+              ? 'completed'
+              : 'failed',
+        progress: 100,
+        logs: [
+          ...prev.logs,
+          `Crawl completed. Status: ${result.status}`,
+          `URLs crawled: ${result.urlsCrawled}`,
+          `Leads found: ${result.leadsFound}`,
+          ...(result.error ? [`Errors: ${result.error}`] : [])
+        ]
+      }))
+
+      if (result.status === 'failed') {
+        toast.error('Crawl failed: ' + (result.error || 'Unknown error'))
       } else {
-        const nextUrlIndex = Math.min(Math.floor(progress / 25), crawlPlan.urls.length - 1)
-        const nextUrl = crawlPlan.urls[nextUrlIndex] || '/'
-        setCrawlProgress((prev) => ({
-          ...prev,
-          progress,
-          logs: [
-            ...prev.logs,
-            `Crawling page: ${nextUrl} (Status: 200 OK)`,
-            `Extracted metadata/JSON-LD for ${crawlPlan.domain}...`
-          ]
-        }))
+        toast.success(`Crawl complete! Found ${result.leadsFound} leads.`)
       }
-    }, 600)
+    } catch (err: any) {
+      setCrawlProgress((prev) => ({
+        ...prev,
+        status: 'failed',
+        progress: 100,
+        logs: [...prev.logs, `Error: ${err.message}`]
+      }))
+      toast.error('Crawl failed: ' + err.message)
+    }
   }
 
   const handleSaveDiscovered = async () => {
     const leadsToSave = discoveredLeads.filter((_, i) => selectedLeadIndices.includes(i))
     if (leadsToSave.length === 0) {
-      alert('No leads selected.')
+      toast.error('No leads selected.')
       return
     }
 
@@ -161,8 +159,8 @@ export const DiscoveryPanel: React.FC = () => {
         savedCount++
       }
 
-      alert(
-        `Successfully saved ${savedCount} leads to CRM database.${skippedCount > 0 ? ` Skipped ${skippedCount} duplicate(s).` : ''}`
+      toast.success(
+        `Saved ${savedCount} leads to CRM${skippedCount > 0 ? ` (skipped ${skippedCount} duplicate${skippedCount === 1 ? '' : 's'})` : ''}`
       )
       setDiscoveredLeads([])
       setSelectedLeadIndices([])
@@ -170,7 +168,7 @@ export const DiscoveryPanel: React.FC = () => {
       setDomain('')
     } catch (e: any) {
       console.error(e)
-      alert('Error saving leads: ' + e.message)
+      toast.error('Error saving leads: ' + e.message)
     }
   }
 
@@ -190,7 +188,8 @@ export const DiscoveryPanel: React.FC = () => {
         gap: 20,
         overflow: 'hidden',
         color: 'var(--arix-text-primary)',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
+        background:
+          'linear-gradient(to bottom, var(--arix-surface-tint) 0%, var(--arix-bg-2) 100%)',
         fontFamily: 'Inter, system-ui, sans-serif'
       }}
     >
@@ -201,7 +200,8 @@ export const DiscoveryPanel: React.FC = () => {
             fontSize: 22,
             fontWeight: 700,
             letterSpacing: '-0.5px',
-            background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)',
+            background:
+              'linear-gradient(90deg, var(--arix-text-primary) 0%, var(--arix-text-secondary) 100%)',
             WebkitBackgroundClip: 'text',
             WebkitTextFillColor: 'transparent'
           }}
@@ -260,7 +260,7 @@ export const DiscoveryPanel: React.FC = () => {
                   padding: '8px 12px',
                   borderRadius: 6,
                   background: 'rgba(0,0,0,0.3)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   border: '1px solid rgba(255,255,255,0.08)',
                   fontSize: 12,
                   outline: 'none'
@@ -287,7 +287,7 @@ export const DiscoveryPanel: React.FC = () => {
                   padding: '8px 12px',
                   borderRadius: 6,
                   background: 'rgba(0,0,0,0.3)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   border: '1px solid rgba(255,255,255,0.08)',
                   fontSize: 12,
                   outline: 'none'
@@ -311,7 +311,7 @@ export const DiscoveryPanel: React.FC = () => {
                     padding: '8px 12px',
                     borderRadius: 6,
                     background: 'rgba(0,0,0,0.2)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     border: '1px solid rgba(255,255,255,0.08)',
                     fontSize: 12,
                     outline: 'none'
@@ -333,7 +333,7 @@ export const DiscoveryPanel: React.FC = () => {
                     padding: '8px 12px',
                     borderRadius: 6,
                     background: 'rgba(0,0,0,0.2)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     border: '1px solid rgba(255,255,255,0.08)',
                     fontSize: 12,
                     outline: 'none'
@@ -378,7 +378,7 @@ export const DiscoveryPanel: React.FC = () => {
                       padding: 6,
                       borderRadius: 6,
                       background: 'rgba(0,0,0,0.3)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       border: '1px solid rgba(255,255,255,0.08)',
                       fontSize: 11
                     }}
@@ -402,7 +402,7 @@ export const DiscoveryPanel: React.FC = () => {
                       padding: 6,
                       borderRadius: 6,
                       background: 'rgba(0,0,0,0.3)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       border: '1px solid rgba(255,255,255,0.08)',
                       fontSize: 11,
                       outline: 'none'
@@ -440,7 +440,7 @@ export const DiscoveryPanel: React.FC = () => {
                 padding: '10px',
                 background: 'var(--arix-accent)',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 8,
                 cursor: isLoading ? 'not-allowed' : 'pointer',
                 fontSize: 12,
@@ -468,14 +468,16 @@ export const DiscoveryPanel: React.FC = () => {
               <div
                 style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
               >
-                <span style={{ fontWeight: 600, color: '#fff' }}>Planned Job Parameters</span>
+                <span style={{ fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                  Planned Job Parameters
+                </span>
                 <span
                   style={{
                     fontSize: 10,
                     padding: '2px 6px',
                     borderRadius: 4,
                     background: 'rgba(34,197,94,0.1)',
-                    color: '#22c55e',
+                    color: 'var(--arix-success)',
                     fontWeight: 600
                   }}
                 >
@@ -499,7 +501,7 @@ export const DiscoveryPanel: React.FC = () => {
                     padding: '8px',
                     background: 'var(--arix-accent)',
                     border: 'none',
-                    color: '#fff',
+                    color: 'var(--arix-on-accent)',
                     borderRadius: 6,
                     cursor: 'pointer',
                     fontSize: 11,
@@ -528,7 +530,14 @@ export const DiscoveryPanel: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#fff' }}>
+            <h3
+              style={{
+                margin: 0,
+                fontSize: 14,
+                fontWeight: 600,
+                color: 'var(--arix-text-primary)'
+              }}
+            >
               Discovered Results
             </h3>
             {discoveredLeads.length > 0 && crawlProgress.status === 'completed' && (
@@ -541,7 +550,7 @@ export const DiscoveryPanel: React.FC = () => {
                   padding: '6px 14px',
                   background: 'var(--arix-accent)',
                   border: 'none',
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   borderRadius: 6,
                   cursor: 'pointer',
                   fontSize: 12,
@@ -592,7 +601,7 @@ export const DiscoveryPanel: React.FC = () => {
                       marginBottom: 6
                     }}
                   >
-                    <span style={{ color: '#fff' }}>
+                    <span style={{ color: 'var(--arix-text-primary)' }}>
                       {crawlProgress.status === 'running' ? 'Crawling pages...' : 'Crawl Completed'}
                     </span>
                     <span style={{ color: 'var(--arix-text-secondary)' }}>
@@ -655,7 +664,9 @@ export const DiscoveryPanel: React.FC = () => {
                       style={{ cursor: 'pointer' }}
                     />
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>
+                      <div
+                        style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+                      >
                         {lead.businessName}
                       </div>
                       <div

@@ -35,7 +35,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
 
   const fetchTemplates = async () => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('scraper:template:list')
+      const result = await window.arix?.scraperTemplatesList()
       setTemplates(result || [])
     } catch (e: any) {
       console.error('Failed to fetch templates:', e)
@@ -49,7 +49,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this template? This cannot be undone.')) return
     try {
-      await (window as any).electron?.ipcRenderer.invoke('scraper:template:delete', { id })
+      await window.arix?.scraperTemplateDelete(id)
       setTemplates(templates.filter((t) => t.id !== id))
     } catch (e: any) {
       console.error('Failed to delete template:', e)
@@ -59,7 +59,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
   const handleSave = async () => {
     try {
       setIsLoading(true)
-      await (window as any).electron?.ipcRenderer.invoke('scraper:template:save', {
+      await window.arix?.scraperTemplateSave({
         name: editorTemplate.name || 'Unnamed Template',
         urlPattern: editorTemplate.urlPattern || '.*',
         selectors: editorTemplate.selectors || { container: 'body', fields: [] }
@@ -77,10 +77,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
   const handleApplyToTab = async () => {
     if (!selectedTemplate || !activeTabId) return
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('scraper:template:apply', {
-        tabId: activeTabId,
-        templateId: selectedTemplate.id
-      })
+      const result = await window.arix?.scraperTemplateApply(activeTabId, selectedTemplate.id)
       if (result?.length > 0) {
         const event = new CustomEvent('arix-scrape-results', { detail: result })
         window.dispatchEvent(event)
@@ -93,13 +90,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
   const handleAutoGenerate = async () => {
     if (!activeTabId) return
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke(
-        'scraper:template:generate',
-        {
-          tabId: activeTabId,
-          url: window.location.href
-        }
-      )
+      const result = await window.arix?.scraperTemplateGenerate(activeTabId, window.location.href)
       if (result) {
         setEditorTemplate(result)
         setShowEditor(true)
@@ -189,7 +180,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
                 background: 'var(--arix-accent)',
                 border: 'none',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 fontSize: 10,
                 cursor: 'pointer'
               }}
@@ -222,7 +213,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 11,
                 outline: 'none'
               }}
@@ -250,7 +241,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 11,
                 outline: 'none'
               }}
@@ -286,7 +277,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 11,
                 outline: 'none'
               }}
@@ -312,7 +303,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
                   background: 'var(--arix-accent)',
                   border: 'none',
                   borderRadius: 4,
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   fontSize: 9,
                   cursor: 'pointer'
                 }}
@@ -345,7 +336,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
                     background: 'rgba(0,0,0,0.2)',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontSize: 10,
                     outline: 'none'
                   }}
@@ -361,7 +352,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
                     background: 'rgba(0,0,0,0.2)',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontSize: 10,
                     outline: 'none'
                   }}
@@ -377,7 +368,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
                     background: 'rgba(0,0,0,0.2)',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontSize: 10,
                     outline: 'none'
                   }}
@@ -388,7 +379,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
                     padding: 2,
                     background: 'transparent',
                     border: 'none',
-                    color: '#ef4444',
+                    color: 'var(--arix-danger)',
                     cursor: 'pointer'
                   }}
                 >
@@ -451,7 +442,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
               background: 'var(--arix-accent)',
               border: 'none',
               borderRadius: 4,
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               fontSize: 10,
               cursor: 'pointer',
               display: 'flex',
@@ -511,7 +502,9 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
                   marginBottom: 4
                 }}
               >
-                <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>{t.name}</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                  {t.name}
+                </div>
                 <div style={{ display: 'flex', gap: 4 }}>
                   <button
                     onClick={(e) => {
@@ -522,7 +515,7 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
                       padding: 2,
                       background: 'transparent',
                       border: 'none',
-                      color: '#ef4444',
+                      color: 'var(--arix-danger)',
                       cursor: 'pointer'
                     }}
                   >
@@ -559,11 +552,11 @@ export const ScraperTemplates: React.FC<ScraperTemplatesProps> = ({ activeTabId 
               width: '100%',
               padding: '8px',
               background: activeTabId
-                ? 'linear-gradient(135deg, #22c55e, #16a34a)'
+                ? 'linear-gradient(135deg, var(--arix-success), #16a34a)'
                 : 'rgba(255,255,255,0.05)',
               border: 'none',
               borderRadius: 6,
-              color: activeTabId ? '#fff' : 'var(--arix-text-secondary)',
+              color: activeTabId ? 'var(--arix-on-accent)' : 'var(--arix-text-secondary)',
               fontSize: 10,
               fontWeight: 600,
               cursor: activeTabId ? 'pointer' : 'not-allowed'

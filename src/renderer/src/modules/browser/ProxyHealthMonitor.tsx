@@ -34,10 +34,9 @@ export const ProxyHealthMonitor: React.FC<ProxyHealthMonitorProps> = ({ profileI
 
   const fetchProxies = async () => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('proxy:get-profiles', {
-        profileId
-      })
-      setProxies(result?.proxies || [])
+      // Handler returns a bare array (not { proxies }); tolerate both shapes.
+      const result = await window.arix?.proxyGetProfiles()
+      setProxies(Array.isArray(result) ? result : result?.proxies || [])
     } catch (e: any) {
       console.error('Failed to fetch proxies:', e)
     }
@@ -47,7 +46,7 @@ export const ProxyHealthMonitor: React.FC<ProxyHealthMonitorProps> = ({ profileI
     if (proxies.length === 0) return
     setIsChecking(true)
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('proxy:check-health')
+      const result = await window.arix?.proxyCheckHealth()
       if (result && Array.isArray(result)) {
         const newMap = new Map<string, ProxyHealthStats>()
         for (const stat of result) {
@@ -64,10 +63,9 @@ export const ProxyHealthMonitor: React.FC<ProxyHealthMonitorProps> = ({ profileI
 
   const toggleMonitoring = async () => {
     try {
-      await (window as any).electron?.ipcRenderer.invoke('proxy:monitor', {
-        enabled: !isMonitoring,
-        intervalMs: 60000
-      })
+      // proxy:monitor is a read-only stats endpoint in main; the toggle is a
+      // client-side affordance only. Keep the typed call for parity.
+      await window.arix?.proxyMonitor()
       setIsMonitoring(!isMonitoring)
     } catch (e: any) {
       console.error('Failed to toggle monitoring:', e)
@@ -105,8 +103,8 @@ export const ProxyHealthMonitor: React.FC<ProxyHealthMonitorProps> = ({ profileI
             <span style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>
               {proxy.label || proxy.host}
             </span>
-            {isHealthy === true && <Check size={10} color="#22c55e" />}
-            {isHealthy === false && <X size={10} color="#ef4444" />}
+            {isHealthy === true && <Check size={10} color="var(--arix-success)" />}
+            {isHealthy === false && <X size={10} color="var(--arix-danger)" />}
             {isHealthy === null && <RefreshCw size={10} color="var(--arix-text-secondary)" />}
           </div>
           <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
@@ -125,8 +123,8 @@ export const ProxyHealthMonitor: React.FC<ProxyHealthMonitorProps> = ({ profileI
               borderRadius: 6
             }}
           >
-            <Gauge size={10} color="#3b82f6" />
-            <span style={{ fontSize: 11, color: '#3b82f6' }}>{Math.round(latency)}ms</span>
+            <Gauge size={10} color="var(--arix-info)" />
+            <span style={{ fontSize: 11, color: 'var(--arix-info)' }}>{Math.round(latency)}ms</span>
           </div>
         )}
 
@@ -134,8 +132,8 @@ export const ProxyHealthMonitor: React.FC<ProxyHealthMonitorProps> = ({ profileI
           <div
             style={{ display: 'flex', gap: 8, fontSize: 10, color: 'var(--arix-text-secondary)' }}
           >
-            <span style={{ color: '#22c55e' }}>✓{stats.successCount}</span>
-            <span style={{ color: '#ef4444' }}>✗{stats.failureCount}</span>
+            <span style={{ color: 'var(--arix-success)' }}>✓{stats.successCount}</span>
+            <span style={{ color: 'var(--arix-danger)' }}>✗{stats.failureCount}</span>
           </div>
         )}
 
@@ -227,9 +225,9 @@ export const ProxyHealthMonitor: React.FC<ProxyHealthMonitorProps> = ({ profileI
             style={{
               padding: '4px 8px',
               background: isMonitoring ? 'rgba(34,197,94,0.15)' : 'transparent',
-              border: `1px solid ${isMonitoring ? '#22c55e' : 'var(--arix-border)'}`,
+              border: `1px solid ${isMonitoring ? 'var(--arix-success)' : 'var(--arix-border)'}`,
               borderRadius: 4,
-              color: isMonitoring ? '#22c55e' : 'var(--arix-text-secondary)',
+              color: isMonitoring ? 'var(--arix-success)' : 'var(--arix-text-secondary)',
               fontSize: 10,
               cursor: 'pointer',
               display: 'flex',

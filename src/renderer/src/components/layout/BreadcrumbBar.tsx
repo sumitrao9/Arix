@@ -106,7 +106,7 @@ export const BreadcrumbBar: React.FC<BreadcrumbBarProps> = ({ items, searchQuery
                 background: 'rgba(255,255,255,0.04)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 10,
                 outline: 'none',
                 marginBottom: 4
@@ -127,7 +127,7 @@ export const BreadcrumbBar: React.FC<BreadcrumbBarProps> = ({ items, searchQuery
                   alignItems: 'center',
                   gap: 6,
                   fontSize: 10,
-                  color: '#fff'
+                  color: 'var(--arix-text-primary)'
                 }}
                 onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.04)')}
                 onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}

@@ -167,7 +167,7 @@ export const LeadRoutingPanel: React.FC = () => {
           background: 'var(--arix-bg)'
         }}
       >
-        <AlertTriangle size={48} color="#ef4444" />
+        <AlertTriangle size={48} color="var(--arix-danger)" />
         <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>Failed to Load Routing Data</h3>
         <p
           style={{
@@ -321,7 +321,7 @@ export const LeadRoutingPanel: React.FC = () => {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <CheckCircle size={14} color="#22c55e" />
+                  <CheckCircle size={14} color="var(--arix-success)" />
                   <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
                     Active Rules
                   </span>
@@ -342,7 +342,7 @@ export const LeadRoutingPanel: React.FC = () => {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Users size={14} color="#3b82f6" />
+                  <Users size={14} color="var(--arix-info)" />
                   <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
                     Assignments Today
                   </span>
@@ -405,9 +405,9 @@ export const LeadRoutingPanel: React.FC = () => {
                         }}
                       >
                         {rule.active ? (
-                          <CheckCircle size={16} color="#22c55e" />
+                          <CheckCircle size={16} color="var(--arix-success)" />
                         ) : (
-                          <AlertTriangle size={16} color="#f59e0b" />
+                          <AlertTriangle size={16} color="var(--arix-warning)" />
                         )}
                       </button>
                       <div style={{ flex: 1, minWidth: 0 }}>
@@ -445,7 +445,7 @@ export const LeadRoutingPanel: React.FC = () => {
                       style={{
                         background: 'transparent',
                         border: 'none',
-                        color: '#ef4444',
+                        color: 'var(--arix-danger)',
                         cursor: 'pointer',
                         padding: 4,
                         borderRadius: 4,

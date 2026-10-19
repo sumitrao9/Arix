@@ -52,7 +52,7 @@ export const FavoriteFolders: React.FC<FavoriteFoldersProps> = ({ onSelect }) =>
             cursor: 'pointer',
             background: 'rgba(59,130,238,0.15)',
             border: '1px solid rgba(59,130,238,0.3)',
-            color: '#3b82f6'
+            color: 'var(--arix-accent)'
           }}
         >
           <Plus size={10} style={{ marginRight: 4 }} /> Add folder
@@ -113,7 +113,7 @@ export const FavoriteFolders: React.FC<FavoriteFoldersProps> = ({ onSelect }) =>
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid var(--arix-border)',
               borderRadius: 4,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 10,
               outline: 'none',
               marginBottom: 4
@@ -129,7 +129,7 @@ export const FavoriteFolders: React.FC<FavoriteFoldersProps> = ({ onSelect }) =>
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid var(--arix-border)',
               borderRadius: 4,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 10,
               outline: 'none',
               marginBottom: 6
@@ -143,9 +143,9 @@ export const FavoriteFolders: React.FC<FavoriteFoldersProps> = ({ onSelect }) =>
                 borderRadius: 4,
                 fontSize: 9,
                 cursor: 'pointer',
-                background: '#3b82f6',
+                background: 'var(--arix-accent)',
                 border: 'none',
-                color: '#fff'
+                color: 'var(--arix-on-accent)'
               }}
             >
               Add
@@ -185,13 +185,13 @@ export const FavoriteFolders: React.FC<FavoriteFoldersProps> = ({ onSelect }) =>
           onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.03)')}
           onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--arix-bg-surface)')}
         >
-          <Star size={10} color="#fbbf24" />
-          <Folder size={10} color="#6b7280" />
+          <Star size={10} color="var(--arix-warning)" />
+          <Folder size={10} color="var(--arix-text-secondary)" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div
               style={{
                 fontSize: 11,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap'

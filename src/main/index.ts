@@ -17,10 +17,10 @@ if (!gotTheLock) {
 
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import Store from 'electron-store'
 import icon from '../../resources/icon.png?asset'
 import { TabManager } from './tab-manager'
 import { setupIpcHandlers } from './ipc-handlers'
+import { setupSystemControlHandlers } from './ipc/system-control-handlers'
 import { WorkspaceManager } from './workspace-manager'
 import { SessionManager } from './session-manager'
 import { PluginRegistry } from './plugin-registry'
@@ -33,16 +33,15 @@ import { autoUpdater } from 'electron-updater'
 import { db } from './db/client'
 import { leads, emailAccounts, crmSyncQueue } from './db/schema'
 import { eq } from 'drizzle-orm'
+import log from 'electron-log'
+import { initializeBackend } from './backend/init'
+import { setupShutdownHandlers } from './backend/shutdown'
+import { watchSystemAccent } from './services/system-accent'
 
 let mainWindowRef: BrowserWindow | null = null
 
-// Initialize electron-dl
-// const electronDl = require('electron-dl');
-// if (electronDl.default) electronDl.default();
-// else if (typeof electronDl === 'function') electronDl();
-
-const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
-const store = new StoreClass()
+// Shared store instance from the backend infrastructure (single source of truth)
+import { store } from './backend/store'
 
 // Fix GPU shader cache access errors on Windows (disk_cache permission denied)
 app.commandLine.appendSwitch('disable-gpu-shader-disk-cache')
@@ -124,6 +123,11 @@ function createWindow(): void {
   })
 
   mainWindowRef = mainWindow
+
+  // Mirror the OS accent / light-dark mode into the renderer for as long as
+  // this window lives.
+  const stopAccentWatch = watchSystemAccent(() => mainWindowRef)
+  mainWindow.on('closed', stopAccentWatch)
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
@@ -274,6 +278,15 @@ app.whenReady().then(() => {
     tabManager = new TabManager(mainWindow, sessionManager)
     // setupIpcHandlers is called after window creation since tabManager requires a window
     setupIpcHandlers({ tabManager, workspaceManager, sessionManager, db, store, pluginRegistry })
+    setupSystemControlHandlers()
+    setupShutdownHandlers()
+    initializeBackend()
+      .then(() => {
+        log.info('Backend initialization complete')
+      })
+      .catch((err) => {
+        log.error('Backend initialization failed:', err)
+      })
 
     // Handle proxy login authentication
     app.on('login', (event, webContents, _request, authInfo, callback) => {
@@ -298,243 +311,245 @@ app.whenReady().then(() => {
       const queue = new JobQueue()
       // @ts-ignore
       global.jobQueue = queue
-      Promise.all([import('./services/enricher'), import('./services/automation')]).then(
-        ([{ enrichLeadData }, { AutomationService }]) => {
-          // Register lead:enrich task
-          queue.registerHandler('lead:enrich', async (payload: { leadId: string }) => {
-            console.log(`[Queue Worker] Processing lead enrichment for: ${payload.leadId}`)
-            await enrichLeadData(payload.leadId)
-            // Trigger automated next-step scoring/outreach check
-            await AutomationService.handleLeadEnriched(payload.leadId, queue)
-          })
+      Promise.all([
+        import('./services/enricher'),
+        import('./services/automation-engine'),
+        import('./services/automation')
+      ]).then(([{ enrichLeadData }, { automationEngine }, { AutomationService }]) => {
+        // Register lead:enrich task
+        queue.registerHandler('lead:enrich', async (payload: { leadId: string }) => {
+          console.log(`[Queue Worker] Processing lead enrichment for: ${payload.leadId}`)
+          await enrichLeadData(payload.leadId)
+          // Trigger automated next-step scoring/outreach check via unified engine
+          await automationEngine.onLeadEnriched(payload.leadId, queue)
+        })
 
-          // Register lead:outreach task (legacy single-shot, backwards-compatible)
-          queue.registerHandler(
-            'lead:outreach',
-            async (payload: { leadId: string; accountId: string; to: string }) => {
-              console.log(`[Queue Worker] Processing lead outreach for: ${payload.leadId}`)
-              await AutomationService.executeOutreachTask(payload)
-            }
-          )
+        // Register lead:outreach task (legacy single-shot, backwards-compatible)
+        queue.registerHandler(
+          'lead:outreach',
+          async (payload: { leadId: string; accountId: string; to: string }) => {
+            console.log(`[Queue Worker] Processing lead outreach for: ${payload.leadId}`)
+            await automationEngine.startDripSequence(payload.leadId, payload.accountId, queue)
+          }
+        )
 
-          // Register lead:outreach:drip task (3-touch drip sequence handler)
-          queue.registerHandler(
-            'lead:outreach:drip',
-            async (payload: {
-              leadId: string
-              accountId: string
-              to: string | null
-              touchIndex: number
-            }) => {
-              console.log(
-                `[Queue Worker] Processing drip touch ${payload.touchIndex + 1}/3 for lead: ${payload.leadId}`
-              )
-              await AutomationService.executeDripTouch(payload)
-            }
-          )
+        // Register lead:outreach:drip task (3-touch drip sequence handler)
+        queue.registerHandler(
+          'lead:outreach:drip',
+          async (payload: {
+            leadId: string
+            accountId: string
+            to: string | null
+            touchIndex: number
+          }) => {
+            console.log(
+              `[Queue Worker] Processing drip touch ${payload.touchIndex + 1}/3 for lead: ${payload.leadId}`
+            )
+            await AutomationService.executeDripTouch(payload)
+          }
+        )
 
-          // Register lead:scrape task
-          queue.registerHandler('lead:scrape', async (payload: { leadId: string; url: string }) => {
-            console.log(`[Queue Worker] Scraping website for lead: ${payload.leadId}`)
+        // Register lead:scrape task
+        queue.registerHandler('lead:scrape', async (payload: { leadId: string; url: string }) => {
+          console.log(`[Queue Worker] Scraping website for lead: ${payload.leadId}`)
+          const { ScraperService } = await import('./services/scraper')
+          await ScraperService.scrapeWebsite(payload.url)
+          await ScraperService.enrichLead(payload.leadId)
+        })
+
+        // Register lead:crawl task
+        queue.registerHandler('lead:crawl', async (payload: { domain: string }) => {
+          console.log(`[Queue Worker] Crawling domain: ${payload.domain}`)
+          const { executeDomainCrawl } = await import('./services/crawler')
+          await executeDomainCrawl(payload.domain)
+        })
+
+        // Register automation:pipeline task (scrape → enrich → email → follow-up)
+        queue.registerHandler(
+          'automation:pipeline',
+          async (payload: { domain?: string; leadId?: string }) => {
+            console.log(`[Queue Worker] Running automation pipeline`)
             const { ScraperService } = await import('./services/scraper')
-            await ScraperService.scrapeWebsite(payload.url)
-            await ScraperService.enrichLead(payload.leadId)
-          })
+            const { EmailService } = await import('./services/email')
+            const { createSequence } = await import('./services/email-sequences')
 
-          // Register lead:crawl task
-          queue.registerHandler('lead:crawl', async (payload: { domain: string }) => {
-            console.log(`[Queue Worker] Crawling domain: ${payload.domain}`)
-            const { executeDomainCrawl } = await import('./services/crawler')
-            await executeDomainCrawl(payload.domain)
-          })
+            if (payload.domain) {
+              await ScraperService.scrapeWebsite(payload.domain)
+            }
 
-          // Register automation:pipeline task (scrape → enrich → email → follow-up)
-          queue.registerHandler(
-            'automation:pipeline',
-            async (payload: { domain?: string; leadId?: string }) => {
-              console.log(`[Queue Worker] Running automation pipeline`)
-              const { ScraperService } = await import('./services/scraper')
-              const { EmailService } = await import('./services/email')
-              const { createSequence } = await import('./services/email-sequences')
+            if (payload.leadId) {
+              const lead = (await db.select().from(leads).where(eq(leads.id, payload.leadId)))[0]
+              if (lead && lead.email) {
+                const activeAccount = await db
+                  .select()
+                  .from(emailAccounts)
+                  .where(eq(emailAccounts.status, 'active'))
+                  .limit(1)
+                if (activeAccount.length) {
+                  const account = activeAccount[0]
+                  const { MailEngine } = await import('./services/mail-engine')
+                  const engine = new MailEngine()
 
-              if (payload.domain) {
-                await ScraperService.scrapeWebsite(payload.domain)
-              }
+                  const result = await engine.send(account.id, {
+                    to: lead.email,
+                    subject: `Following up on our connection`,
+                    body: `Hi,\n\nI wanted to reach out regarding ${lead.businessName}. I believe there's a strong opportunity to work together.\n\nWould you be open to a brief conversation?\n\nBest regards`,
+                    leadId: payload.leadId
+                  })
 
-              if (payload.leadId) {
-                const lead = (await db.select().from(leads).where(eq(leads.id, payload.leadId)))[0]
-                if (lead && lead.email) {
-                  const activeAccount = await db
-                    .select()
-                    .from(emailAccounts)
-                    .where(eq(emailAccounts.status, 'active'))
-                    .limit(1)
-                  if (activeAccount.length) {
-                    const account = activeAccount[0]
-                    const { MailEngine } = await import('./services/mail-engine')
-                    const engine = new MailEngine()
-
-                    const result = await engine.send(account.id, {
-                      to: lead.email,
-                      subject: `Following up on our connection`,
-                      body: `Hi,\n\nI wanted to reach out regarding ${lead.businessName}. I believe there's a strong opportunity to work together.\n\nWould you be open to a brief conversation?\n\nBest regards`,
-                      leadId: payload.leadId
-                    })
-
-                    if (result.ok) {
-                      await db
-                        .update(leads)
-                        .set({ status: 'Contacted', updatedAt: Date.now() })
-                        .where(eq(leads.id, payload.leadId))
-                    }
-
-                    await createSequence({
-                      leadId: payload.leadId,
-                      accountId: account.id,
-                      name: 'Follow-up Sequence',
-                      steps: [
-                        {
-                          type: 'email',
-                          delay: 0,
-                          subject: 'Following up',
-                          body: 'Just checking in...'
-                        },
-                        { type: 'wait', delay: 3, delayUnit: 'days' },
-                        {
-                          type: 'email',
-                          delay: 0,
-                          subject: 'Second follow-up',
-                          body: 'Still interested?'
-                        },
-                        { type: 'wait', delay: 7, delayUnit: 'days' },
-                        { type: 'email', delay: 0, subject: 'Final check-in', body: 'Last note...' }
-                      ]
-                    })
+                  if (result.ok) {
+                    await db
+                      .update(leads)
+                      .set({ status: 'Contacted', updatedAt: Date.now() })
+                      .where(eq(leads.id, payload.leadId))
                   }
+
+                  await createSequence({
+                    leadId: payload.leadId,
+                    accountId: account.id,
+                    name: 'Follow-up Sequence',
+                    steps: [
+                      {
+                        type: 'email',
+                        delay: 0,
+                        subject: 'Following up',
+                        body: 'Just checking in...'
+                      },
+                      { type: 'wait', delay: 3, delayUnit: 'days' },
+                      {
+                        type: 'email',
+                        delay: 0,
+                        subject: 'Second follow-up',
+                        body: 'Still interested?'
+                      },
+                      { type: 'wait', delay: 7, delayUnit: 'days' },
+                      { type: 'email', delay: 0, subject: 'Final check-in', body: 'Last note...' }
+                    ]
+                  })
                 }
               }
             }
-          )
+          }
+        )
 
-          // Register automation:checkReplies task (reply detection & sentiment)
-          queue.registerHandler('automation:checkReplies', async () => {
-            console.log('[Queue Worker] Checking for prospect replies')
-            const { checkReplySentiments } = await import('./services/automation-extension')
-            const results = await checkReplySentiments()
-            console.log(`[Queue Worker] Processed ${results.length} replies`)
-          })
+        // Register automation:checkReplies task (reply detection & sentiment)
+        queue.registerHandler('automation:checkReplies', async () => {
+          console.log('[Queue Worker] Checking for prospect replies')
+          const { checkReplySentiments } = await import('./services/automation-extension')
+          const results = await checkReplySentiments()
+          console.log(`[Queue Worker] Processed ${results.length} replies`)
+        })
 
-          // Register automation:syncCRM task
-          queue.registerHandler('automation:syncCRM', async () => {
-            console.log('[Queue Worker] Syncing leads to CRM')
-            const { syncLeadToCRM } = await import('./services/automation-extension')
-            const unsynced = await db
-              .select()
-              .from(crmSyncQueue)
-              .where(eq(crmSyncQueue.status, 'queued'))
-              .limit(10)
-            for (const item of unsynced) {
-              await syncLeadToCRM(item.leadId, item.crmType as any)
+        // Register automation:syncCRM task
+        queue.registerHandler('automation:syncCRM', async () => {
+          console.log('[Queue Worker] Syncing leads to CRM')
+          const { syncLeadToCRM } = await import('./services/automation-extension')
+          const unsynced = await db
+            .select()
+            .from(crmSyncQueue)
+            .where(eq(crmSyncQueue.status, 'queued'))
+            .limit(10)
+          for (const item of unsynced) {
+            await syncLeadToCRM(item.leadId, item.crmType as any)
+          }
+        })
+
+        // Register automation:checkReputation task
+        queue.registerHandler(
+          'automation:checkReputation',
+          async (payload: { domain?: string }) => {
+            console.log('[Queue Worker] Checking domain reputation')
+            const { checkDomainReputation } = await import('./services/automation-extension')
+            const domains = payload.domain
+              ? [payload.domain]
+              : (
+                  await db
+                    .select({ website: leads.website })
+                    .from(leads)
+                    .where(eq(leads.status, 'Contacted'))
+                ).map((d: any) => d.website)
+            for (const d of domains) {
+              if (d) await checkDomainReputation(d)
+            }
+          }
+        )
+
+        queue.start()
+        console.log('Background JobQueue started and registered automation event pipeline')
+
+        // Schedule automation monitoring (reply checks, CRM sync, reputation)
+        Promise.all([import('./services/automation-extension')]).then(
+          ([{ scheduleAutomationMonitoring }]) => {
+            scheduleAutomationMonitoring(queue).catch(console.error)
+            console.log('[Automation] Scheduled monitoring tasks (replies, CRM sync, reputation)')
+          }
+        )
+
+        // Start background IMAP reply synchronization loop
+        Promise.all([
+          import('./services/mail-engine'),
+          import('./services/email-account-manager'),
+          import('./services/imap-daemon')
+        ]).then(([{ MailEngine }, { EmailAccountManager }, { ImapIdleDaemon }]) => {
+          const mailEngine = new MailEngine({ accountManager: new EmailAccountManager() })
+          global.mailEngine = mailEngine
+
+          const idleDaemon = new ImapIdleDaemon()
+          global.imapIdleDaemon = idleDaemon
+          idleDaemon.start().catch(console.error)
+
+          idleDaemon.on('messages:received', (evt: any) => {
+            console.log(`[IMAP Daemon] New messages from ${evt.email}`)
+            if (mainWindowRef && !mainWindowRef.isDestroyed()) {
+              mainWindowRef.webContents.send('email:new-messages', evt)
             }
           })
 
-          // Register automation:checkReputation task
+          mailEngine.on('message:received', (msg: any) => {
+            console.log(`[MailEngine] New message received from ${msg.fromAddr}`)
+          })
+
+          // Sync immediately on startup
+          mailEngine.syncAll().catch(console.error)
+          // Run sync cycle every 5 minutes as fallback
+          setInterval(
+            () => {
+              console.log('[Background IMAP] Running periodic reply sync check...')
+              mailEngine.syncAll().catch(console.error)
+            },
+            5 * 60 * 1000
+          )
+
+          // Register send retry handler with JobQueue
           queue.registerHandler(
-            'automation:checkReputation',
-            async (payload: { domain?: string }) => {
-              console.log('[Queue Worker] Checking domain reputation')
-              const { checkDomainReputation } = await import('./services/automation-extension')
-              const domains = payload.domain
-                ? [payload.domain]
-                : (
-                    await db
-                      .select({ website: leads.website })
-                      .from(leads)
-                      .where(eq(leads.status, 'Contacted'))
-                  ).map((d: any) => d.website)
-              for (const d of domains) {
-                if (d) await checkDomainReputation(d)
-              }
+            'email:send:retry',
+            async (payload: { accountId: string; mail: any }) => {
+              console.log(`[Queue Worker] Retrying email send to ${payload.mail.to}`)
+              await mailEngine.send(payload.accountId, payload.mail)
             }
           )
 
-          queue.start()
-          console.log('Background JobQueue started and registered automation event pipeline')
-
-          // Schedule automation monitoring (reply checks, CRM sync, reputation)
-          Promise.all([import('./services/automation-extension')]).then(
-            ([{ scheduleAutomationMonitoring }]) => {
-              scheduleAutomationMonitoring(queue).catch(console.error)
-              console.log('[Automation] Scheduled monitoring tasks (replies, CRM sync, reputation)')
+          // On send failure, queue for retry
+          mailEngine.on('send:failed', (info: { accountId: string; mail: any }) => {
+            const sendQueue = global.jobQueue
+            if (sendQueue) {
+              sendQueue
+                .enqueue({
+                  type: 'email:send:retry',
+                  payload: { accountId: info.accountId, mail: info.mail },
+                  maxAttempts: 3,
+                  runAt: Date.now() + 60000
+                })
+                .catch(() => {})
             }
-          )
-
-          // Start background IMAP reply synchronization loop
-          Promise.all([
-            import('./services/mail-engine'),
-            import('./services/email-account-manager'),
-            import('./services/imap-daemon')
-          ]).then(([{ MailEngine }, { EmailAccountManager }, { ImapIdleDaemon }]) => {
-            const mailEngine = new MailEngine({ accountManager: new EmailAccountManager() })
-            global.mailEngine = mailEngine
-
-            const idleDaemon = new ImapIdleDaemon()
-            global.imapIdleDaemon = idleDaemon
-            idleDaemon.start().catch(console.error)
-
-            idleDaemon.on('messages:received', (evt: any) => {
-              console.log(`[IMAP Daemon] New messages from ${evt.email}`)
-              if (mainWindowRef && !mainWindowRef.isDestroyed()) {
-                mainWindowRef.webContents.send('email:new-messages', evt)
-              }
-            })
-
-            mailEngine.on('message:received', (msg: any) => {
-              console.log(`[MailEngine] New message received from ${msg.fromAddr}`)
-            })
-
-            // Sync immediately on startup
-            mailEngine.syncAll().catch(console.error)
-            // Run sync cycle every 5 minutes as fallback
-            setInterval(
-              () => {
-                console.log('[Background IMAP] Running periodic reply sync check...')
-                mailEngine.syncAll().catch(console.error)
-              },
-              5 * 60 * 1000
-            )
-
-            // Register send retry handler with JobQueue
-            queue.registerHandler(
-              'email:send:retry',
-              async (payload: { accountId: string; mail: any }) => {
-                console.log(`[Queue Worker] Retrying email send to ${payload.mail.to}`)
-                await mailEngine.send(payload.accountId, payload.mail)
-              }
-            )
-
-            // On send failure, queue for retry
-            mailEngine.on('send:failed', (info: { accountId: string; mail: any }) => {
-              const sendQueue = global.jobQueue
-              if (sendQueue) {
-                sendQueue
-                  .enqueue({
-                    type: 'email:send:retry',
-                    payload: { accountId: info.accountId, mail: info.mail },
-                    maxAttempts: 3,
-                    runAt: Date.now() + 60000
-                  })
-                  .catch(() => {})
-              }
-            })
           })
+        })
 
-          // Start auto-backup service
-          import('./services/backup').then(({ BackupService }) => {
-            BackupService.startScheduler()
-          })
-        }
-      )
+        // Start auto-backup service
+        import('./services/backup').then(({ BackupService }) => {
+          BackupService.startScheduler()
+        })
+      })
     })
 
     // Handle window controls

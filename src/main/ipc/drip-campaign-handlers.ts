@@ -30,7 +30,8 @@ export function setupDripCampaignHandlers() {
     'drip:enroll',
     'drip:unenroll',
     'drip:getEnrolled',
-    'drip:stats'
+    'drip:stats',
+    'campaigns:list'
   ]
 
   for (const ch of ALL_CHANNELS) {
@@ -118,10 +119,30 @@ export function setupDripCampaignHandlers() {
     }
   })
 
-  ipcMain.handle('drip:getEnrolled', async (_, { campaignId }) => {
+  ipcMain.handle('drip:getEnrolled', async (_, { campaignId } = {}) => {
     try {
-      const enrollments = getCampaignEnrollments(campaignId)
+      const enrollments = await getCampaignEnrollments(campaignId)
       return { success: true, enrollments }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
+  // Campaigns a given lead is enrolled in, flattened for the Client 360 view.
+  ipcMain.handle('campaigns:list', async (_, { leadId } = {}) => {
+    try {
+      const enrollments = getEnrollments(undefined, leadId)
+      const campaigns = enrollments.map((e) => {
+        const campaign = getDripCampaign(e.campaignId)
+        return {
+          id: e.campaignId,
+          name: campaign?.name || 'Unknown campaign',
+          status: e.status,
+          type: 'drip',
+          createdAt: e.enrolledAt
+        }
+      })
+      return { success: true, campaigns }
     } catch (err: any) {
       return { success: false, error: err.message }
     }

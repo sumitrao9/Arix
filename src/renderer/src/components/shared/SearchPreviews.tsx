@@ -6,6 +6,7 @@ interface SearchPreviewsProps {
   onNavigate?: (resultId: string) => void
 }
 
+/* eslint-disable no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues to visually distinguish result types at a glance */
 const TYPE_ICONS: Record<string, React.ReactNode> = {
   leads: <Users size={14} color="#3b82f6" />,
   emails: <Mail size={14} color="#22c55e" />,
@@ -19,6 +20,7 @@ const TYPE_ICONS: Record<string, React.ReactNode> = {
   links: <Link size={14} color="#06b6d4" />,
   code: <Code size={14} color="#22c55e" />
 }
+/* eslint-enable no-restricted-syntax */
 
 export const SearchPreviews: React.FC<SearchPreviewsProps> = ({ onNavigate }) => {
   const { searchPreviews, addSearchPreview } = useGlobalSearchStore()
@@ -71,8 +73,15 @@ export const SearchPreviews: React.FC<SearchPreviewsProps> = ({ onNavigate }) =>
           onMouseLeave={(e) => (e.currentTarget.style.background = 'var(--arix-bg-surface)')}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-            <span>{TYPE_ICONS[preview.type] || <FileText size={14} color="#6b7280" />}</span>
-            <span style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>{preview.title}</span>
+            <span>
+              {TYPE_ICONS[preview.type] || (
+                // eslint-disable-next-line no-restricted-syntax -- matches fixed multi-hue palette above
+                <FileText size={14} color="#6b7280" />
+              )}
+            </span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+              {preview.title}
+            </span>
           </div>
           <div
             style={{

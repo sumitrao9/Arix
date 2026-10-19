@@ -129,4 +129,26 @@ export function setupHealthHandlers() {
       return { success: false, error: err.message }
     }
   })
+
+  ipcMain.handle('health:checkMultipleLeads', async (_, { leadIds }) => {
+    try {
+      const leadsTable = await import('../db/schema').then((m) => m.leads)
+      const { db } = await import('../db/client')
+      const { eq } = await import('drizzle-orm')
+
+      const results: any[] = []
+      for (const id of leadIds || []) {
+        const lead = (await db.select().from(leadsTable).where(eq(leadsTable.id, id)))[0]
+        if (!lead || !lead.website) {
+          results.push({ leadId: id, success: false, error: 'No website found' })
+          continue
+        }
+        const report = await checkDomainHealth(lead.website)
+        results.push({ leadId: id, success: true, report })
+      }
+      return { success: true, results }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
 }

@@ -117,26 +117,26 @@ export const EmailTrackingPanel: React.FC = () => {
   const getEventIcon = (type: TrackingEvent['type']) => {
     switch (type) {
       case 'open':
-        return <Eye size={14} color="#10b981" />
+        return <Eye size={14} color="var(--arix-success)" />
       case 'click':
-        return <MousePointerClick size={14} color="#3b82f6" />
+        return <MousePointerClick size={14} color="var(--arix-info)" />
       case 'reply':
-        return <Mail size={14} color="#f59e0b" />
+        return <Mail size={14} color="var(--arix-warning)" />
       case 'bounce':
-        return <TrendingUp size={14} color="#ef4444" />
+        return <TrendingUp size={14} color="var(--arix-danger)" />
     }
   }
 
   const getEventColor = (type: TrackingEvent['type']) => {
     switch (type) {
       case 'open':
-        return '#10b981'
+        return 'var(--arix-success)'
       case 'click':
-        return '#3b82f6'
+        return 'var(--arix-info)'
       case 'reply':
-        return '#f59e0b'
+        return 'var(--arix-warning)'
       case 'bounce':
-        return '#ef4444'
+        return 'var(--arix-danger)'
     }
   }
 
@@ -162,14 +162,14 @@ export const EmailTrackingPanel: React.FC = () => {
           fontFamily: 'var(--arix-font-sans)'
         }}
       >
-        <p style={{ color: '#ef4444', marginBottom: 12 }}>{error}</p>
+        <p style={{ color: 'var(--arix-danger)', marginBottom: 12 }}>{error}</p>
         <button
           onClick={handleRefresh}
           style={{
             padding: '8px 16px',
             background: 'var(--arix-accent)',
             border: 'none',
-            color: '#fff',
+            color: 'var(--arix-on-accent)',
             borderRadius: 8,
             cursor: 'pointer',
             fontSize: 12,
@@ -233,7 +233,8 @@ export const EmailTrackingPanel: React.FC = () => {
               fontSize: 22,
               fontWeight: 700,
               letterSpacing: '-0.5px',
-              background: 'linear-gradient(90deg, #fff 0%, #a09cbb 100%)',
+              background:
+                'linear-gradient(90deg, var(--arix-text-primary) 0%, var(--arix-text-secondary) 100%)',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent'
             }}
@@ -262,7 +263,7 @@ export const EmailTrackingPanel: React.FC = () => {
             padding: '8px 16px',
             background: 'rgba(30, 26, 47, 0.6)',
             border: '1px solid rgba(255,255,255,0.08)',
-            color: '#fff',
+            color: 'var(--arix-text-primary)',
             borderRadius: 8,
             cursor: 'pointer',
             fontSize: 12,
@@ -303,46 +304,74 @@ export const EmailTrackingPanel: React.FC = () => {
           >
             <PanelCard gap={8}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Mail size={18} color="#6366f1" />
+                <Mail size={18} color="var(--arix-accent)" />
                 <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
                   Total Tracked
                 </span>
               </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#fff', marginTop: 4 }}>
+              <div
+                style={{
+                  fontSize: 28,
+                  fontWeight: 800,
+                  color: 'var(--arix-text-primary)',
+                  marginTop: 4
+                }}
+              >
                 {stats?.totalTracked || 0}
               </div>
             </PanelCard>
 
             <PanelCard gap={8}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Eye size={18} color="#10b981" />
+                <Eye size={18} color="var(--arix-success)" />
                 <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>Open Rate</span>
               </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#fff', marginTop: 4 }}>
+              <div
+                style={{
+                  fontSize: 28,
+                  fontWeight: 800,
+                  color: 'var(--arix-text-primary)',
+                  marginTop: 4
+                }}
+              >
                 {stats?.openRate || 0}%
               </div>
             </PanelCard>
 
             <PanelCard gap={8}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <MousePointerClick size={18} color="#3b82f6" />
+                <MousePointerClick size={18} color="var(--arix-info)" />
                 <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
                   Click Rate
                 </span>
               </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#fff', marginTop: 4 }}>
+              <div
+                style={{
+                  fontSize: 28,
+                  fontWeight: 800,
+                  color: 'var(--arix-text-primary)',
+                  marginTop: 4
+                }}
+              >
                 {stats?.clickRate || 0}%
               </div>
             </PanelCard>
 
             <PanelCard gap={8}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <TrendingUp size={18} color="#f59e0b" />
+                <TrendingUp size={18} color="var(--arix-warning)" />
                 <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
                   Reply Rate
                 </span>
               </div>
-              <div style={{ fontSize: 28, fontWeight: 800, color: '#fff', marginTop: 4 }}>
+              <div
+                style={{
+                  fontSize: 28,
+                  fontWeight: 800,
+                  color: 'var(--arix-text-primary)',
+                  marginTop: 4
+                }}
+              >
                 {stats?.replyRate || 0}%
               </div>
             </PanelCard>
@@ -371,9 +400,9 @@ export const EmailTrackingPanel: React.FC = () => {
                   replyRate: 'Reply Rate'
                 }
                 const colors: Record<string, string> = {
-                  openRate: '#10b981',
-                  clickRate: '#3b82f6',
-                  replyRate: '#f59e0b'
+                  openRate: 'var(--arix-success)',
+                  clickRate: 'var(--arix-info)',
+                  replyRate: 'var(--arix-warning)'
                 }
                 return (
                   <div key={metric} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -386,7 +415,9 @@ export const EmailTrackingPanel: React.FC = () => {
                       }}
                     >
                       <span>{labels[metric]}</span>
-                      <span style={{ fontWeight: 600, color: '#fff' }}>{value}%</span>
+                      <span style={{ fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                        {value}%
+                      </span>
                     </div>
                     <div
                       style={{
@@ -443,7 +474,7 @@ export const EmailTrackingPanel: React.FC = () => {
                   padding: '6px 12px',
                   background: 'rgba(99, 102, 241, 0.15)',
                   border: '1px solid rgba(99, 102, 241, 0.3)',
-                  color: '#a5b4fc',
+                  color: 'var(--arix-accent-2)',
                   borderRadius: 6,
                   cursor: 'pointer',
                   fontSize: 11,
@@ -505,7 +536,7 @@ export const EmailTrackingPanel: React.FC = () => {
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div
                         style={{
-                          color: '#e2e0ed',
+                          color: 'var(--arix-text-primary)',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
                           whiteSpace: 'nowrap',

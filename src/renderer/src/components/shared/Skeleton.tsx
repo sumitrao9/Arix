@@ -4,36 +4,45 @@ interface SkeletonProps {
   width?: string | number
   height?: string | number
   style?: React.CSSProperties
+  className?: string
 }
 
-export const SkeletonRow: React.FC<SkeletonProps> = ({ width = '100%', height = 16, style }) => {
+export const SkeletonRow: React.FC<SkeletonProps> = ({
+  width = '100%',
+  height = 16,
+  style,
+  className
+}) => {
   return (
     <div
+      className={`arix-skeleton ${className || ''}`}
       style={{
         width,
         height,
-        borderRadius: 4,
+        borderRadius: 'var(--arix-radius-sm)',
         marginBottom: 8,
-        background:
-          'linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%)',
-        backgroundSize: '200% 100%',
-        animation: 'arix-shimmer 1.5s infinite',
         ...style
       }}
     />
   )
 }
 
-export const SkeletonCard: React.FC<SkeletonProps> = ({ width = '100%', height = 120, style }) => {
+export const SkeletonCard: React.FC<SkeletonProps> = ({
+  width = '100%',
+  height = 120,
+  style,
+  className
+}) => {
   return (
     <div
+      className={`arix-inner-border ${className || ''}`}
       style={{
         width,
         height,
-        borderRadius: 12,
+        borderRadius: 'var(--arix-radius)',
         padding: 16,
-        background: 'rgba(255,255,255,0.02)',
-        border: '1px solid rgba(255,255,255,0.05)',
+        background: 'var(--arix-surface-solid)',
+        border: '1px solid var(--arix-border)',
         display: 'flex',
         flexDirection: 'column',
         gap: 12,
@@ -47,14 +56,21 @@ export const SkeletonCard: React.FC<SkeletonProps> = ({ width = '100%', height =
   )
 }
 
-export const SkeletonRows: React.FC<{ count?: number; height?: number }> = ({
+export const SkeletonRows: React.FC<{ count?: number; height?: number; stagger?: boolean }> = ({
   count = 5,
-  height = 16
+  height = 16,
+  stagger = false
 }) => {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
       {Array.from({ length: count }).map((_, i) => (
-        <SkeletonRow key={i} height={height} width={i % 2 === 0 ? '90%' : '100%'} />
+        <div
+          key={i}
+          className={stagger ? 'arix-stagger' : ''}
+          style={stagger ? { animationDelay: `${i * 60}ms` } : undefined}
+        >
+          <SkeletonRow height={height} width={i % 2 === 0 ? '90%' : '100%'} />
+        </div>
       ))}
     </div>
   )

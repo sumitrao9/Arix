@@ -55,6 +55,27 @@ const TOUR_STEPS: TourStep[] = [
       'Extend Arix with custom plugins. Build and load plugins to automate your workflow.',
     targetSelector: '[data-tour="plugins"]',
     position: 'left'
+  },
+  {
+    id: 'rbac',
+    title: 'Roles & Permissions',
+    description: 'Manage team access with granular roles. Assign permissions per domain.',
+    targetSelector: '[data-tour="rbac"]',
+    position: 'right'
+  },
+  {
+    id: 'tickets',
+    title: 'Support Tickets',
+    description: 'Track client support requests with priorities, assignees, and statuses.',
+    targetSelector: '[data-tour="tickets"]',
+    position: 'right'
+  },
+  {
+    id: 'activity',
+    title: 'Activity Timeline',
+    description: 'Unified chronological feed across all modules. Never miss an event.',
+    targetSelector: '[data-tour="activity"]',
+    position: 'bottom'
   }
 ]
 

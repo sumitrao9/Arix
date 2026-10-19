@@ -39,25 +39,37 @@ const NODE_TYPES = [
     type: 'trigger',
     label: 'Trigger',
     icon: Zap,
-    color: '#f59e0b',
+    color: 'var(--arix-warning)',
     subtitle: 'New Lead Discovered'
   },
   {
     type: 'condition',
     label: 'Condition',
     icon: GitBranch,
-    color: '#8b5cf6',
+    color: 'var(--arix-accent)',
     subtitle: 'Score >= 70'
   },
-  { type: 'action', label: 'Action', icon: CheckSquare, color: '#10b981', subtitle: 'Enrich Lead' },
+  {
+    type: 'action',
+    label: 'Action',
+    icon: CheckSquare,
+    color: 'var(--arix-success)',
+    subtitle: 'Enrich Lead'
+  },
   {
     type: 'email',
     label: 'Send Email',
     icon: Mail,
-    color: '#3b82f6',
+    color: 'var(--arix-info)',
     subtitle: 'Outreach Template A'
   },
-  { type: 'delay', label: 'Wait', icon: Clock, color: '#64748b', subtitle: 'Delay: 2 days' }
+  {
+    type: 'delay',
+    label: 'Wait',
+    icon: Clock,
+    color: 'var(--arix-text-secondary)',
+    subtitle: 'Delay: 2 days'
+  }
 ]
 
 const INITIAL_NODES: WorkflowNode[] = [
@@ -67,7 +79,7 @@ const INITIAL_NODES: WorkflowNode[] = [
     title: 'New Lead Discovered',
     subtitle: 'Source: Google Maps',
     position: { x: 60, y: 40 },
-    color: '#f59e0b'
+    color: 'var(--arix-warning)'
   },
   {
     id: 'n2',
@@ -75,7 +87,7 @@ const INITIAL_NODES: WorkflowNode[] = [
     title: 'High Score?',
     subtitle: 'Enrichment Score ≥ 70',
     position: { x: 60, y: 160 },
-    color: '#8b5cf6'
+    color: 'var(--arix-accent)'
   },
   {
     id: 'n3',
@@ -83,7 +95,7 @@ const INITIAL_NODES: WorkflowNode[] = [
     title: 'Send Cold Email',
     subtitle: 'Template: Outreach v3',
     position: { x: 60, y: 280 },
-    color: '#3b82f6'
+    color: 'var(--arix-info)'
   },
   {
     id: 'n4',
@@ -91,7 +103,7 @@ const INITIAL_NODES: WorkflowNode[] = [
     title: 'Wait 2 Days',
     subtitle: 'Smart delay buffer',
     position: { x: 60, y: 400 },
-    color: '#64748b'
+    color: 'var(--arix-text-secondary)'
   },
   {
     id: 'n5',
@@ -99,7 +111,7 @@ const INITIAL_NODES: WorkflowNode[] = [
     title: 'Mark Lead Active',
     subtitle: 'Update CRM status',
     position: { x: 60, y: 510 },
-    color: '#10b981'
+    color: 'var(--arix-success)'
   }
 ]
 
@@ -344,7 +356,7 @@ export const AutomationsPanel: React.FC = () => {
         gap: 14,
         overflow: 'hidden',
         color: 'var(--arix-text-primary)',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)'
+        background: 'linear-gradient(to bottom, var(--arix-surface-tint) 0%, var(--arix-bg-2) 100%)'
       }}
     >
       {/* Header */}
@@ -383,7 +395,7 @@ export const AutomationsPanel: React.FC = () => {
               padding: '8px 14px',
               background: 'rgba(255,255,255,0.06)',
               border: '1px solid var(--arix-border)',
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12
@@ -398,9 +410,9 @@ export const AutomationsPanel: React.FC = () => {
               alignItems: 'center',
               gap: 8,
               padding: '8px 18px',
-              background: workflowActive ? '#ef4444' : 'var(--arix-accent)',
+              background: workflowActive ? 'var(--arix-danger)' : 'var(--arix-accent)',
               border: 'none',
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 13,
@@ -448,7 +460,7 @@ export const AutomationsPanel: React.FC = () => {
                   borderRadius: 8,
                   border: `1px solid ${nt.color}33`,
                   background: `${nt.color}15`,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   cursor: 'pointer',
                   fontSize: 12
                 }}
@@ -514,7 +526,7 @@ export const AutomationsPanel: React.FC = () => {
                     strokeDasharray={workflowActive ? undefined : '6 4'}
                   />
                   {workflowActive && (
-                    <circle r="4" fill="#6366f1">
+                    <circle r="4" fill="var(--arix-accent)">
                       <animateMotion
                         dur="1.5s"
                         repeatCount="indefinite"
@@ -574,7 +586,7 @@ export const AutomationsPanel: React.FC = () => {
                     style={{
                       fontSize: 12,
                       fontWeight: 600,
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap'
@@ -607,7 +619,7 @@ export const AutomationsPanel: React.FC = () => {
                       borderRadius: 5,
                       border: 'none',
                       background: 'rgba(239,68,68,0.2)',
-                      color: '#ef4444',
+                      color: 'var(--arix-danger)',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
@@ -629,7 +641,7 @@ export const AutomationsPanel: React.FC = () => {
                     height: 9,
                     borderRadius: '50%',
                     background: node.color,
-                    border: '2px solid #0d0a1b'
+                    border: '2px solid var(--arix-bg-2)'
                   }}
                 />
               </div>
@@ -649,7 +661,7 @@ export const AutomationsPanel: React.FC = () => {
                 padding: '2px 6px',
                 borderRadius: 4,
                 background: workflowActive ? 'rgba(34,197,94,0.1)' : 'rgba(255,255,255,0.08)',
-                color: workflowActive ? '#22c55e' : 'var(--arix-text-secondary)',
+                color: workflowActive ? 'var(--arix-success)' : 'var(--arix-text-secondary)',
                 fontWeight: 700
               }}
             >
@@ -660,13 +672,13 @@ export const AutomationsPanel: React.FC = () => {
             style={{
               flex: 1,
               overflowY: 'auto',
-              background: '#000',
+              background: 'var(--arix-bg)',
               border: '1px solid rgba(255,255,255,0.06)',
               borderRadius: 8,
               padding: 10,
               fontFamily: 'Consolas, monospace',
               fontSize: 10,
-              color: '#34d399',
+              color: 'var(--arix-success)',
               display: 'flex',
               flexDirection: 'column',
               gap: 5
@@ -696,7 +708,7 @@ export const AutomationsPanel: React.FC = () => {
                   gap: 6,
                   fontSize: 10,
                   fontWeight: 700,
-                  color: '#f87171'
+                  color: 'var(--arix-danger)'
                 }}
               >
                 <AlertTriangle size={12} /> FAILED AUTOMATIONS ({failedJobs.length})
@@ -731,7 +743,9 @@ export const AutomationsPanel: React.FC = () => {
                         maxWidth: 160
                       }}
                     >
-                      <div style={{ fontWeight: 600, color: '#fff' }}>{job.leadName}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                        {job.leadName}
+                      </div>
                       <div style={{ color: 'var(--arix-text-secondary)', fontSize: 9 }}>
                         {job.error}
                       </div>
@@ -743,7 +757,7 @@ export const AutomationsPanel: React.FC = () => {
                         padding: '3px 6px',
                         background: 'var(--arix-accent)',
                         border: 'none',
-                        color: '#fff',
+                        color: 'var(--arix-on-accent)',
                         borderRadius: 4,
                         cursor: 'pointer',
                         display: 'flex',
@@ -798,10 +812,22 @@ export const AutomationsPanel: React.FC = () => {
               </button>
             </div>
             {[
-              { label: 'Nodes', value: nodes.length, color: '#fff' },
-              { label: 'Connections', value: connections.length, color: '#a5b4fc' },
-              { label: 'Runs Today', value: workflowActive ? 3 : 0, color: '#34d399' },
-              { label: 'Leads Processed', value: workflowActive ? 14 : 0, color: '#f59e0b' }
+              { label: 'Nodes', value: nodes.length, color: 'var(--arix-text-primary)' },
+              {
+                label: 'Connections',
+                value: connections.length,
+                color: 'var(--arix-accent-2)'
+              },
+              {
+                label: 'Runs Today',
+                value: workflowActive ? 3 : 0,
+                color: 'var(--arix-success)'
+              },
+              {
+                label: 'Leads Processed',
+                value: workflowActive ? 14 : 0,
+                color: 'var(--arix-warning)'
+              }
             ].map((s) => (
               <div
                 key={s.label}
@@ -838,7 +864,7 @@ export const AutomationsPanel: React.FC = () => {
           <div
             style={{
               width: 520,
-              background: '#14112e',
+              background: 'var(--arix-elevated-solid)',
               border: '1px solid var(--arix-border)',
               borderRadius: 16,
               boxShadow: '0 24px 48px rgba(0,0,0,0.6)',
@@ -858,7 +884,14 @@ export const AutomationsPanel: React.FC = () => {
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Layers size={16} color="var(--arix-accent)" />
-                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#fff' }}>
+                <h3
+                  style={{
+                    margin: 0,
+                    fontSize: 15,
+                    fontWeight: 700,
+                    color: 'var(--arix-text-primary)'
+                  }}
+                >
                   Fuzzy Merge Lead Profiles
                 </h3>
               </div>
@@ -895,7 +928,13 @@ export const AutomationsPanel: React.FC = () => {
                   <span style={{ fontSize: 9, color: 'var(--arix-accent)', fontWeight: 700 }}>
                     RECORD A (KEEP)
                   </span>
-                  <h4 style={{ margin: '4px 0 8px', fontSize: 13, color: '#fff' }}>
+                  <h4
+                    style={{
+                      margin: '4px 0 8px',
+                      fontSize: 13,
+                      color: 'var(--arix-text-primary)'
+                    }}
+                  >
                     Acme Corp Ltd
                   </h4>
                   <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -914,10 +953,18 @@ export const AutomationsPanel: React.FC = () => {
                     padding: 12
                   }}
                 >
-                  <span style={{ fontSize: 9, color: '#ef4444', fontWeight: 700 }}>
+                  <span style={{ fontSize: 9, color: 'var(--arix-danger)', fontWeight: 700 }}>
                     RECORD B (MERGE)
                   </span>
-                  <h4 style={{ margin: '4px 0 8px', fontSize: 13, color: '#fff' }}>Acme Corp</h4>
+                  <h4
+                    style={{
+                      margin: '4px 0 8px',
+                      fontSize: 13,
+                      color: 'var(--arix-text-primary)'
+                    }}
+                  >
+                    Acme Corp
+                  </h4>
                   <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
                     <div>🌐 website: www.acme.com</div>
                     <div>📞 phone: -</div>
@@ -934,7 +981,7 @@ export const AutomationsPanel: React.FC = () => {
                   padding: 12
                 }}
               >
-                <span style={{ fontSize: 10, fontWeight: 700, color: '#10b981' }}>
+                <span style={{ fontSize: 10, fontWeight: 700, color: 'var(--arix-success)' }}>
                   ✓ MERGED TARGET PREVIEW
                 </span>
                 <div
@@ -944,7 +991,7 @@ export const AutomationsPanel: React.FC = () => {
                     gap: 8,
                     fontSize: 11,
                     marginTop: 6,
-                    color: '#e2e0ed'
+                    color: 'var(--arix-text-primary)'
                   }}
                 >
                   <div>Name: Acme Corp Ltd</div>
@@ -985,7 +1032,7 @@ export const AutomationsPanel: React.FC = () => {
                   padding: '6px 16px',
                   background: 'var(--arix-accent)',
                   border: 'none',
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   borderRadius: 6,
                   cursor: 'pointer',
                   fontSize: 12,

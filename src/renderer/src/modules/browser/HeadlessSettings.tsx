@@ -64,9 +64,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
 
   const loadProfiles = async () => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('headless:get-profiles', {
-        profileId
-      })
+      const result = await window.arix?.headlessGetProfiles()
       setProfiles(result || [])
     } catch (e: any) {
       console.error('Failed to load profiles:', e)
@@ -75,9 +73,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
 
   const loadActiveTabs = async () => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('headless:get-tabs', {
-        profileId
-      })
+      const result = await window.arix?.headlessGetTabs()
       setActiveTabs(result || [])
     } catch (e: any) {
       console.error('Failed to load tabs:', e)
@@ -105,10 +101,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
     if (!selectedProfile) return
     setIsLoading(true)
     try {
-      await (window as any).electron?.ipcRenderer.invoke('headless:save-profile', {
-        profileId,
-        profile: selectedProfile
-      })
+      await window.arix?.headlessSaveProfile(selectedProfile)
       await loadProfiles()
       setSelectedProfile(null)
     } catch (e: any) {
@@ -120,10 +113,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
 
   const launchHeadless = async (profile: HeadlessProfile, url: string) => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('headless:create-tab', {
-        profileId: profile.id,
-        url
-      })
+      await window.arix?.headlessCreateTab(url, profile.id)
       await loadActiveTabs()
     } catch (e: any) {
       console.error('Failed to launch headless tab:', e)
@@ -132,7 +122,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
 
   const closeTab = async (tabId: string) => {
     try {
-      await (window as any).electron?.ipcRenderer.invoke('headless:close-tab', { tabId })
+      await window.arix?.headlessCloseTab(tabId)
       await loadActiveTabs()
     } catch (e: any) {
       console.error('Failed to close tab:', e)
@@ -141,9 +131,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
 
   const captureScreenshot = async (tabId: string) => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('headless:screenshot', {
-        tabId
-      })
+      const result = await window.arix?.headlessScreenshot({ tabId })
       if (result.path) {
         const link = document.createElement('a')
         link.href = `file://${result.path}`
@@ -157,10 +145,8 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
 
   const runScrape = async (tabId: string, url: string) => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('headless:scrape', {
-        tabId,
-        url
-      })
+      // Handler opens its own throwaway tab; it ignores the passed tabId.
+      const result = await window.arix?.headlessScrape(url)
       const event = new CustomEvent('arix-headless-results', { detail: result })
       window.dispatchEvent(event)
     } catch (e: any) {
@@ -206,7 +192,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 11,
                 outline: 'none'
               }}
@@ -236,7 +222,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
                   background: 'rgba(0,0,0,0.3)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 4,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 11,
                   outline: 'none'
                 }}
@@ -256,7 +242,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
                   background: 'rgba(0,0,0,0.3)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 4,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 11,
                   outline: 'none'
                 }}
@@ -286,7 +272,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 10,
                 outline: 'none'
               }}
@@ -303,7 +289,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
               background: 'rgba(0,0,0,0.3)',
               border: '1px solid var(--arix-border)',
               borderRadius: 4,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 11,
               outline: 'none'
             }}
@@ -319,7 +305,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
               background: 'rgba(0,0,0,0.3)',
               border: '1px solid var(--arix-border)',
               borderRadius: 4,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 11,
               outline: 'none'
             }}
@@ -351,7 +337,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
               background: 'var(--arix-accent)',
               border: 'none',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               fontSize: 11,
               fontWeight: 600,
               cursor: 'pointer',
@@ -398,7 +384,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 6,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 10,
                 cursor: 'pointer',
                 display: 'flex',
@@ -433,7 +419,9 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
                   borderRadius: 6
                 }}
               >
-                <span style={{ fontSize: 10, color: '#fff', flex: 1 }}>{tabId}</span>
+                <span style={{ fontSize: 10, color: 'var(--arix-text-primary)', flex: 1 }}>
+                  {tabId}
+                </span>
                 <button
                   onClick={() => captureScreenshot(tabId)}
                   style={{
@@ -453,9 +441,9 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
                   style={{
                     padding: 4,
                     background: 'transparent',
-                    border: '1px solid #ef4444',
+                    border: '1px solid var(--arix-danger)',
                     borderRadius: 4,
-                    color: '#ef4444',
+                    color: 'var(--arix-danger)',
                     cursor: 'pointer',
                     fontSize: 9
                   }}
@@ -492,7 +480,11 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
                     marginBottom: 6
                   }}
                 >
-                  <span style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>{p.name}</span>
+                  <span
+                    style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+                  >
+                    {p.name}
+                  </span>
                   <button
                     onClick={() => setSelectedProfile(p)}
                     style={{
@@ -520,7 +512,7 @@ export const HeadlessSettings: React.FC<HeadlessSettingsProps> = ({ profileId })
                     background: 'rgba(0,0,0,0.3)',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontSize: 10,
                     outline: 'none'
                   }}

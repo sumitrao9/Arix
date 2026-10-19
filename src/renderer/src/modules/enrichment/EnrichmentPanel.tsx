@@ -16,6 +16,9 @@ export const EnrichmentPanel: React.FC = () => {
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null)
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([])
   const [isEnriching, setIsEnriching] = useState(false)
+  const [isGeneratingAI, setIsGeneratingAI] = useState(false)
+  const [aiOpeners, setAiOpeners] = useState<any[]>([])
+  const [aiEnabled, setAiEnabled] = useState(false)
 
   const loadLeads = async () => {
     try {
@@ -32,6 +35,11 @@ export const EnrichmentPanel: React.FC = () => {
 
   useEffect(() => {
     loadLeads()
+    // @ts-ignore
+    window.electron?.ipcRenderer
+      .invoke('ai:isEnabled')
+      .then((res: any) => setAiEnabled(!!res?.enabled))
+      .catch(() => {})
   }, [])
 
   const handleEnrichSingle = async (id: string) => {
@@ -376,6 +384,63 @@ export const EnrichmentPanel: React.FC = () => {
                   )}
                   {isEnriching ? 'Enriching...' : 'Enrich Profile'}
                 </button>
+                <button
+                  onClick={async () => {
+                    if (!selectedLead) return
+                    setIsGeneratingAI(true)
+                    try {
+                      // @ts-ignore
+                      const enabled = await window.electron?.ipcRenderer.invoke('ai:isEnabled')
+                      setAiEnabled(!!enabled?.enabled)
+                      // @ts-ignore
+                      const res = await window.electron?.ipcRenderer.invoke(
+                        'ai:personalizeOpeners',
+                        {
+                          leadId: selectedLead.id,
+                          options: { tone: 'professional', length: 'medium', focus: 'opportunity' }
+                        }
+                      )
+                      if (res?.success && res.result) {
+                        setAiOpeners(
+                          res.result.openers.map((o: string, i: number) => ({
+                            opener: o,
+                            subject: res.result.subjectLines[i] || '',
+                            aiUsed: res.result.aiUsed
+                          }))
+                        )
+                      }
+                    } catch (e: any) {
+                      toast.error('AI personalization failed: ' + e.message)
+                    } finally {
+                      setIsGeneratingAI(false)
+                    }
+                  }}
+                  disabled={isGeneratingAI}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '8px 16px',
+                    background: 'var(--arix-bg-surface)',
+                    border: '1px solid var(--arix-border)',
+                    color: '#fff',
+                    borderRadius: 8,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 500
+                  }}
+                >
+                  {isGeneratingAI ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Sparkles size={14} />
+                  )}
+                  {isGeneratingAI
+                    ? 'Generating...'
+                    : aiEnabled
+                      ? 'AI Openers'
+                      : 'AI Openers (No API Key)'}
+                </button>
               </div>
 
               <hr
@@ -398,6 +463,199 @@ export const EnrichmentPanel: React.FC = () => {
                   <ScoreGauge score={selectedLead.enrichmentScore} />
                 </div>
               </div>
+
+              {/* Enrichment Provider Chain */}
+              <div
+                style={{
+                  background: 'var(--arix-bg-surface)',
+                  padding: 16,
+                  borderRadius: 8,
+                  border: '1px solid var(--arix-border)'
+                }}
+              >
+                <h4
+                  style={{
+                    margin: '0 0 12px 0',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: 'var(--arix-text-secondary)'
+                  }}
+                >
+                  Enrichment Provider Chain
+                </h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  {[
+                    {
+                      name: 'Internal Analysis',
+                      status: 'active',
+                      description: 'Website, tech stack, business analysis'
+                    },
+                    {
+                      name: 'DNS Lookup',
+                      status: 'active',
+                      description: 'MX records, email validation'
+                    },
+                    {
+                      name: 'Deep Scan',
+                      status: 'active',
+                      description: 'Opportunity detection, decision makers'
+                    },
+                    {
+                      name: 'AI Openers',
+                      status: aiEnabled ? 'active' : 'configured',
+                      description: aiEnabled
+                        ? 'Personalized outreach via your configured AI key'
+                        : 'Add an OpenAI/OpenRouter key in Settings to enable'
+                    }
+                  ].map((provider, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '8px 12px',
+                        background: 'var(--arix-bg)',
+                        borderRadius: 6,
+                        border: '1px solid var(--arix-border)'
+                      }}
+                    >
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>
+                          {provider.name}
+                        </div>
+                        <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                          {provider.description}
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 600,
+                          padding: '2px 8px',
+                          borderRadius: 4,
+                          background:
+                            provider.status === 'active'
+                              ? 'rgba(34,197,94,0.15)'
+                              : 'rgba(255,255,255,0.06)',
+                          color:
+                            provider.status === 'active'
+                              ? 'var(--arix-success)'
+                              : 'var(--arix-text-secondary)',
+                          border: `1px solid ${
+                            provider.status === 'active'
+                              ? 'rgba(34,197,94,0.3)'
+                              : 'rgba(255,255,255,0.08)'
+                          }`
+                        }}
+                      >
+                        {provider.status === 'active' ? 'Active' : 'BYOK'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <p
+                  style={{ margin: '8px 0 0 0', fontSize: 10, color: 'var(--arix-text-secondary)' }}
+                >
+                  Internal providers run automatically. External providers require API keys in
+                  Settings.
+                </p>
+              </div>
+
+              {/* AI Personalization Openers */}
+              {aiOpeners.length > 0 && (
+                <div
+                  style={{
+                    background: 'var(--arix-bg-surface)',
+                    padding: 16,
+                    borderRadius: 8,
+                    border: '1px solid var(--arix-border)'
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 12
+                    }}
+                  >
+                    <h4
+                      style={{
+                        margin: 0,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: 'var(--arix-text-secondary)'
+                      }}
+                    >
+                      AI-Personalized Openers
+                    </h4>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        padding: '2px 8px',
+                        borderRadius: 4,
+                        background: aiOpeners[0]?.aiUsed
+                          ? 'rgba(99,102,241,0.15)'
+                          : 'rgba(255,255,255,0.06)',
+                        color: aiOpeners[0]?.aiUsed ? '#6366f1' : 'var(--arix-text-secondary)',
+                        border: `1px solid ${aiOpeners[0]?.aiUsed ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.08)'}`
+                      }}
+                    >
+                      {aiOpeners[0]?.aiUsed ? 'AI Generated' : 'Template Fallback'}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {aiOpeners.map((item, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          padding: 12,
+                          background: 'var(--arix-bg)',
+                          borderRadius: 6,
+                          border: '1px solid var(--arix-border)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 6
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 600,
+                            color: 'var(--arix-text-secondary)'
+                          }}
+                        >
+                          Subject: {item.subject}
+                        </div>
+                        <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5 }}>
+                          {item.opener}
+                        </div>
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(
+                              `Subject: ${item.subject}\n\n${item.opener}`
+                            )
+                            toast.success('Copied to clipboard')
+                          }}
+                          style={{
+                            alignSelf: 'flex-end',
+                            padding: '4px 10px',
+                            background: 'rgba(255,255,255,0.06)',
+                            border: '1px solid rgba(255,255,255,0.08)',
+                            color: 'var(--arix-text-secondary)',
+                            borderRadius: 4,
+                            cursor: 'pointer',
+                            fontSize: 10
+                          }}
+                        >
+                          Copy
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Data Table */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>

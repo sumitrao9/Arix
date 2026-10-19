@@ -87,7 +87,7 @@ export const ActionHistory: React.FC = () => {
                 width: 6,
                 height: 6,
                 borderRadius: '50%',
-                background: entry.reversible ? '#10b981' : '#a09cbb',
+                background: entry.reversible ? 'var(--arix-success)' : '#a09cbb',
                 flexShrink: 0
               }}
             />

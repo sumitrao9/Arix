@@ -115,7 +115,7 @@ export function setupMeetingHandlers(container: any, db: any) {
   ipcMain.handle('meeting:upcomingActions', async () => {
     try {
       const { getUpcomingActions } = await import('../../services/meeting-notes')
-      const actions = getUpcomingActions()
+      const actions = await getUpcomingActions()
       return { success: true, actions }
     } catch (err: any) {
       return { success: false, error: err.message }
@@ -125,7 +125,7 @@ export function setupMeetingHandlers(container: any, db: any) {
   ipcMain.handle('meeting:overdueActions', async () => {
     try {
       const { getOverdueActions } = await import('../../services/meeting-notes')
-      const actions = getOverdueActions()
+      const actions = await getOverdueActions()
       return { success: true, actions }
     } catch (err: any) {
       return { success: false, error: err.message }
@@ -145,7 +145,7 @@ export function setupMeetingHandlers(container: any, db: any) {
   ipcMain.handle('meeting:upcoming', async () => {
     try {
       const { getUpcomingActions } = await import('../../services/meeting-notes')
-      const meetings = getUpcomingActions()
+      const meetings = await getUpcomingActions()
       return { success: true, meetings }
     } catch (err: any) {
       return { success: false, error: err.message }

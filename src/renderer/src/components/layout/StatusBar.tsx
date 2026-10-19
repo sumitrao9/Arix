@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   GitBranch,
   Cloud,
@@ -16,6 +16,8 @@ import {
   Activity
 } from 'lucide-react'
 import { useSyncStore } from '../../stores/sync.store'
+import { useStatsStore } from '../../stores/stats.store'
+import { useTranslation } from '../../i18n'
 
 interface StatusBarProps {
   rightPanelOpen: boolean
@@ -33,12 +35,12 @@ const itemStyle: React.CSSProperties = {
   cursor: 'pointer',
   height: '100%',
   color: 'var(--arix-text-secondary)',
-  transition: 'background 0.2s'
+  transition: 'all 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
 }
 
 const activeItemStyle: React.CSSProperties = {
   ...itemStyle,
-  background: 'rgba(255,255,255,0.1)',
+  background: 'var(--arix-hover-strong)',
   color: 'var(--arix-text-primary)'
 }
 
@@ -49,10 +51,11 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onToggleBottomPanel
 }) => {
   const { status, lastSyncAt, pendingChanges, isOnline, triggerSync } = useSyncStore()
+  const { t } = useTranslation()
   const [time, setTime] = useState(new Date().toLocaleTimeString())
   const [showDetails, setShowDetails] = useState(false)
-  const [queueSize, setQueueSize] = useState(0)
-  const [stats, setStats] = useState({ leads: 0, sentToday: 0, unread: 0 })
+  const overview = useStatsStore((s) => s.overview)
+  const refreshStats = useStatsStore((s) => s.refresh)
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -61,37 +64,11 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     return () => clearInterval(timer)
   }, [])
 
-  const fetchStats = useCallback(async () => {
-    try {
-      const [leadsList, jobsList, threadsList] = await Promise.all([
-        (window as any).electron?.ipcRenderer.invoke('leads:list'),
-        (window as any).electron?.ipcRenderer.invoke('jobs:list'),
-        (window as any).electron?.ipcRenderer.invoke('threads:list')
-      ])
-
-      const todayStr = new Date().toISOString().slice(0, 10)
-      const sentTodayCount = (jobsList || []).filter((j: any) => {
-        if (j.jobType !== 'send_email' || j.status !== 'completed') return false
-        const jobDate = new Date(j.runAt || j.updatedAt).toISOString().slice(0, 10)
-        return jobDate === todayStr
-      }).length
-
-      setQueueSize(
-        (jobsList || []).filter((j: any) => j.status === 'queued' || j.status === 'running').length
-      )
-      setStats({
-        leads: (leadsList || []).length,
-        sentToday: sentTodayCount,
-        unread: (threadsList || []).filter((t: any) => !t.read).length
-      })
-    } catch {}
-  }, [])
-
+  // Single-shot refresh on mount; the stats store owns all further refreshes
+  // (30s poller + event-bus push on job/email changes).
   useEffect(() => {
-    fetchStats()
-    const interval = setInterval(fetchStats, 60000)
-    return () => clearInterval(interval)
-  }, [fetchStats])
+    void refreshStats()
+  }, [refreshStats])
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -104,40 +81,45 @@ export const StatusBar: React.FC<StatusBarProps> = ({
     switch (status) {
       case 'syncing':
         return (
-          <div style={{ ...itemStyle, color: '#60a5fa' }} title="Syncing…">
+          <div style={{ ...itemStyle, color: 'var(--arix-info)' }} title={t('statusbar.syncing')}>
             <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} />
-            <span>Syncing…</span>
+            <span>{t('statusbar.syncing')}</span>
           </div>
         )
       case 'offline':
         return (
-          <div style={{ ...itemStyle, color: '#f59e0b' }} title="Offline — changes queued locally">
+          <div
+            style={{ ...itemStyle, color: 'var(--arix-warning)' }}
+            title="Offline — changes queued locally"
+          >
             <CloudOff size={12} />
-            <span>{pendingChanges > 0 ? `${pendingChanges} queued` : 'Offline'}</span>
+            <span>{pendingChanges > 0 ? `${pendingChanges} queued` : t('statusbar.offline')}</span>
           </div>
         )
       case 'error':
         return (
           <div
-            style={{ ...itemStyle, color: '#ef4444' }}
+            style={{ ...itemStyle, color: 'var(--arix-danger)' }}
             title="Sync error — will retry"
             onClick={triggerSync}
           >
             <AlertCircle size={12} />
-            <span>Sync Error</span>
+            <span>{t('statusbar.sync-error')}</span>
           </div>
         )
       default:
         return (
           <div
-            style={{ ...itemStyle, color: '#22c55e' }}
+            style={{ ...itemStyle, color: 'var(--arix-success)' }}
             title={
-              lastSyncAt ? `Last synced: ${new Date(lastSyncAt).toLocaleTimeString()}` : 'Synced'
+              lastSyncAt
+                ? `Last synced: ${new Date(lastSyncAt).toLocaleTimeString()}`
+                : t('statusbar.synced')
             }
             onClick={triggerSync}
           >
             <Cloud size={12} />
-            <span>Synced</span>
+            <span>{t('statusbar.synced')}</span>
           </div>
         )
     }
@@ -150,27 +132,28 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           width: 6,
           height: 6,
           borderRadius: '50%',
-          background: isOnline ? '#22c55e' : '#ef4444',
-          boxShadow: isOnline ? '0 0 4px #22c55e' : 'none'
+          background: isOnline ? 'var(--arix-success)' : 'var(--arix-danger)',
+          boxShadow: isOnline ? '0 0 4px var(--arix-success)' : 'none'
         }}
       />
-      <span style={{ color: isOnline ? '#22c55e' : '#ef4444' }}>
-        {isOnline ? 'Online' : 'Offline'}
+      <span style={{ color: isOnline ? 'var(--arix-success)' : 'var(--arix-danger)' }}>
+        {isOnline ? t('statusbar.online') : t('statusbar.offline')}
       </span>
     </div>
   )
 
   return (
     <div
+      role="contentinfo"
       style={{
         height: showDetails ? 80 : 26,
-        background: 'var(--arix-bg)',
-        borderTop: '1px solid rgba(255,255,255,0.05)',
+        background: 'var(--arix-bg-2)',
+        borderTop: '1px solid var(--arix-border)',
         display: 'flex',
         flexDirection: 'column',
         overflow: 'hidden',
-        fontFamily: 'Inter, sans-serif',
-        transition: 'height 0.2s ease'
+        fontFamily: 'var(--arix-font-sans)',
+        transition: 'height 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
       }}
     >
       {/* Main status bar — essentials only */}
@@ -185,7 +168,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
       >
         {/* Left: Workspace + Git + Sync + Online */}
         <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
-          <div style={itemStyle} title="Current Workspace">
+          <div style={itemStyle} title={t('sidebar.workspace')}>
             <Folder size={12} />
             <span>sumitrao9/Arix</span>
           </div>
@@ -197,17 +180,20 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           </div>
           <button
             onClick={() => setShowDetails(!showDetails)}
+            className="arix-btn-press arix-hover-persist arix-hue-shift"
             style={{
               ...itemStyle,
               color: showDetails ? 'var(--arix-accent)' : 'var(--arix-text-secondary)'
             }}
             title="Toggle system details"
+            aria-label="Toggle system details"
+            aria-expanded={showDetails}
           >
             <ChevronUp
               size={12}
               style={{
                 transform: showDetails ? 'rotate(180deg)' : 'rotate(0deg)',
-                transition: 'transform 0.2s'
+                transition: 'transform 0.25s cubic-bezier(0.4, 0, 0.2, 1)'
               }}
             />
           </button>
@@ -216,27 +202,27 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         {/* Right: Panel toggles only */}
         <div style={{ display: 'flex', alignItems: 'center', height: '100%' }}>
           <div
-            style={rightPanelOpen ? activeItemStyle : itemStyle}
+            className={`${rightPanelOpen ? 'arix-active-bar' : 'arix-hover-persist arix-hue-shift'}`}
             onClick={onToggleRightPanel}
-            onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
-            onMouseOut={(e) =>
-              (e.currentTarget.style.background = rightPanelOpen
-                ? 'rgba(255,255,255,0.1)'
-                : 'transparent')
-            }
+            onMouseOver={(e) => {
+              if (!rightPanelOpen) e.currentTarget.style.background = 'var(--arix-hover-strong)'
+            }}
+            onMouseOut={(e) => {
+              if (!rightPanelOpen) e.currentTarget.style.background = 'transparent'
+            }}
             title="Toggle right panel"
           >
             <PanelRight size={13} />
           </div>
           <div
-            style={bottomPanelOpen ? activeItemStyle : itemStyle}
+            className={`${bottomPanelOpen ? 'arix-active-bar' : 'arix-hover-persist arix-hue-shift'}`}
             onClick={onToggleBottomPanel}
-            onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
-            onMouseOut={(e) =>
-              (e.currentTarget.style.background = bottomPanelOpen
-                ? 'rgba(255,255,255,0.1)'
-                : 'transparent')
-            }
+            onMouseOver={(e) => {
+              if (!bottomPanelOpen) e.currentTarget.style.background = 'var(--arix-hover-strong)'
+            }}
+            onMouseOut={(e) => {
+              if (!bottomPanelOpen) e.currentTarget.style.background = 'transparent'
+            }}
             title="Toggle bottom panel"
           >
             <PanelBottom size={13} />
@@ -254,7 +240,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             alignItems: 'center',
             gap: 16,
             overflowX: 'auto',
-            borderBottom: '1px solid rgba(255,255,255,0.05)'
+            borderBottom: '1px solid var(--arix-border)'
           }}
         >
           <div style={itemStyle} title="Git branch">
@@ -266,19 +252,19 @@ export const StatusBar: React.FC<StatusBarProps> = ({
           </div>
           <div style={itemStyle} title="CRM Total Leads">
             <Users size={12} />
-            <span>{stats.leads} Leads</span>
+            <span>{overview?.leads.total ?? 0} Leads</span>
           </div>
           <div style={itemStyle} title="Emails Sent Today">
             <Send size={12} />
-            <span>{stats.sentToday} Sent</span>
+            <span>{overview?.sentToday ?? 0} Sent</span>
           </div>
-          <div style={itemStyle} title="Unread Inbound Thread Messages">
+          <div style={itemStyle} title="Inbound conversation threads">
             <Inbox size={12} />
-            <span>{stats.unread} Unread</span>
+            <span>{overview?.threads ?? 0} Threads</span>
           </div>
           <div style={itemStyle} title="Active background jobs in queue">
             <Activity size={12} />
-            <span>Jobs: {queueSize} Active</span>
+            <span>Jobs: {(overview?.jobs.running ?? 0) + (overview?.jobs.queued ?? 0)} Active</span>
           </div>
         </div>
       )}

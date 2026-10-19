@@ -44,7 +44,7 @@ export const FavoriteFolders: React.FC<FavoriteFoldersProps> = ({
           onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.03)')}
           onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
         >
-          <Star size={12} color="#f59e0b" fill="#f59e0b" />
+          <Star size={12} color="var(--arix-warning)" fill="var(--arix-warning)" />
           <span
             style={{ flex: 1, fontSize: 12, color: 'var(--arix-text-primary)', cursor: 'pointer' }}
             onClick={() => onSelect(fav.path)}

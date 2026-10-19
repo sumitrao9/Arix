@@ -1,15 +1,23 @@
-import React, { useCallback, useRef } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { X, GripHorizontal, Bell, Pin, Clipboard, Download, PlayCircle } from 'lucide-react'
 import { RecentFiles } from '../shared/RecentFiles'
 import { FavoriteFolders } from '../shared/FavoriteFolders'
 import { SmartNavigation } from '../shared/SmartNavigation'
 import { Recommendations } from '../../modules/premium/Recommendations'
 import { RecentItems } from '../../modules/premium/RecentItems'
-import { ActivityCenter } from '../../modules/premium/ActivityCenter'
 import { PanelCard } from '../shared/PanelCard'
 import { PanelSection } from '../shared/PanelSection'
-import { GXControl } from '../shared/GXControl'
 import { DownloadsList } from '../shared/DownloadsList'
+import { MODULES } from '../../shell/module-registry'
+import { ErrorBoundary } from '../shared/ErrorBoundary'
+import { PanelLoadingFallback } from '../shared/PanelLoadingFallback'
+import { useUIStore } from '../../stores/ui.store'
+import { useStatsStore } from '../../stores/stats.store'
+
+// visibleInSidebar also gates region pickers: modules folded into a merge
+// (e.g. the old 'activity'/'notifications' entries superseded by 'attention')
+// keep their region for backward-compat but must not resurface here.
+const RIGHT_REGION_MODULES = MODULES.filter((m) => m.region === 'right' && m.visibleInSidebar)
 
 const PANEL_MIN_WIDTH = 280
 const PANEL_MAX_WIDTH = 500
@@ -22,6 +30,7 @@ interface RightPanelProps {
 
 export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, onResize }) => {
   const isMountedRef = useRef(true)
+  const setActiveModule = useUIStore((s) => s.setActiveModule)
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -56,157 +65,27 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
   )
 
   const renderContextualContent = () => {
+    // Modules registered with region: 'right' render their real panel component
+    // directly in the inspector rail instead of a placeholder — this is the
+    // one generic path that keeps small utility/monitor modules out of the
+    // center dock without hand-writing a case per module.
+    const regionModule = MODULES.find((m) => m.id === activeModule && m.region === 'right')
+    if (regionModule && regionModule.panel) {
+      const Panel = regionModule.panel
+      return (
+        <PanelCard>
+          <ErrorBoundary compact label={regionModule.label}>
+            <React.Suspense fallback={<PanelLoadingFallback />}>
+              <Panel />
+            </React.Suspense>
+          </ErrorBoundary>
+        </PanelCard>
+      )
+    }
+
     switch (activeModule) {
       case 'home':
-        return (
-          <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Operations Control
-            </h3>
-
-            <GXControl />
-
-            <PanelSection title="Pinned Items" icon={<Pin size={12} />}>
-              <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-primary)' }}>
-                • Outreach Campaign Template
-              </p>
-            </PanelSection>
-
-            <PanelSection title="Notifications" icon={<Bell size={12} />}>
-              <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-primary)' }}>
-                No unread alerts
-              </p>
-            </PanelSection>
-
-            <PanelSection title="Background Jobs" icon={<PlayCircle size={12} />}>
-              <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-primary)' }}>
-                • Syncing outreach@test.local (Idle)
-              </p>
-            </PanelSection>
-
-            <PanelSection title="Clipboard History" icon={<Clipboard size={12} />}>
-              <p style={{ margin: 0, fontSize: 11, color: '#a09cbb', fontStyle: 'italic' }}>
-                Clipboard is empty
-              </p>
-            </PanelSection>
-
-            <PanelSection title="Recent Downloads" icon={<Download size={12} />}>
-              <DownloadsList />
-            </PanelSection>
-          </PanelCard>
-        )
-
-      case 'browser':
-        return (
-          <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Browser Tools
-            </h3>
-            <PanelSection title="Bookmarks">
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
-                No bookmarks yet
-              </p>
-            </PanelSection>
-            <PanelSection title="History" marginBottom={false}>
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
-                No recent pages
-              </p>
-            </PanelSection>
-          </PanelCard>
-        )
-
-      case 'leads':
-        return (
-          <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Lead Details
-            </h3>
-            <PanelSection title="Selected Lead">
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
-                Select a lead from the table to view details
-              </p>
-            </PanelSection>
-            <PanelSection title="Quick Actions" marginBottom={false}>
-              <button
-                style={{
-                  width: '100%',
-                  padding: '10px',
-                  marginTop: 8,
-                  background: 'var(--arix-accent)',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 6,
-                  cursor: 'pointer',
-                  fontSize: 12,
-                  fontWeight: 500,
-                  transition: 'opacity 0.2s ease, transform 0.1s ease'
-                }}
-                onMouseOver={(e) => (e.currentTarget.style.opacity = '0.9')}
-                onMouseOut={(e) => (e.currentTarget.style.opacity = '1')}
-                onMouseDown={(e) => (e.currentTarget.style.transform = 'scale(0.98)')}
-                onMouseUp={(e) => (e.currentTarget.style.transform = 'scale(1)')}
-              >
-                Enrich Lead
-              </button>
-            </PanelSection>
-          </PanelCard>
-        )
-
-      case 'discovery':
-        return (
-          <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Crawler Settings
-            </h3>
-            <PanelSection title="Crawl Configuration">
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
-                Enter a domain to start crawling
-              </p>
-            </PanelSection>
-          </PanelCard>
-        )
-
-      case 'campaigns':
-        return (
-          <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Campaign Settings
-            </h3>
-            <PanelSection title="Schedule">
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
-                Set campaign schedule
-              </p>
-            </PanelSection>
-          </PanelCard>
-        )
-
-      case 'jobs':
-        return (
-          <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Job Details
-            </h3>
-            <PanelSection title="Selected Job">
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
-                Select a job to view detailed logs
-              </p>
-            </PanelSection>
-          </PanelCard>
-        )
-
-      case 'settings':
-        return (
-          <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Account Details
-            </h3>
-            <PanelSection title="Connected Accounts">
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--arix-text-primary)' }}>
-                Manage your integrations
-              </p>
-            </PanelSection>
-          </PanelCard>
-        )
+        return <HomeInspector />
 
       case 'favorites':
         return (
@@ -232,16 +111,6 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
           <PanelCard>
             <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>Explorer</h3>
             <SmartNavigation onNavigate={() => {}} />
-          </PanelCard>
-        )
-
-      case 'activity':
-        return (
-          <PanelCard>
-            <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
-              Activity Center
-            </h3>
-            <ActivityCenter events={[]} onMarkRead={() => {}} onClearAll={() => {}} />
           </PanelCard>
         )
 
@@ -281,6 +150,12 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
       case 'social':
       case 'contracts':
       case 'calls':
+      case 'browser':
+      case 'discovery':
+      case 'campaigns':
+      case 'jobs':
+      case 'settings':
+      case 'leads':
         return (
           <PanelCard>
             <h3
@@ -320,6 +195,14 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
 
   return (
     <div
+      role="complementary"
+      aria-label="Inspector"
+      onKeyDown={(e) => {
+        // Scoped to this panel's subtree so it never steals Escape from an
+        // unrelated input elsewhere in the app -- only fires while focus is
+        // already inside the rail, e.g. after tabbing into it.
+        if (e.key === 'Escape') onClose()
+      }}
       style={{
         display: 'flex',
         flexDirection: 'row',
@@ -329,6 +212,9 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
       }}
     >
       <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize inspector"
         style={{
           width: 24,
           height: '100%',
@@ -341,7 +227,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
           flexShrink: 0
         }}
         onMouseDown={handleMouseDown}
-        onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.05)')}
+        onMouseOver={(e) => (e.currentTarget.style.background = 'var(--arix-hover)')}
         onMouseOut={(e) => (e.currentTarget.style.background = 'transparent')}
       >
         <div
@@ -393,18 +279,61 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
               color: 'var(--arix-text-secondary)',
               cursor: 'pointer',
               padding: 4,
-              borderRadius: 4,
+              borderRadius: 'var(--arix-radius-xs)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              transition: 'background 0.2s ease'
+              transition: 'background 0.15s ease'
             }}
-            onMouseOver={(e) => (e.currentTarget.style.background = 'rgba(255,255,255,0.1)')}
+            onMouseOver={(e) => (e.currentTarget.style.background = 'var(--arix-hover-strong)')}
             onMouseOut={(e) => (e.currentTarget.style.background = 'transparent')}
           >
             <X size={16} />
           </button>
         </div>
+
+        {RIGHT_REGION_MODULES.length > 1 && (
+          <div
+            role="tablist"
+            aria-label="Inspector panels"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 2,
+              padding: '6px 8px',
+              borderBottom: '1px solid var(--arix-border)',
+              flexShrink: 0
+            }}
+          >
+            {RIGHT_REGION_MODULES.map((m) => {
+              const Icon = m.icon
+              const active = activeModule === m.id
+              return (
+                <button
+                  key={m.id}
+                  role="tab"
+                  aria-selected={active}
+                  title={m.label}
+                  onClick={() => setActiveModule(m.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: 26,
+                    height: 26,
+                    borderRadius: 4,
+                    border: 'none',
+                    cursor: 'pointer',
+                    background: active ? 'var(--arix-accent-soft)' : 'transparent',
+                    color: active ? 'var(--arix-accent)' : 'var(--arix-text-secondary)'
+                  }}
+                >
+                  <Icon style={{ width: 14, height: 14 }} />
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         <div
           style={{
@@ -426,12 +355,177 @@ export const RightPanel: React.FC<RightPanelProps> = ({ activeModule, onClose, o
               border-radius: 3px;
             }
             div::-webkit-scrollbar-thumb:hover {
-              background: rgba(255,255,255,0.3);
+              background: var(--arix-border-hover);
             }
           `}</style>
           {renderContextualContent()}
         </div>
       </div>
     </div>
+  )
+}
+
+// Live "Operations Control" inspector: pinned modules from ui.store, unread
+// notifications + background jobs pushed/refreshed via the stats store and
+// the notification event bus topic. Replaces the earlier hardcoded cards.
+const HomeInspector: React.FC = () => {
+  const pinnedModules = useUIStore((s) => s.pinnedModules)
+  const togglePinnedModule = useUIStore((s) => s.togglePinnedModule)
+  const overview = useStatsStore((s) => s.overview)
+  const invalidate = useStatsStore((s) => s.invalidate)
+  const [unread, setUnread] = useState<any[]>([])
+
+  useEffect(() => {
+    void useStatsStore.getState().refresh()
+    const loadUnread = () => {
+      window.arix
+        ?.notificationsList({ read: false, limit: 5 })
+        .then((res: any) => {
+          if (res?.success) setUnread(res.data || [])
+        })
+        .catch(() => {})
+    }
+    loadUnread()
+    // Push refresh: main publishes 'notification:new' when a notification is
+    // created (and the event-bus handler forwards it to the renderer).
+    const off = window.arix?.eventOn('notification:new', loadUnread)
+    return () => {
+      off?.()
+    }
+  }, [])
+
+  const jobs = overview?.jobs
+  const activeJobs = (jobs?.running || 0) + (jobs?.queued || 0)
+  const recentJobs = jobs?.recent?.slice(0, 3) || []
+
+  return (
+    <PanelCard>
+      <h3 style={{ margin: 0, fontSize: 14, color: 'var(--arix-text-primary)' }}>
+        Operations Control
+      </h3>
+
+      <PanelSection title="Pinned Items" icon={<Pin size={12} />}>
+        {pinnedModules.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-secondary)' }}>
+            Nothing pinned yet — pin modules from the sidebar
+          </p>
+        ) : (
+          pinnedModules.map((id) => {
+            const mod = MODULES.find((m) => m.id === id)
+            return (
+              <div
+                key={id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8
+                }}
+              >
+                <span style={{ fontSize: 11, color: 'var(--arix-text-primary)' }}>
+                  • {mod?.label || id}
+                </span>
+                <button
+                  title={`Unpin ${mod?.label || id}`}
+                  onClick={() => togglePinnedModule(id as any)}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--arix-text-secondary)',
+                    cursor: 'pointer',
+                    fontSize: 10,
+                    padding: 0
+                  }}
+                >
+                  unpin
+                </button>
+              </div>
+            )
+          })
+        )}
+      </PanelSection>
+
+      <PanelSection title="Notifications" icon={<Bell size={12} />}>
+        {unread.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-secondary)' }}>
+            No unread alerts
+          </p>
+        ) : (
+          unread.map((n) => (
+            <div key={n.id} style={{ fontSize: 11, color: 'var(--arix-text-primary)' }}>
+              <div style={{ fontWeight: 600 }}>{n.title}</div>
+              {n.body && (
+                <div
+                  style={{
+                    fontSize: 10,
+                    color: 'var(--arix-text-secondary)',
+                    marginTop: 1
+                  }}
+                >
+                  {n.body}
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </PanelSection>
+
+      <PanelSection title="Background Jobs" icon={<PlayCircle size={12} />}>
+        {!overview ? (
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-secondary)' }}>Loading…</p>
+        ) : activeJobs === 0 && recentJobs.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 11, color: 'var(--arix-text-secondary)' }}>
+            No active jobs
+          </p>
+        ) : (
+          <>
+            {activeJobs > 0 && (
+              <p style={{ margin: '0 0 4px 0', fontSize: 11, color: 'var(--arix-accent)' }}>
+                {jobs?.running || 0} running · {jobs?.queued || 0} queued
+                {jobs?.failed ? ` · ${jobs.failed} failed` : ''}
+              </p>
+            )}
+            {recentJobs.map((job) => (
+              <div
+                key={job.id}
+                style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}
+              >
+                <span
+                  style={{
+                    fontSize: 11,
+                    color: 'var(--arix-text-primary)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {job.type}
+                </span>
+                <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                  {job.status}
+                </span>
+              </div>
+            ))}
+          </>
+        )}
+      </PanelSection>
+
+      <PanelSection title="Clipboard History" icon={<Clipboard size={12} />}>
+        <p
+          style={{
+            margin: 0,
+            fontSize: 11,
+            color: 'var(--arix-text-secondary)',
+            fontStyle: 'italic'
+          }}
+        >
+          Clipboard is empty
+        </p>
+      </PanelSection>
+
+      <PanelSection title="Recent Downloads" icon={<Download size={12} />}>
+        <DownloadsList />
+      </PanelSection>
+    </PanelCard>
   )
 }

@@ -179,7 +179,7 @@ export const ShortcutCustomizer: React.FC = () => {
                 background: 'var(--arix-accent)',
                 border: 'none',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 fontSize: 10,
                 cursor: 'pointer',
                 display: 'flex',
@@ -262,7 +262,7 @@ export const ShortcutCustomizer: React.FC = () => {
                           background: 'rgba(0,0,0,0.3)',
                           border: '1px solid var(--arix-border)',
                           borderRadius: 4,
-                          color: '#fff',
+                          color: 'var(--arix-text-primary)',
                           fontSize: 10,
                           minWidth: 120
                         }}
@@ -277,7 +277,7 @@ export const ShortcutCustomizer: React.FC = () => {
                           background: 'transparent',
                           border: '1px solid var(--arix-border)',
                           borderRadius: 3,
-                          color: '#22c55e',
+                          color: 'var(--arix-success)',
                           cursor: 'pointer',
                           opacity: captureKey ? 1 : 0.5
                         }}
@@ -353,7 +353,7 @@ export const ShortcutCustomizer: React.FC = () => {
                         width: 10,
                         height: 10,
                         borderRadius: '50%',
-                        background: '#fff',
+                        background: 'var(--arix-on-accent)',
                         top: 2,
                         left: s.enabled ? 12 : 2,
                         transition: 'all 0.2s'
@@ -376,7 +376,7 @@ export const ShortcutCustomizer: React.FC = () => {
             border: '1px solid rgba(251,191,36,0.3)',
             borderRadius: 6,
             fontSize: 10,
-            color: '#fbbf24',
+            color: 'var(--arix-warning)',
             display: 'flex',
             alignItems: 'center',
             gap: 4,

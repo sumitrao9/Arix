@@ -14,16 +14,18 @@ import {
 import { useGlobalSearchStore, RecentItem, SearchableType } from '../../stores/search.store'
 
 const TYPE_ICONS: Record<SearchableType, React.ReactNode> = {
-  leads: <Users size={10} color="#3b82f6" />,
-  emails: <Mail size={10} color="#22c55e" />,
-  templates: <Bookmark size={10} color="#fbbf24" />,
+  leads: <Users size={10} color="var(--arix-info)" />,
+  emails: <Mail size={10} color="var(--arix-success)" />,
+  templates: <Bookmark size={10} color="var(--arix-warning)" />,
+  // eslint-disable-next-line no-restricted-syntax -- distinct per-type icon color, no matching semantic token
   files: <FileText size={10} color="#8b5cf6" />,
+  // eslint-disable-next-line no-restricted-syntax -- distinct per-type icon color, no matching semantic token
   notes: <Tag size={10} color="#ec4899" />,
-  plugins: <Tag size={10} color="#f59e0b" />,
-  commands: <SearchIcon size={10} color="#6b7280" />,
-  sections: <FileText size={10} color="#6b7280" />,
-  folders: <FolderOpen size={10} color="#6b7280" />,
-  workspaces: <LayoutGrid size={10} color="#6b7280" />
+  plugins: <Tag size={10} color="var(--arix-warning)" />,
+  commands: <SearchIcon size={10} color="var(--arix-text-secondary)" />,
+  sections: <FileText size={10} color="var(--arix-text-secondary)" />,
+  folders: <FolderOpen size={10} color="var(--arix-text-secondary)" />,
+  workspaces: <LayoutGrid size={10} color="var(--arix-text-secondary)" />
 }
 
 interface RecentItemsListProps {
@@ -97,7 +99,7 @@ export const RecentItemsList: React.FC<RecentItemsListProps> = ({ onSelect }) =>
             <div
               style={{
                 fontSize: 11,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap'
@@ -134,7 +136,7 @@ export const RecentItemsList: React.FC<RecentItemsListProps> = ({ onSelect }) =>
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          color: '#ef4444',
+          color: 'var(--arix-danger)',
           fontSize: 10
         }}
         onClick={clearRecent}

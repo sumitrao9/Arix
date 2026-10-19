@@ -80,7 +80,9 @@ export async function checkSuppression(
     .from(suppressionList)
     .where(and(...conditions))
 
-  const activeResults = results.filter((r) => !r.expiresAt || r.expiresAt > now)
+  const activeResults = Array.isArray(results)
+    ? results.filter((r) => !r.expiresAt || r.expiresAt > now)
+    : []
 
   return activeResults.map((r) => ({
     suppressed: true,

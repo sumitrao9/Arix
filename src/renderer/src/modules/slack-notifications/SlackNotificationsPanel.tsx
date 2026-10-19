@@ -225,7 +225,7 @@ export const SlackNotificationsPanel: React.FC = () => {
               padding: '8px 16px',
               background: 'rgba(30, 26, 47, 0.6)',
               border: '1px solid rgba(255,255,255,0.08)',
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12,
@@ -244,7 +244,7 @@ export const SlackNotificationsPanel: React.FC = () => {
               padding: '8px 16px',
               background: 'var(--arix-accent)',
               border: 'none',
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12,
@@ -260,13 +260,15 @@ export const SlackNotificationsPanel: React.FC = () => {
       <PanelCard>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
           <PanelSection title="Total Notifications" icon={<Bell size={14} />}>
-            <div style={{ fontSize: 28, fontWeight: 700, color: '#fff' }}>{config.totalCount}</div>
+            <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
+              {config.totalCount}
+            </div>
             <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 4 }}>
               All-time notification count
             </div>
           </PanelSection>
           <PanelSection title="Active Webhooks" icon={<CheckCircle size={14} />}>
-            <div style={{ fontSize: 28, fontWeight: 700, color: '#22c55e' }}>
+            <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--arix-success)' }}>
               {config.activeWebhookCount}
             </div>
             <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 4 }}>
@@ -274,7 +276,7 @@ export const SlackNotificationsPanel: React.FC = () => {
             </div>
           </PanelSection>
           <PanelSection title="Recent Notifications" icon={<MessageSquare size={14} />}>
-            <div style={{ fontSize: 28, fontWeight: 700, color: '#a5b4fc' }}>
+            <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--arix-accent-2)' }}>
               {config.notifications.slice(-5).length}
             </div>
             <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginTop: 4 }}>
@@ -311,7 +313,9 @@ export const SlackNotificationsPanel: React.FC = () => {
                       width: 8,
                       height: 8,
                       borderRadius: '50%',
-                      background: webhook.isActive ? '#22c55e' : '#6b7280',
+                      background: webhook.isActive
+                        ? 'var(--arix-success)'
+                        : 'var(--arix-text-tertiary)',
                       flexShrink: 0,
                       boxShadow: webhook.isActive ? '0 0 6px rgba(34,197,94,0.5)' : 'none'
                     }}
@@ -321,7 +325,7 @@ export const SlackNotificationsPanel: React.FC = () => {
                       style={{
                         fontSize: 12,
                         fontWeight: 600,
-                        color: '#fff',
+                        color: 'var(--arix-text-primary)',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap'
@@ -352,7 +356,7 @@ export const SlackNotificationsPanel: React.FC = () => {
                       background: webhook.isActive
                         ? 'rgba(34,197,94,0.1)'
                         : 'rgba(107,114,128,0.1)',
-                      color: webhook.isActive ? '#22c55e' : '#6b7280',
+                      color: webhook.isActive ? 'var(--arix-success)' : 'var(--arix-text-tertiary)',
                       fontWeight: 700
                     }}
                   >
@@ -364,7 +368,7 @@ export const SlackNotificationsPanel: React.FC = () => {
                       padding: '4px 8px',
                       background: 'rgba(255,255,255,0.04)',
                       border: '1px solid rgba(255,255,255,0.08)',
-                      color: '#a09cbb',
+                      color: 'var(--arix-text-secondary)',
                       borderRadius: 6,
                       cursor: 'pointer',
                       fontSize: 10
@@ -378,7 +382,7 @@ export const SlackNotificationsPanel: React.FC = () => {
                       padding: '4px 8px',
                       background: 'rgba(239,68,68,0.08)',
                       border: '1px solid rgba(239,68,68,0.15)',
-                      color: '#ef4444',
+                      color: 'var(--arix-danger)',
                       borderRadius: 6,
                       cursor: 'pointer',
                       fontSize: 10
@@ -414,14 +418,16 @@ export const SlackNotificationsPanel: React.FC = () => {
                     }}
                   >
                     {notif.status === 'sent' ? (
-                      <CheckCircle size={12} color="#22c55e" />
+                      <CheckCircle size={12} color="var(--arix-success)" />
                     ) : notif.status === 'failed' ? (
-                      <AlertTriangle size={12} color="#ef4444" />
+                      <AlertTriangle size={12} color="var(--arix-danger)" />
                     ) : (
-                      <Bell size={12} color="#a09cbb" />
+                      <Bell size={12} color="var(--arix-text-secondary)" />
                     )}
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontSize: 11, fontWeight: 500, color: '#fff' }}>
+                      <div
+                        style={{ fontSize: 11, fontWeight: 500, color: 'var(--arix-text-primary)' }}
+                      >
                         {notif.eventType}
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>

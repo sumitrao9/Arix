@@ -55,7 +55,7 @@ export function setupMessagingHandlers(container: any, db: any) {
   ipcMain.handle('messaging:getMessage', async (_, { id }) => {
     try {
       const { getMessage } = await import('../../services/messaging')
-      const message = getMessage(id)
+      const message = await getMessage(id)
       return { success: true, message }
     } catch (err: any) {
       return { success: false, error: err.message }
@@ -65,7 +65,7 @@ export function setupMessagingHandlers(container: any, db: any) {
   ipcMain.handle('messaging:getMessagesByLead', async (_, { leadId }) => {
     try {
       const { getMessagesByLead } = await import('../../services/messaging')
-      const messages = getMessagesByLead(leadId)
+      const messages = await getMessagesByLead(leadId)
       return { success: true, messages }
     } catch (err: any) {
       return { success: false, error: err.message }
@@ -75,7 +75,7 @@ export function setupMessagingHandlers(container: any, db: any) {
   ipcMain.handle('messaging:getMessagesByPhone', async (_, { phone }) => {
     try {
       const { getMessagesByPhone } = await import('../../services/messaging')
-      const messages = getMessagesByPhone(phone)
+      const messages = await getMessagesByPhone(phone)
       return { success: true, messages }
     } catch (err: any) {
       return { success: false, error: err.message }

@@ -3,6 +3,9 @@ import { jobQueue } from './db/schema'
 import { eq, and, lte, asc } from 'drizzle-orm'
 import { randomUUID } from 'crypto'
 import { jobSchema } from '../shared/validation'
+import { logger } from './backend/logger'
+import { metrics } from './backend/metrics'
+import { eventBus } from './services/event-bus'
 
 export type JobHandler = (payload: any) => Promise<void>
 
@@ -57,6 +60,10 @@ export class JobQueue {
       updatedAt: now
     })
 
+    metrics.increment('jobqueue.enqueued', { type: jobData.type })
+    logger.debug('Job enqueued', { module: 'jobqueue', jobType: jobData.type, entityId: id })
+    eventBus.publish('job:enqueued', { id, type: jobData.type })
+
     return id
   }
 
@@ -66,6 +73,12 @@ export class JobQueue {
   start(intervalMs = 5000) {
     if (this.isPolling) return
     this.isPolling = true
+
+    logger.info('JobQueue started', {
+      module: 'jobqueue',
+      action: 'start',
+      workerId: this.workerId
+    })
 
     // Clean stale locks immediately on startup
     this.recoverStaleLocks()
@@ -105,7 +118,11 @@ export class JobQueue {
         })
         .where(and(eq(jobQueue.status, 'running'), lte(jobQueue.lockedAt, staleTime)))
     } catch (err) {
-      console.error('Failed to recover stale locks:', err)
+      logger.error('Failed to recover stale locks', {
+        module: 'jobqueue',
+        action: 'recover',
+        error: err as Error
+      })
     }
   }
 
@@ -152,7 +169,7 @@ export class JobQueue {
         }
       })
     } catch (err) {
-      console.error('Error claiming job in transaction:', err)
+      logger.error('Error claiming job in transaction', { module: 'jobqueue', error: err as Error })
       return
     }
 
@@ -168,13 +185,28 @@ export class JobQueue {
   private async executeJob(job: typeof jobQueue.$inferSelect) {
     const handler = this.handlers.get(job.type)
     if (!handler) {
+      logger.warn('Job queued with no handler', {
+        module: 'jobqueue',
+        jobType: job.type,
+        entityId: job.id
+      })
+      metrics.increment('jobqueue.no_handler', { type: job.type })
       await this.handleJobFailure(job, new Error(`No registered handler for job type: ${job.type}`))
       return
     }
 
+    logger.debug('Executing job', {
+      module: 'jobqueue',
+      jobType: job.type,
+      entityId: job.id,
+      workerId: this.workerId
+    })
+
     try {
       const parsedPayload = JSON.parse(job.payload)
+      const start = Date.now()
       await handler(parsedPayload)
+      const durationMs = Date.now() - start
 
       // Mark as completed
       await db
@@ -186,7 +218,19 @@ export class JobQueue {
           updatedAt: Date.now()
         })
         .where(eq(jobQueue.id, job.id))
+
+      metrics.increment('jobqueue.completed', { type: job.type })
+      metrics.histogram('jobqueue.duration', durationMs, { type: job.type })
+      eventBus.publish('job:completed', { id: job.id, type: job.type, durationMs })
     } catch (err: any) {
+      logger.error('Job execution failed', {
+        module: 'jobqueue',
+        jobType: job.type,
+        entityId: job.id,
+        error: err
+      })
+      metrics.increment('jobqueue.failed', { type: job.type })
+      eventBus.publish('job:failed', { id: job.id, type: job.type, error: err.message })
       await this.handleJobFailure(job, err)
     }
   }

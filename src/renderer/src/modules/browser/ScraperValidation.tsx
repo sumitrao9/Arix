@@ -60,9 +60,7 @@ export const ScraperValidation: React.FC<ScraperValidationProps> = ({
 
   const validate = async () => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('scraper:validate', {
-        rows: validated
-      })
+      const result = await window.arix?.scraperValidate(validated)
       if (result) {
         setValidated(result.validRows || validated)
         const issues: ValidationIssue[] = []
@@ -200,7 +198,7 @@ export const ScraperValidation: React.FC<ScraperValidationProps> = ({
               onClick={() => setActiveFilter('errors')}
               style={{
                 padding: '4px 10px',
-                background: activeFilter === 'errors' ? '#ef4444' : 'transparent',
+                background: activeFilter === 'errors' ? 'var(--arix-danger)' : 'transparent',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
                 color: activeFilter === 'errors' ? '#fff' : 'var(--arix-text-secondary)',
@@ -214,7 +212,7 @@ export const ScraperValidation: React.FC<ScraperValidationProps> = ({
               onClick={() => setActiveFilter('valid')}
               style={{
                 padding: '4px 10px',
-                background: activeFilter === 'valid' ? '#22c55e' : 'transparent',
+                background: activeFilter === 'valid' ? 'var(--arix-success)' : 'transparent',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
                 color: activeFilter === 'valid' ? '#fff' : 'var(--arix-text-secondary)',
@@ -339,7 +337,7 @@ export const ScraperValidation: React.FC<ScraperValidationProps> = ({
                     <td style={{ padding: '6px 8px' }}>
                       {rowHasErrors ? (
                         <span title={rowErrors.map((e) => e.message).join('; ')}>
-                          <XCircle size={10} color="#ef4444" />
+                          <XCircle size={10} color="var(--arix-danger)" />
                         </span>
                       ) : (
                         <CheckCircle size={10} color="#22c57e" />
@@ -379,7 +377,7 @@ export const ScraperValidation: React.FC<ScraperValidationProps> = ({
             flexShrink: 0
           }}
         >
-          <div style={{ fontWeight: 600, marginBottom: 4, color: '#ef4444' }}>
+          <div style={{ fontWeight: 600, marginBottom: 4, color: 'var(--arix-danger)' }}>
             Validation Issues
           </div>
           {errors.slice(0, 10).map((e, i) => (

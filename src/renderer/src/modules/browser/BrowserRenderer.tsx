@@ -157,7 +157,7 @@ export const BrowserRenderer: React.FC<BrowserRendererProps> = ({
                 background: activeTool === tool.id ? 'rgba(59,130,238,0.2)' : 'transparent',
                 border: `1px solid ${activeTool === tool.id ? 'var(--arix-accent)' : 'var(--arix-border)'}`,
                 borderRadius: 4,
-                color: activeTool === tool.id ? '#3b82f6' : 'var(--arix-text-secondary)',
+                color: activeTool === tool.id ? 'var(--arix-info)' : 'var(--arix-text-secondary)',
                 fontSize: 10,
                 cursor: 'pointer',
                 display: 'flex',

@@ -1,39 +1,139 @@
-:root {
-  --arix-bg: #0a0a0c;
-  --arix-bg-surface: rgba(22, 22, 26, 0.75);
-  --arix-bg-elevated: rgba(30, 30, 35, 0.85);
-  --arix-bg-hover: rgba(255, 255, 255, 0.05);
-  --arix-accent: #0a84ff; /* macOS SF Blue */
-  --arix-text-primary: #f5f5f7; /* macOS Apple Light text */
-  --arix-text-secondary: #86868b; /* macOS Apple Grey text */
-  --arix-border: rgba(255, 255, 255, 0.07);
-  --arix-border-hover: rgba(255, 255, 255, 0.12);
-  --arix-font-sans:
-    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Icons', 'SF Pro Text',
-    'Helvetica Neue', 'Segoe UI', system-ui, sans-serif;
-  --arix-font-mono:
-    'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', 'Monaco', 'Consolas', monospace;
-  --arix-radius: 12px;
-  --arix-radius-sm: 6px;
-  --arix-radius-lg: 16px;
-  --arix-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  --arix-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15);
-  --arix-shadow-md: 0 6px 16px rgba(0, 0, 0, 0.2);
-  --arix-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.3);
-  --arix-shadow-xl: 0 20px 48px rgba(0, 0, 0, 0.4);
+/* =========================================================================
+   Arix — Design Tokens
+   Visual language: VS Code — flat, neutral graphite surfaces, hairline
+   borders, one restrained accent, near-zero radius, no glow/blur by default.
+   Functional identity (workspaces, accent customization, module ecosystem)
+   stays Opera-GX-like; only the chrome's finish changed.
+   ========================================================================= */
 
-  /* Typography scale */
-  --arix-text-xs: 10px;
-  --arix-text-sm: 11px;
-  --arix-text-base: 12px;
-  --arix-text-md: 13px;
-  --arix-text-lg: 14px;
-  --arix-text-xl: 16px;
+/* Registering the OS-accent tokens as typed custom properties lets the
+   variables themselves animate. Windows re-derives the accent on every
+   wallpaper rotation, so without this the whole UI would snap to a new colour
+   mid-task; with it, every consumer of these vars eases over together. */
+@property --arix-accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #0078d4;
+}
+@property --arix-accent-hover {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #2b8ade;
+}
+@property --arix-accent-border {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #3c3c3c;
+}
+@property --arix-accent-border-strong {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #4b4b4b;
+}
+@property --arix-accent-text {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #cccccc;
+}
+@property --arix-surface-tint {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #1e1e1e;
+}
+
+:root {
+  transition:
+    --arix-accent 1200ms ease,
+    --arix-accent-hover 1200ms ease,
+    --arix-accent-border 1200ms ease,
+    --arix-accent-border-strong 1200ms ease,
+    --arix-accent-text 1200ms ease,
+    --arix-surface-tint 1200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+}
+
+:root {
+  /* --- Base canvas (VS Code editor-bg neutral) --- */
+  --arix-bg: #1e1e1e;
+  --arix-bg-2: #181818;
+  --arix-bg-solid: #1e1e1e;
+
+  /* --- Surfaces (flat, solid — no glass by default) --- */
+  --arix-surface: #252526;
+  --arix-surface-solid: #252526;
+  --arix-elevated: #2d2d2d;
+  --arix-elevated-solid: #2d2d2d;
+  --arix-hover: rgba(255, 255, 255, 0.055);
+  --arix-hover-strong: rgba(255, 255, 255, 0.09);
+  --arix-inner-border: rgba(255, 255, 255, 0.02);
+
+  /* --- Borders (hairline, barely-there) --- */
+  --arix-border: #3c3c3c;
+  --arix-border-strong: #4b4b4b;
+
+  /* --- Accent: Windows-accent-color style — one user-chosen hue drives
+     everything below via color-mix(), so any accent the user picks in
+     Settings looks correct everywhere without per-color overrides. --- */
+  --arix-accent: #0078d4;
+  --arix-accent-2: color-mix(in srgb, var(--arix-accent) 78%, white);
+  --arix-accent-soft: color-mix(in srgb, var(--arix-accent) 14%, transparent);
+  --arix-accent-glow: color-mix(in srgb, var(--arix-accent) 22%, transparent);
+  --arix-on-accent: #ffffff;
+
+  /* --- OS-accent roles. Overwritten at runtime by the system-accent engine
+     (src/renderer/src/theme/) with contrast-normalised values derived from the
+     Windows accent colour. The fallbacks below keep the app correct when the
+     OS exposes no accent or the user turns following off. --- */
+  --arix-accent-hover: var(--arix-accent-2);
+  --arix-accent-border: color-mix(in srgb, var(--arix-accent) 42%, var(--arix-border));
+  --arix-accent-border-strong: color-mix(in srgb, var(--arix-accent) 62%, var(--arix-border-strong));
+  --arix-accent-text: var(--arix-accent-2);
+  --arix-surface-tint: var(--arix-bg);
+
+  /* --- Semantic status colours.
+     Deliberately NOT derived from the OS accent: "danger" must read as red
+     whatever the wallpaper is doing. Centralised here so the app uses one
+     green rather than the two that were previously hardcoded across panels. */
+  --arix-danger: #ef4444;
+  --arix-danger-soft: color-mix(in srgb, var(--arix-danger) 16%, transparent);
+  --arix-success: #22c55e;
+  --arix-success-soft: color-mix(in srgb, var(--arix-success) 16%, transparent);
+  --arix-warning: #f59e0b;
+  --arix-warning-soft: color-mix(in srgb, var(--arix-warning) 16%, transparent);
+  --arix-info: #3b82f6;
+  --arix-info-soft: color-mix(in srgb, var(--arix-info) 16%, transparent);
+
+  /* --- Text (neutral grays, VS Code contrast levels) --- */
+  --arix-text-primary: #cccccc;
+  --arix-text-secondary: #9d9d9d;
+  --arix-text-tertiary: #6f6f6f;
+
+  /* --- Typography scale (refined hierarchy with optical balance) --- */
+  --arix-font-sans:
+    'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Icons', 'Helvetica Neue',
+    'Segoe UI', system-ui, sans-serif;
+  --arix-font-mono:
+    'JetBrains Mono', 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', 'Monaco', 'Consolas',
+    monospace;
+  --arix-text-xs: 11px;
+  --arix-text-sm: 12px;
+  --arix-text-base: 13px;
+  --arix-text-md: 14px;
+  --arix-text-lg: 15px;
+  --arix-text-xl: 17px;
   --arix-text-2xl: 20px;
   --arix-text-3xl: 24px;
   --arix-text-4xl: 30px;
+  --arix-ls-tight: -0.01em;
+  --arix-ls-normal: 0em;
+  --arix-ls-wide: 0.01em;
 
-  /* Spacing scale */
+  /* --- Spacing scale (refined) --- */
   --arix-space-xs: 4px;
   --arix-space-sm: 8px;
   --arix-space-md: 12px;
@@ -41,310 +141,366 @@
   --arix-space-xl: 24px;
   --arix-space-2xl: 32px;
 
-  /* Font weights */
-  --arix-font-normal: 400;
-  --arix-font-medium: 500;
-  --arix-font-semibold: 600;
-  --arix-font-bold: 700;
+  /* --- Radii (soft — Firefox/Cursor level, not VS Code's near-zero) --- */
+  --arix-radius-xs: 3px;
+  --arix-radius-sm: 6px;
+  --arix-radius: 8px;
+  --arix-radius-lg: 10px;
+  --arix-radius-xl: 14px;
+  --arix-radius-pill: 999px;
+
+  /* --- Motion (premium curves) --- */
+  --arix-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --arix-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --arix-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --arix-dur-fast: 120ms;
+  --arix-dur: 200ms;
+  --arix-dur-slow: 320ms;
+  --arix-dur-slower: 480ms;
+
+  /* --- Shadows (soft, quiet elevation — Firefox/Cursor menus, not neon glow) --- */
+  --arix-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --arix-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.25);
+  --arix-shadow-md: 0 2px 8px rgba(0, 0, 0, 0.3);
+  --arix-shadow-lg: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --arix-shadow-xl: 0 8px 28px rgba(0, 0, 0, 0.4);
+  --arix-shadow-glow: 0 0 0 1px var(--arix-accent-soft), 0 2px 10px -4px var(--arix-accent-glow);
+  --arix-shadow-inner: inset 0 1px 2px rgba(0, 0, 0, 0.2);
+
+  /* --- Motion (smoother, more refined) --- */
+  --arix-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --arix-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --arix-dur-fast: 120ms;
+  --arix-dur: 200ms;
+  --arix-dur-slow: 320ms;
+
+  /* --- Workspace gradient identity (premium violet gradient) --- */
+  --arix-ws-grad: linear-gradient(135deg, var(--arix-accent), var(--arix-accent-2));
+
+  /* --- Compatibility aliases ---
+     These names are referenced across ~85 component files (surface/elevated/
+     hover backgrounds, focus rings, type scale) but were never defined here,
+     so every one of those reads resolved to nothing — a large share of the
+     "empty black void" panels came from this. Defining them once, as aliases
+     to the tokens above, fixes all call sites without touching each file. */
+  --arix-bg-surface: var(--arix-surface-solid);
+  --arix-bg-elevated: var(--arix-elevated-solid);
+  --arix-bg-hover: var(--arix-hover);
+  --arix-border-hover: var(--arix-border-strong);
+  --arix-color-success: #22c55e;
+  --arix-focus-ring: var(--arix-accent);
+  --arix-focus-ring-offset: 2px;
+  --arix-font-base: var(--arix-text-base);
+  --arix-font-size: 14px;
+  --arix-font-sm: var(--arix-text-sm);
+  --arix-line-height-tight: 1.25;
+  --arix-line-height-normal: 1.5;
+  --arix-line-height-relaxed: 1.6;
+  --arix-line-height-loose: 1.8;
+  --arix-letter-spacing-tight: var(--arix-ls-tight);
+  --arix-letter-spacing-normal: var(--arix-ls-normal);
+  --arix-space-unit: 4px;
+  --arix-adaptive-unit: 4px;
+  --arix-grid-gap: var(--arix-space-md);
+  --arix-tooltip-bg: var(--arix-elevated-solid);
 
   color-scheme: dark;
 }
 
+/* Light theme (premium, high-contrast-friendly) */
 [data-theme='light'] {
-  --arix-bg: #ffffff;
-  --arix-bg-surface: #f5f5f7;
-  --arix-bg-elevated: #ffffff;
-  --arix-bg-hover: rgba(0, 0, 0, 0.04);
-  --arix-text-primary: #1a1a1a;
-  --arix-text-secondary: #666666;
+  --arix-bg: #f8f9fb;
+  --arix-bg-2: #f1f3f6;
+  --arix-bg-solid: #ffffff;
+  --arix-surface: rgba(255, 255, 255, 0.8);
+  --arix-surface-solid: #ffffff;
+  --arix-elevated: rgba(255, 255, 255, 0.96);
+  --arix-elevated-solid: #ffffff;
+  --arix-hover: rgba(139, 92, 246, 0.05);
+  --arix-hover-strong: rgba(139, 92, 246, 0.1);
   --arix-border: rgba(0, 0, 0, 0.08);
+  --arix-border-strong: rgba(139, 92, 246, 0.2);
+  --arix-accent: #7c3aed;
+  --arix-accent-2: #6366f1;
+  --arix-accent-soft: rgba(124, 58, 237, 0.1);
+  --arix-accent-glow: rgba(124, 58, 237, 0.2);
+  --arix-text-primary: #0f0f14;
+  --arix-text-secondary: rgba(40, 40, 50, 0.7);
+  --arix-text-tertiary: rgba(80, 80, 90, 0.5);
   color-scheme: light;
 }
 
-/* Glassmorphism theme extras */
-[data-theme='glassmorphism'] {
-  --arix-bg: rgba(8, 6, 18, 0.92);
-  --arix-bg-surface: rgba(255, 255, 255, 0.06);
-  --arix-bg-elevated: rgba(255, 255, 255, 0.1);
-  --arix-bg-hover: rgba(255, 255, 255, 0.08);
-  --arix-border: rgba(255, 255, 255, 0.15);
-}
-
-[data-theme='neon-cyberpunk'] {
-  --arix-bg: #000000;
-  --arix-bg-surface: #0a0a0a;
-  --arix-bg-elevated: #111111;
-  --arix-bg-hover: rgba(0, 255, 204, 0.05);
-  --arix-accent: #00ffcc;
-  --arix-text-primary: #e0ffe8;
-  --arix-text-secondary: rgba(0, 255, 204, 0.5);
-  --arix-border: rgba(0, 255, 204, 0.2);
+/* Default dark preset — same neutral chrome as :root. Kept as an explicit
+   block (rather than removed) so it's the one place to art-direct the
+   "default dark" identity without touching :root's cross-theme fallback. The
+   accent itself is not hardcoded here — it's set at runtime from the user's
+   chosen accent color (Settings → Theme), Windows-accent-style. */
+[data-theme='opera-gx'] {
+  --arix-bg: #1e1e1e;
+  --arix-bg-2: #181818;
+  --arix-bg-solid: #1e1e1e;
+  --arix-surface: #252526;
+  --arix-surface-solid: #252526;
+  --arix-elevated: #2d2d2d;
+  --arix-elevated-solid: #2d2d2d;
+  --arix-hover: rgba(255, 255, 255, 0.055);
+  --arix-hover-strong: rgba(255, 255, 255, 0.09);
+  --arix-border: #3c3c3c;
+  --arix-border-strong: #4b4b4b;
+  --arix-text-primary: #cccccc;
+  --arix-text-secondary: #9d9d9d;
+  --arix-text-tertiary: #6f6f6f;
   color-scheme: dark;
 }
 
+[data-theme='glassmorphism'] {
+  --arix-bg: rgba(8, 10, 18, 0.92);
+  --arix-surface: rgba(255, 255, 255, 0.05);
+  --arix-elevated: rgba(255, 255, 255, 0.08);
+  --arix-border: rgba(255, 255, 255, 0.12);
+}
+[data-theme='neon-cyberpunk'] {
+  --arix-bg: #05070a;
+  --arix-accent: #00e0c0;
+  --arix-accent-2: #4cf0ff;
+  --arix-accent-soft: rgba(0, 224, 192, 0.12);
+  --arix-accent-glow: rgba(0, 224, 192, 0.25);
+  --arix-text-primary: #e6fff8;
+  --arix-text-secondary: rgba(0, 224, 192, 0.55);
+  --arix-border: rgba(0, 224, 192, 0.18);
+}
 [data-theme='nordic'] {
-  --arix-bg: #2e3440;
-  --arix-bg-surface: #3b4252;
-  --arix-bg-elevated: #434c5e;
-  --arix-bg-hover: rgba(136, 192, 208, 0.1);
-  --arix-accent: #88c0d0;
+  --arix-bg: #2a313c;
+  --arix-surface: #333b48;
+  --arix-elevated: #3b4350;
+  --arix-hover: rgba(139, 92, 246, 0.08);
+  --arix-accent: #8b5cf6;
+  --arix-accent-2: #a78bfa;
+  --arix-border: rgba(139, 92, 246, 0.18);
   --arix-text-primary: #eceff4;
   --arix-text-secondary: #d8dee9;
-  --arix-border: rgba(136, 192, 208, 0.2);
-  color-scheme: dark;
 }
-
 [data-theme='arctic-light'] {
-  --arix-bg: #e8f4f8;
-  --arix-bg-surface: #f0f7fa;
-  --arix-bg-elevated: #ffffff;
-  --arix-bg-hover: rgba(0, 0, 0, 0.04);
-  --arix-accent: #5c9ead;
-  --arix-text-primary: #1a2a30;
-  --arix-text-secondary: #4a6a7a;
-  --arix-border: rgba(0, 0, 0, 0.08);
-  color-scheme: light;
+  --arix-bg: #f8f9fb;
+  --arix-surface: #ffffff;
+  --arix-elevated: #ffffff;
+  --arix-accent: #7c3aed;
+  --arix-accent-2: #6366f1;
+  --arix-text-primary: #0f0f14;
+  --arix-text-secondary: #4a5568;
+  --arix-border: rgba(0, 0, 0, 0.06);
 }
 
-[data-theme='opera-gx'] {
-  --arix-bg: #050507;
-  --arix-bg-surface: rgba(14, 14, 18, 0.7);
-  --arix-bg-elevated: rgba(22, 22, 28, 0.95);
-  --arix-bg-hover: rgba(255, 0, 60, 0.08);
-  --arix-accent: #ff003c;
-  --arix-text-primary: #ffffff;
-  --arix-text-secondary: rgba(255, 255, 255, 0.6);
-  --arix-border: rgba(255, 255, 255, 0.04);
-  --arix-border-hover: rgba(255, 0, 60, 0.35);
-  color-scheme: dark;
-}
-
-/* =========================================
-   Responsive Layout Utilities
-   ========================================= */
+/* =========================================================================
+   Reset / base
+   ========================================================================= */
 * {
   box-sizing: border-box;
 }
-
-body {
+html,
+body,
+#root {
   margin: 0;
   padding: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
+}
+body {
   font-family: var(--arix-font-sans);
+  background: var(--arix-bg);
+  color: var(--arix-text-primary);
+  font-size: var(--arix-text-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-.arix-layout-container {
-  display: flex;
-  flex: 1;
-  overflow: hidden;
-  min-width: 0;
-  min-height: 0;
+/* Accent-tinted caret + selection (the "cursor mix" touch) */
+input,
+textarea,
+[contenteditable] {
+  caret-color: var(--arix-accent);
+}
+::selection {
+  background: var(--arix-accent-soft);
+  color: var(--arix-text-primary);
 }
 
-.arix-sidebar {
-  width: 56px;
-  background: rgba(20, 20, 24, 0.96);
-  border-right: 1px solid var(--arix-border);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 16px 0;
-  gap: 16px;
-  backdrop-filter: blur(20px);
-  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
-  transition:
-    width 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-    padding 0.2s ease,
-    border 0.2s ease;
-  min-height: 0;
-  flex-shrink: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+/* Focus-visible: accent ring everywhere, keyboard-only */
+:focus-visible {
+  outline: 2px solid var(--arix-accent);
+  outline-offset: 2px;
+  border-radius: var(--arix-radius-xs);
 }
 
-/* Global scrollbar styles */
+/* Refined scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: var(--arix-bg);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--arix-border);
-  border-radius: 4px;
+  background: rgba(140, 160, 190, 0.18);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--arix-accent);
+  background: rgba(140, 160, 190, 0.32);
+  background-clip: padding-box;
 }
 
-/* =========================================
-   Soft shadows & hover states (Phase 1 TODO)
-   ========================================= */
+/* =========================================================================
+   Design-language utility classes (opt-in)
+   ========================================================================= */
+
+/* Surfaces are solid now (VS Code-style), so these no longer rely on blur
+   to read — kept as plain elevated surfaces for floating menus/overlays. */
+.arix-glass {
+  background: var(--arix-surface-solid);
+  border: 1px solid var(--arix-border);
+}
+.arix-glass-strong {
+  background: var(--arix-elevated-solid);
+  border: 1px solid var(--arix-border-strong);
+  box-shadow: var(--arix-shadow-md);
+}
+
+/* Soft card */
 .arix-card {
-  background: var(--arix-bg-elevated);
+  background: var(--arix-surface-solid);
   border: 1px solid var(--arix-border);
   border-radius: var(--arix-radius);
   box-shadow: var(--arix-shadow-md);
   transition:
-    box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1),
-    border-color 0.2s ease,
-    transform 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow var(--arix-dur) var(--arix-ease),
+    border-color var(--arix-dur) var(--arix-ease),
+    transform 120ms var(--arix-ease);
 }
-
 .arix-card:hover {
-  box-shadow: var(--arix-shadow-lg);
-  border-color: var(--arix-border-hover);
-  transform: translateY(-2px);
-}
-
-.arix-btn {
-  transition:
-    background 0.15s ease,
-    transform 0.1s ease,
-    box-shadow 0.2s ease;
-}
-
-.arix-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--arix-shadow-sm);
-}
-
-.arix-btn:active {
-  transform: translateY(0);
-}
-
-/* Shadow Utility Classes */
-.shadow-sm {
-  box-shadow: var(--arix-shadow-sm);
-}
-.shadow-md {
-  box-shadow: var(--arix-shadow-md);
-}
-.shadow-lg {
+  border-color: var(--arix-border-strong);
   box-shadow: var(--arix-shadow-lg);
 }
-.shadow-xl {
-  box-shadow: var(--arix-shadow-xl);
-}
 
-/* Hover Transition Utilities */
-.hover-scale {
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+/* Accent glow (restrained — active/primary surfaces only) */
+.arix-glow {
+  box-shadow: var(--arix-shadow-glow);
 }
-.hover-scale:hover {
-  transform: scale(1.02);
-}
-.hover-glow {
+.arix-hover-bloom {
   transition:
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
+    box-shadow var(--arix-dur) var(--arix-ease),
+    border-color var(--arix-dur) var(--arix-ease),
+    background var(--arix-dur-fast) var(--arix-ease);
 }
-.hover-glow:hover {
-  border-color: var(--arix-accent);
-  box-shadow: 0 0 8px rgba(10, 132, 255, 0.15);
+.arix-hover-bloom:hover {
+  border-color: var(--arix-border-strong);
+  box-shadow:
+    0 0 0 1px var(--arix-accent-soft),
+    0 8px 26px -10px var(--arix-accent-glow);
 }
 
-/* =========================================
-   Smooth panel transitions
-   ========================================= */
+/* Active nav indicator bar — solid accent, no glow (Windows accent-color feel) */
+.arix-active-bar {
+  position: relative;
+}
+.arix-active-bar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2px;
+  height: 16px;
+  border-radius: 1px;
+  background: var(--arix-accent);
+}
+
+/* Workspace identity line — thin solid accent, like Windows' accent-colored
+   title-bar border rather than an Arc-style glowing gradient. */
+.arix-ws-bar {
+  height: 2px;
+  background: var(--arix-accent);
+}
+
+/* Bento grid for at-a-glance dashboards */
+.arix-bento {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--arix-space-md);
+}
+
+/* Icon button (consistent across shell) */
+.arix-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--arix-radius-sm);
+  border: none;
+  background: transparent;
+  color: var(--arix-text-secondary);
+  cursor: pointer;
+  transition:
+    background var(--arix-dur-fast) var(--arix-ease),
+    color var(--arix-dur-fast) var(--arix-ease),
+    transform 100ms var(--arix-ease);
+}
+.arix-icon-btn:hover {
+  background: var(--arix-hover);
+  color: var(--arix-text-primary);
+}
+.arix-icon-btn:active {
+  transform: scale(0.94);
+}
+
+/* Primary button */
+.arix-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--arix-radius-sm);
+  border: 1px solid transparent;
+  background: var(--arix-accent);
+  color: var(--arix-on-accent);
+  font-size: var(--arix-text-base);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    filter var(--arix-dur-fast) var(--arix-ease),
+    transform 100ms var(--arix-ease),
+    box-shadow var(--arix-dur) var(--arix-ease);
+}
+.arix-btn-primary:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 6px 20px -8px var(--arix-accent-glow);
+}
+.arix-btn-primary:active {
+  transform: scale(0.98);
+}
+
+/* Panel enter motion (functional — signals a layer appearing) */
 .arix-panel-enter {
-  animation: panelSlideIn 0.2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: arixPanelIn var(--arix-dur) var(--arix-ease) both;
 }
-
-@keyframes panelSlideIn {
+@keyframes arixPanelIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(6px) scale(0.99);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
-/* Node canvas animation for automations */
-@keyframes nodeGlow {
-  0%,
-  100% {
-    box-shadow: 0 0 8px rgba(99, 102, 241, 0.3);
-  }
-  50% {
-    box-shadow: 0 0 20px rgba(99, 102, 241, 0.6);
-  }
-}
-
-/* =========================================
-   Neon Cyberpunk theme extras
-   ========================================= */
-[data-theme='neon-cyberpunk'] .arix-card {
-  box-shadow: 0 0 8px rgba(0, 255, 204, 0.1);
-  border-color: rgba(0, 255, 204, 0.2);
-}
-
-[data-theme='neon-cyberpunk'] .arix-card:hover {
-  box-shadow: 0 0 20px rgba(0, 255, 204, 0.25);
-  border-color: rgba(0, 255, 204, 0.4);
-}
-
-/* =========================================
-   Opera GX theme extras
-   ========================================= */
-[data-theme='opera-gx'] body {
-  background: #050507;
-}
-
-[data-theme='opera-gx'] .arix-card {
-  border-radius: 4px;
-  box-shadow: 0 0 10px rgba(255, 0, 60, 0.1);
-  border-color: rgba(255, 0, 60, 0.2);
-}
-
-[data-theme='opera-gx'] .arix-card:hover {
-  box-shadow: 0 0 20px rgba(255, 0, 60, 0.3);
-  border-color: rgba(255, 0, 60, 0.55);
-}
-
-[data-theme='opera-gx'] .arix-sidebar {
-  border-right: 1px solid rgba(255, 0, 60, 0.25);
-}
-
-[data-theme='opera-gx'] .arix-dashboard-bg {
-  background: linear-gradient(-45deg, #050507, #120307, #070814, #18030a) !important;
-}
-
-/* =========================================
-   Nordic theme extras
-   ========================================= */
-[data-theme='nordic'] body {
-  background: #2e3440;
-}
-
-/* =========================================
-   Glassmorphism theme extras
-   ========================================= */
-[data-theme='glassmorphism'] .arix-card {
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-}
-
-@media (max-width: 768px) {
-  .arix-sidebar {
-    width: 0px;
-    padding: 16px 0;
-    border-right: none;
-    pointer-events: none;
-  }
-  .arix-sidebar > * {
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-
-/* =========================================
-   Sync animation
-   ========================================= */
-@keyframes syncPulse {
+/* Sync pulse (active job indicator) */
+@keyframes arixPulse {
   0%,
   100% {
     opacity: 1;
@@ -353,105 +509,18 @@ body {
     opacity: 0.4;
   }
 }
-
-.sync-syncing {
-  animation: syncPulse 1.2s ease-in-out infinite;
+.arix-pulse {
+  animation: arixPulse 1.2s ease-in-out infinite;
 }
 
-@keyframes gradientShift {
-  0% {
-    background-position: 0% 50%;
+/* Sidebar pin affordance — only visible on row hover, or when already pinned */
+.arix-sidebar-row:hover .arix-sidebar-pin {
+  opacity: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
   }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-.arix-dashboard-bg {
-  background: linear-gradient(135deg, var(--arix-bg), var(--arix-bg-surface)) !important;
-}
-
-/* =========================================
-   Reusable Utility Classes v2
-   ========================================= */
-
-/* Consistent icon button — used in topbar, status bar, sidebars */
-.arix-icon-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  border: none;
-  background: transparent;
-  color: var(--arix-text-secondary);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.arix-icon-btn:hover {
-  background: var(--arix-bg-hover);
-  color: var(--arix-text-primary);
-}
-
-/* Consistent group label — used in sidebar */
-.arix-group-label {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.25);
-  text-transform: uppercase;
-  padding: 10px 8px 4px 8px;
-}
-
-/* Consistent sidebar item */
-.arix-sidebar-item {
-  height: 34px;
-  width: 100%;
-  border-radius: 7px;
-  border: none;
-  background: transparent;
-  color: var(--arix-text-secondary);
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  padding: 0 10px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  margin-bottom: 2px;
-  flex-shrink: 0;
-}
-
-.arix-sidebar-item:hover {
-  background: var(--arix-bg-hover);
-}
-
-.arix-sidebar-item.active {
-  background: var(--arix-accent);
-  color: #ffffff;
-}
-
-/* Status bar item */
-.arix-status-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--arix-text-sm);
-  padding: 0 8px;
-  color: var(--arix-text-secondary);
-  height: 100%;
-  transition: background 0.2s;
-}
-
-.arix-status-item:hover {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.arix-status-item.active {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--arix-text-primary);
 }

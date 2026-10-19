@@ -66,7 +66,7 @@ export const SuccessAnimation: React.FC<SuccessAnimationProps> = ({
       >
         <Check
           size={size * 0.45}
-          color="#22c55e"
+          color="var(--arix-success)"
           strokeWidth={2.5}
           style={{
             strokeDasharray: 100,
@@ -99,7 +99,7 @@ export const SuccessAnimation: React.FC<SuccessAnimationProps> = ({
           style={{
             height: '100%',
             width: `${progress}%`,
-            background: '#22c55e',
+            background: 'var(--arix-success)',
             borderRadius: 2,
             transition: 'width 0.05s linear'
           }}

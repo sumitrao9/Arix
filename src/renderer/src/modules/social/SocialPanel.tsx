@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { MessageSquare, Hash, AtSign, RefreshCw, Plus, Trash2 } from 'lucide-react'
+import { randomInt, pickRandom, clearAllSampleData } from '../../lib/sample-data'
 
 interface SocialMention {
   id: string
@@ -71,11 +72,11 @@ export const SocialPanel: React.FC = () => {
     const sentiments: SocialMention['sentiment'][] = ['positive', 'neutral', 'negative']
     const mention: SocialMention = {
       id: `mention-${Date.now()}`,
-      platform: platforms[Math.floor(Math.random() * platforms.length)],
-      author: 'User ' + Math.floor(Math.random() * 1000),
-      handle: `@user${Math.floor(Math.random() * 1000)}`,
+      platform: pickRandom(platforms),
+      author: 'Sample User ' + randomInt(0, 999),
+      handle: `@user${randomInt(0, 999)}`,
       content: 'This is a simulated social media mention about your brand or product.',
-      sentiment: sentiments[Math.floor(Math.random() * sentiments.length)],
+      sentiment: pickRandom(sentiments),
       timestamp: Date.now()
     }
     persistMentions([mention, ...mentions])
@@ -93,9 +94,9 @@ export const SocialPanel: React.FC = () => {
     const profile: SocialProfile = {
       id: `profile-${Date.now()}`,
       platform: 'twitter',
-      handle: `@newuser${Math.floor(Math.random() * 1000)}`,
-      name: 'New User',
-      followers: Math.floor(Math.random() * 10000),
+      handle: `@newuser${randomInt(0, 999)}`,
+      name: 'New User (sample)',
+      followers: randomInt(0, 9999),
       enriched: false
     }
     persistProfiles([...profiles, profile])
@@ -104,11 +105,11 @@ export const SocialPanel: React.FC = () => {
   const sentimentColor = (sentiment: string) => {
     switch (sentiment) {
       case 'positive':
-        return '#22c55e'
+        return 'var(--arix-success)'
       case 'negative':
-        return '#ef4444'
+        return 'var(--arix-danger)'
       default:
-        return '#f59e0b'
+        return 'var(--arix-warning)'
     }
   }
 
@@ -288,8 +289,31 @@ export const SocialPanel: React.FC = () => {
                 fontWeight: 600
               }}
             >
-              Add Profile
+              Add sample profile
             </button>
+            {(profiles.length > 0 || mentions.length > 0) && (
+              <button
+                onClick={() => {
+                  clearAllSampleData()
+                  persistProfiles([])
+                  persistMentions([])
+                }}
+                title="Clears sample data in Calls, Social, Deliverability and Campaign Analytics"
+                style={{
+                  padding: '8px 12px',
+                  background: 'transparent',
+                  color: 'var(--arix-text-secondary)',
+                  border: '1px solid var(--arix-border)',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  alignSelf: 'flex-start'
+                }}
+              >
+                Clear all sample data
+              </button>
+            )}
 
             {profiles.length === 0 && (
               <div
@@ -333,7 +357,7 @@ export const SocialPanel: React.FC = () => {
                     background: profile.enriched ? 'rgba(34,197,94,0.15)' : 'transparent',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: profile.enriched ? '#22c55e' : 'var(--arix-text-secondary)',
+                    color: profile.enriched ? 'var(--arix-success)' : 'var(--arix-text-secondary)',
                     cursor: profile.enriched ? 'default' : 'pointer',
                     fontSize: 10
                   }}
@@ -388,7 +412,7 @@ export const SocialPanel: React.FC = () => {
                     background: dm.enabled ? 'rgba(34,197,94,0.15)' : 'transparent',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: dm.enabled ? '#22c55e' : 'var(--arix-text-secondary)',
+                    color: dm.enabled ? 'var(--arix-success)' : 'var(--arix-text-secondary)',
                     cursor: 'pointer',
                     fontSize: 10
                   }}

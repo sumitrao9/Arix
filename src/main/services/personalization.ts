@@ -495,3 +495,242 @@ function extractTitleFromDecisionMaker(decisionMaker?: any): string {
   }
   return decisionMaker.title || decisionMaker.position || ''
 }
+
+// ─── AI Personalization Engine ────────────────────────────────────────────────
+
+export interface AIPersonalizationOptions {
+  tone?: 'friendly' | 'professional' | 'direct' | 'storytelling'
+  length?: 'short' | 'medium' | 'long'
+  focus?: 'problem' | 'opportunity' | 'relationship' | 'value'
+  leadContext?: string
+}
+
+export interface AIPersonalizationResult {
+  openers: string[]
+  subjectLines: string[]
+  aiUsed: boolean
+  fallback: boolean
+  model?: string
+}
+
+const AI_OPENER_TEMPLATES: Record<string, string[]> = {
+  friendly: [
+    'I noticed {company} {verb} {topic} — we helped {similar_company} with a similar challenge and saved them {result}.',
+    "Quick question about {company}: {specific_observation}. I've been thinking about this since {recent_event}.",
+    "Hi {first_name}, I came across {company} and was impressed by {achievement}. We've been helping similar companies like {similar_company} with {problem}."
+  ],
+  professional: [
+    "Based on {company}'s recent expansion into {topic}, I wanted to share how {similar_company} achieved {result} by addressing the same challenge.",
+    "After reviewing {company}'s {category} profile, I identified 3 areas where our approach could add immediate value — particularly around {problem}.",
+    'I noticed {company} is in {category} space. We recently helped {similar_company} in the same vertical reduce their {metric} by {result} through {solution}.'
+  ],
+  direct: [
+    'Quick intro: {company} is in {category}. We help companies like yours {result} without {common_pain_point}. Worth 5 minutes?',
+    '{company} {verb} {topic}. If this is costing you {cost}, we have a proven fix. 30-second read.',
+    "{first_name}, three questions about {company}'s {process}: (1) Does it take {time} hours/week? (2) Could it be 60% faster? (3) Want the blueprint?"
+  ],
+  storytelling: [
+    "Last month, {similar_company} faced the same {problem} as {company}. Here's how we solved it — {result} in {timeline}.",
+    "I was reviewing {company}'s {category} presence when I thought of {similar_company}. They had the exact same {challenge} — here's what we did.",
+    'When {similar_company} was struggling with {problem}, they implemented a {solution}. Six weeks later, {result}. {company} might benefit from the same approach.'
+  ]
+}
+
+const AI_SUBJECT_LINE_TEMPLATES: Record<string, string[]> = {
+  friendly: [
+    '{first_name}, quick thought about {company}',
+    'Quick thought on {category} automation',
+    'Two ideas for {company}'
+  ],
+  professional: [
+    '{value_proposition} for {company}',
+    'How {similar_company} achieved {result} — applicable to {company}',
+    '3 opportunities to reduce {metric} at {company}'
+  ],
+  direct: [
+    '{metric} optimization for {company}',
+    'Quick fix for {problem} at {company}',
+    '{company} + {solution} = {result}'
+  ],
+  storytelling: [
+    'How {similar_company} solved {problem} — {result} for {company}?',
+    "The {problem} playbook: {similar_company}'s story applied to {company}",
+    'From {problem} to {result}: what {company} can learn from {similar_company}'
+  ]
+}
+
+export class AIPersonalizationService {
+  private openRouterKey: string | null
+  private openAiKey: string | null
+  private baseUrl: string
+  private model: string
+
+  constructor() {
+    this.openRouterKey = process.env.OPENROUTER_API_KEY || null
+    this.openAiKey = process.env.OPENAI_API_KEY || null
+    this.baseUrl = process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1'
+    this.model = process.env.OPENROUTER_MODEL || 'meta-llama/llama-3-8b-instruct:free'
+  }
+
+  private getApiKey(): string | null {
+    if (this.openRouterKey) return this.openRouterKey
+    if (this.openAiKey) return this.openAiKey
+    return null
+  }
+
+  isAIEnabled(): boolean {
+    return !!this.getApiKey()
+  }
+
+  async personalizeOpeners(
+    lead: Record<string, any>,
+    options: AIPersonalizationOptions = {}
+  ): Promise<AIPersonalizationResult> {
+    const tone = options.tone || 'professional'
+    const length = options.length || 'medium'
+    const focus = options.focus || 'opportunity'
+
+    if (this.isAIEnabled()) {
+      return this.generateAIBasedOpeners(lead, {
+        tone,
+        length,
+        focus,
+        leadContext: options.leadContext
+      })
+    }
+
+    return this.generateTemplateOpeners(lead, { tone, focus })
+  }
+
+  private async generateAIBasedOpeners(
+    lead: Record<string, any>,
+    options: { tone: string; length: string; focus: string; leadContext?: string }
+  ): Promise<AIPersonalizationResult> {
+    const prompt = `Generate 3 highly personalized, non-cliché cold email openers for a sales outreach.
+
+Lead context:
+- Business: ${lead.businessName || 'Unknown'}
+- Industry/Category: ${lead.category || 'Unknown'}
+- Website: ${lead.website || 'N/A'}
+- Decision Maker: ${lead.firstName || ''} ${lead.lastName || ''}
+- Role: ${lead.decisionMaker ? JSON.parse(lead.decisionMaker as string).title || '' : ''}
+- Enrichment Score: ${lead.enrichmentScore || 'N/A'}
+- Lead Source: ${lead.leadSource || 'N/A'}
+- Notes: ${lead.notes || 'None'}
+- Custom context: ${options.leadContext || 'None'}
+
+Style: ${options.tone}, ${options.length} length, focused on ${options.focus}.
+
+For each opener:
+- Start with the decision maker's first name (or the business name)
+- Reference something specific about their company
+- Create genuine curiosity
+- Avoid generic phrases like "I noticed" or "loved your work"
+
+Return ONLY a JSON array of objects with fields: opener (string), subject (string).
+Example: [{"opener": "...", "subject": "..."}, {"opener": "...", "subject": "..."}, {"opener": "...", "subject": "..."}]`
+
+    const result = await this.callAI(prompt, 1000)
+    if (result) {
+      try {
+        const parsed = JSON.parse(result)
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return {
+            openers: parsed.slice(0, 3).map((p) => p.opener),
+            subjectLines: parsed.slice(0, 3).map((p) => p.subject),
+            aiUsed: true,
+            fallback: false,
+            model: this.model
+          }
+        }
+      } catch (e) {
+        console.error('[AIPersonalization] Failed to parse AI response:', e)
+      }
+    }
+
+    return {
+      ...this.generateTemplateOpeners(lead, { tone: options.tone, focus: options.focus }),
+      aiUsed: false,
+      fallback: true
+    }
+  }
+
+  private generateTemplateOpeners(
+    lead: Record<string, any>,
+    options: { tone: string; focus: string }
+  ): AIPersonalizationResult {
+    const openers = AI_OPENER_TEMPLATES[options.tone] || AI_OPENER_TEMPLATES.professional
+    const subjects =
+      AI_SUBJECT_LINE_TEMPLATES[options.tone] || AI_SUBJECT_LINE_TEMPLATES.professional
+
+    const company = lead.businessName || 'your company'
+    const firstName = lead.firstName || ''
+    const category = lead.category || 'your industry'
+
+    const fillTemplate = (template: string): string =>
+      template
+        .replace(/{company}/g, company)
+        .replace(/{first_name}/g, firstName)
+        .replace(/{category}/g, category)
+        .replace(/{similar_company}/g, 'similar businesses')
+        .replace(/{verb}/g, 'in')
+        .replace(/{topic}/g, 'the market')
+        .replace(/{achievement}/g, 'your presence')
+        .replace(/{problem}/g, 'operational bottlenecks')
+        .replace(/{result}/g, 'significant time savings')
+        .replace(/{process}/g, 'operations')
+        .replace(/{metric}/g, 'costs')
+        .replace(/{solution}/g, 'automation')
+        .replace(/{time}/g, '10')
+        .replace(/{cost}/g, 'hours of manual work')
+        .replace(/{timeline}/g, '6 weeks')
+
+    return {
+      openers: openers.map(fillTemplate),
+      subjectLines: subjects.map(fillTemplate),
+      aiUsed: false,
+      fallback: true
+    }
+  }
+
+  private async callAI(prompt: string, maxTokens: number = 500): Promise<string | null> {
+    const apiKey = this.getApiKey()
+    if (!apiKey) return null
+
+    const isOpenRouter = this.openRouterKey && apiKey === this.openRouterKey
+
+    try {
+      const res = await fetch(
+        isOpenRouter
+          ? `${this.baseUrl}/chat/completions`
+          : 'https://api.openai.com/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+            ...(isOpenRouter
+              ? { 'HTTP-Referer': 'https://arix.local', 'X-Title': 'Arix AI Personalization' }
+              : {})
+          },
+          body: JSON.stringify({
+            model: isOpenRouter ? this.model : 'gpt-4o-mini',
+            messages: [{ role: 'user', content: prompt }],
+            temperature: 0.7,
+            max_tokens: maxTokens
+          })
+        }
+      )
+
+      const data = await res.json()
+      return data.choices?.[0]?.message?.content || null
+    } catch (e) {
+      console.error('[AIPersonalization] LLM call failed:', e)
+      return null
+    }
+  }
+}
+
+// ─── Singleton ─────────────────────────────────────────────────────────────────
+
+export const aiPersonalization = new AIPersonalizationService()

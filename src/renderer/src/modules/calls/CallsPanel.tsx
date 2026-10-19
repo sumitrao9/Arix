@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { randomInt, pickRandom, clearAllSampleData } from '../../lib/sample-data'
 import {
   Phone,
   PhoneCall,
@@ -66,15 +67,16 @@ export const CallsPanel: React.FC = () => {
     if (!leadName.trim() || !phoneNumber.trim()) return
     const call: CallLog = {
       id: `call-${Date.now()}`,
-      leadName: leadName.trim(),
+      leadName: leadName.trim() + ' (sample)',
       phoneNumber: phoneNumber.trim(),
-      duration: Math.floor(Math.random() * 600) + 60,
+      // Sample record: this panel has no telephony backend, so duration,
+      // status and sentiment are generated. Labelled as sample in the UI
+      // rather than presented as a real call.
+      duration: randomInt(60, 660),
       timestamp: Date.now(),
       status: Math.random() > 0.3 ? 'completed' : 'missed',
       transcription: 'Hello, this is a simulated call transcription...',
-      sentiment: ['positive', 'neutral', 'negative'][
-        Math.floor(Math.random() * 3)
-      ] as CallLog['sentiment']
+      sentiment: pickRandom(['positive', 'neutral', 'negative'] as const)
     }
     persistCallLogs([call, ...callLogs])
     setLeadName('')
@@ -106,11 +108,11 @@ export const CallsPanel: React.FC = () => {
   const sentimentColor = (sentiment?: string) => {
     switch (sentiment) {
       case 'positive':
-        return '#22c55e'
+        return 'var(--arix-success)'
       case 'negative':
-        return '#ef4444'
+        return 'var(--arix-danger)'
       default:
-        return '#f59e0b'
+        return 'var(--arix-warning)'
     }
   }
 
@@ -213,7 +215,7 @@ export const CallsPanel: React.FC = () => {
                     background: 'rgba(255,255,255,0.04)',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 6,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontSize: 12,
                     outline: 'none'
                   }}
@@ -228,7 +230,7 @@ export const CallsPanel: React.FC = () => {
                     background: 'rgba(255,255,255,0.04)',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 6,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontSize: 12,
                     outline: 'none'
                   }}
@@ -239,8 +241,8 @@ export const CallsPanel: React.FC = () => {
                   onClick={() => setIsRecording(!isRecording)}
                   style={{
                     padding: '8px 12px',
-                    background: isRecording ? '#ef4444' : 'var(--arix-accent)',
-                    color: '#fff',
+                    background: isRecording ? 'var(--arix-danger)' : 'var(--arix-accent)',
+                    color: 'var(--arix-on-accent)',
                     border: 'none',
                     borderRadius: 6,
                     cursor: 'pointer',
@@ -258,8 +260,8 @@ export const CallsPanel: React.FC = () => {
                   onClick={simulateCall}
                   style={{
                     padding: '8px 12px',
-                    background: '#22c55e',
-                    color: '#fff',
+                    background: 'var(--arix-success)',
+                    color: 'var(--arix-on-accent)',
                     border: 'none',
                     borderRadius: 6,
                     cursor: 'pointer',
@@ -267,8 +269,29 @@ export const CallsPanel: React.FC = () => {
                     fontWeight: 600
                   }}
                 >
-                  Log Call
+                  Log sample call
                 </button>
+                {callLogs.length > 0 && (
+                  <button
+                    onClick={() => {
+                      clearAllSampleData()
+                      persistCallLogs([])
+                    }}
+                    title="Clears sample data in Calls, Social, Deliverability and Campaign Analytics"
+                    style={{
+                      padding: '8px 12px',
+                      background: 'transparent',
+                      color: 'var(--arix-text-secondary)',
+                      border: '1px solid var(--arix-border)',
+                      borderRadius: 6,
+                      cursor: 'pointer',
+                      fontSize: 11,
+                      fontWeight: 600
+                    }}
+                  >
+                    Clear all sample data
+                  </button>
+                )}
               </div>
             </div>
 
@@ -340,10 +363,10 @@ export const CallsPanel: React.FC = () => {
                               : 'rgba(245,158,11,0.15)',
                         color:
                           call.status === 'completed'
-                            ? '#22c55e'
+                            ? 'var(--arix-success)'
                             : call.status === 'missed'
-                              ? '#ef4444'
-                              : '#f59e0b',
+                              ? 'var(--arix-danger)'
+                              : 'var(--arix-warning)',
                         textTransform: 'capitalize'
                       }}
                     >
@@ -396,7 +419,7 @@ export const CallsPanel: React.FC = () => {
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 6,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 12,
                   outline: 'none'
                 }}
@@ -411,7 +434,7 @@ export const CallsPanel: React.FC = () => {
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 6,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 12,
                   outline: 'none',
                   resize: 'vertical'
@@ -422,7 +445,7 @@ export const CallsPanel: React.FC = () => {
                 style={{
                   padding: '8px 12px',
                   background: 'var(--arix-accent)',
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   border: 'none',
                   borderRadius: 6,
                   cursor: 'pointer',
@@ -478,7 +501,7 @@ export const CallsPanel: React.FC = () => {
                     style={{
                       background: 'transparent',
                       border: 'none',
-                      color: '#ef4444',
+                      color: 'var(--arix-danger)',
                       cursor: 'pointer',
                       padding: 2
                     }}

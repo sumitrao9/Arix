@@ -1,4 +1,5 @@
 import { MailEngine } from './mail-engine'
+import Store from 'electron-store'
 import nodemailer from 'nodemailer'
 import { ImapFlow } from 'imapflow'
 import { EncryptionService } from './encryption'
@@ -6,6 +7,15 @@ import { injectTrackingIntoEmail } from './email-tracking'
 // Phase 1 fix: email.ts now references imap-smtp-provider instead of
 // duplicating smtp/imap host resolution or relying on placeholder hosts.
 import { ImapSmtpProvider } from './providers/imap-smtp-provider'
+
+const StoreClass = typeof Store === 'function' ? Store : (Store as any).default
+const trackingStore = new StoreClass()
+
+// Global opt-in set via the `email:configureTracking` IPC channel. Explicit
+// per-send flags always win; this only supplies the default.
+function trackingEnabledByDefault(): boolean {
+  return trackingStore.get('tracking.enabled') === true
+}
 
 export interface EmailCredentials {
   pass?: string
@@ -242,12 +252,15 @@ export class EmailService {
       let trackingPixel = ''
       let clickRedirects = new Map<string, string>()
 
-      if (options.trackOpens || options.trackClicks) {
+      const trackOpens = options.trackOpens ?? trackingEnabledByDefault()
+      const trackClicks = options.trackClicks ?? trackingEnabledByDefault()
+
+      if (trackOpens || trackClicks) {
         const trackingResult = injectTrackingIntoEmail(
           htmlBody,
           messageId,
           threadId,
-          options.trackClicks ? options.trackLinks || [] : undefined
+          trackClicks ? options.trackLinks || [] : undefined
         )
         htmlBody = trackingResult.html
         trackingPixel = trackingResult.trackingPixel

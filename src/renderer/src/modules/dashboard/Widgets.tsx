@@ -2,10 +2,10 @@ import React from 'react'
 
 export const LiveWorkers: React.FC = () => {
   const workers = [
-    { name: 'Browser Agent', status: 'Active', color: '#10b981' },
-    { name: 'Data Scraper', status: 'Active', color: '#10b981' },
-    { name: 'Email Sender', status: 'Active', color: '#10b981' },
-    { name: 'File Monitor', status: 'Idle', color: '#f59e0b' }
+    { name: 'Browser Agent', status: 'Active', color: 'var(--arix-success)' },
+    { name: 'Data Scraper', status: 'Active', color: 'var(--arix-success)' },
+    { name: 'Email Sender', status: 'Active', color: 'var(--arix-success)' },
+    { name: 'File Monitor', status: 'Idle', color: 'var(--arix-warning)' }
   ]
 
   return (

@@ -6,36 +6,184 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  font-family:
-    'Inter',
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  font-family: var(--arix-font-sans);
   background: var(--arix-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Premium subtle grain texture overlay (adds tactile depth without visual noise) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 200px 200px;
+}
+
+/* Light theme grain (even more subtle) */
+[data-theme='light'] body::before {
+  opacity: 0.015;
+}
+
+/* Refined focus-visible: softer, more elegant ring with subtle glow */
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--arix-border-strong), 0 0 0 3px var(--arix-accent-soft);
+  border-radius: var(--arix-radius-xs);
+}
+
+/* Premium selection color */
+::selection {
+  background: linear-gradient(135deg, var(--arix-accent-soft), rgba(139, 92, 246, 0.18));
+  color: var(--arix-text-primary);
+}
+
+/* Premium scrollbar - softer, more refined */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(139, 92, 246, 0.08);
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  transition: background 0.2s ease;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 92, 246, 0.15);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* =========================================================================
+   Premium Design Utilities
+   ========================================================================= */
+
+/* Micro-interactions: button press scale */
+.arix-btn-press {
+  transition: transform 0.1s var(--arix-ease), box-shadow 0.2s var(--arix-ease);
+}
+.arix-btn-press:active {
+  transform: scale(0.97);
+}
+
+/* Skeleton loader with shimmer */
+.arix-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--arix-hover) 0%,
+    var(--arix-hover-strong) 50%,
+    var(--arix-hover) 100%
+  );
+  background-size: 200% 100%;
+  animation: arixShimmer 1.8s infinite;
+  border-radius: var(--arix-radius-sm);
+}
+@keyframes arixShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Staggered reveal animations */
+.arix-stagger {
+  opacity: 0;
+  animation: arixStaggerIn var(--arix-dur-slow) var(--arix-ease-out) forwards;
+}
+@keyframes arixStaggerIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Hover persistence with smooth fade-out */
+.arix-hover-persist {
+  transition: background 0.3s var(--arix-ease), color 0.3s var(--arix-ease);
+}
+
+/* Glass noise texture refinement (more realistic) */
+.arix-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.015;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 200px 200px;
+  border-radius: inherit;
+}
+
+/* Subtle inner border for elevated surfaces */
+.arix-inner-border {
+  box-shadow: var(--arix-shadow-sm), inset 0 1px 0 var(--arix-inner-border);
+}
+
+/* Hover color shift (hue shift on hover) */
+.arix-hue-shift {
+  transition: color 0.3s ease, background 0.3s ease, border-color 0.3s ease;
+}
+.arix-hue-shift:hover {
+  filter: hue-rotate(-5deg) brightness(1.05);
+}
+
+/* Dynamic typography scale */
+.arix-text-balance {
+  text-wrap: balance;
+  line-height: 1.4;
+}
+.arix-heading-tight {
+  letter-spacing: var(--arix-ls-tight);
+  line-height: 1.2;
+}
+.arix-heading-wide {
+  letter-spacing: var(--arix-ls-wide);
+  line-height: 1.3;
+}
+.arix-caption {
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  font-size: var(--arix-text-xs);
+  font-weight: 600;
+  color: var(--arix-text-tertiary);
 }
 * {
   box-sizing: border-box;
 }
 
-/* Dockview clean, borderless, dark glassmorphic styling overrides */
+/* Dockview clean, borderless, premium dark styling overrides */
 .dockview-theme-dark {
   --dv-separator-color: rgba(255, 255, 255, 0.04) !important;
-  --dv-tabs-and-actions-container-background-color: var(--arix-bg-surface) !important;
+  --dv-tabs-and-actions-container-background-color: var(--arix-bg-2) !important;
   --dv-tab-background-color: transparent !important;
-  --dv-tab-selected-background-color: rgba(255, 255, 255, 0.04) !important;
+  --dv-tab-selected-background-color: rgba(139, 92, 246, 0.06) !important;
   --dv-tab-color: var(--arix-text-secondary) !important;
-  --dv-tab-selected-color: #fff !important;
-  --dv-active-tab-selected-color: #fff !important;
+  --dv-tab-selected-color: var(--arix-text-primary) !important;
+  --dv-active-tab-selected-color: var(--arix-text-primary) !important;
   --dv-group-view-background-color: var(--arix-bg) !important;
 }
 
 .dockview-theme-light {
-  --dv-separator-color: rgba(0, 0, 0, 0.06) !important;
-  --dv-tabs-and-actions-container-background-color: var(--arix-bg-surface) !important;
+  --dv-separator-color: rgba(0, 0, 0, 0.05) !important;
+  --dv-tabs-and-actions-container-background-color: var(--arix-bg-2) !important;
   --dv-tab-background-color: transparent !important;
-  --dv-tab-selected-background-color: rgba(0, 0, 0, 0.04) !important;
+  --dv-tab-selected-background-color: rgba(139, 92, 246, 0.04) !important;
   --dv-tab-color: var(--arix-text-secondary) !important;
   --dv-tab-selected-color: #1a1a1a !important;
   --dv-active-tab-selected-color: #1a1a1a !important;
@@ -54,26 +202,31 @@ body,
 .dockview-tab {
   border: none !important;
   font-size: 11px !important;
-  font-weight: 600 !important;
+  font-weight: 500 !important;
   text-transform: capitalize !important;
-  letter-spacing: 0.2px !important;
-  padding: 0 16px !important;
+  letter-spacing: 0.15px !important;
+  padding: 0 14px !important;
+  transition: color 0.2s ease, background 0.2s ease;
 }
 
 .dockview-tab::after {
   content: '';
   position: absolute;
   bottom: 0;
-  left: 0;
-  right: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 16px;
   height: 2px;
   background: var(--arix-accent) !important;
+  border-radius: 999px;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1), width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .dockview-tab.selected::after {
   opacity: 1 !important;
+  width: 24px;
+  box-shadow: 0 0 6px var(--arix-accent-glow);
 }
 
 @keyframes arix-shimmer {
@@ -83,4 +236,20 @@ body,
   100% {
     background-position: -200% 0;
   }
+}
+
+/* Subtle backdrop blur refinement for glass panels */
+.arix-glass {
+  backdrop-filter: blur(20px) saturate(140%) brightness(1.02);
+  -webkit-backdrop-filter: blur(20px) saturate(140%) brightness(1.02);
+}
+
+.arix-glass-strong {
+  backdrop-filter: blur(24px) saturate(150%) brightness(1.03);
+  -webkit-backdrop-filter: blur(24px) saturate(150%) brightness(1.03);
+}
+
+/* Subtle inner glow for elevated surfaces */
+.arix-elevated-glow {
+  box-shadow: var(--arix-shadow-md), inset 0 1px 0 rgba(255, 255, 255, 0.03);
 }

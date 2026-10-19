@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { randomInt, clearAllSampleData } from '../../lib/sample-data'
 import {
   TrendingUp,
   Mail,
@@ -9,43 +10,17 @@ import {
   BarChart3,
   Calendar
 } from 'lucide-react'
-import { Bar, Doughnut, Line } from 'react-chartjs-2'
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  PointElement,
-  LineElement,
-  Filler
-} from 'chart.js'
-
-ChartJS.register(
-  CategoryScale,
-  LinearScale,
-  BarElement,
-  Title,
-  Tooltip,
-  Legend,
-  ArcElement,
-  PointElement,
-  LineElement,
-  Filler
-)
+import { LazyBarChart, LazyDoughnutChart, LazyLineChart } from '../../components/shared/LazyChart'
 
 const CHART_DEFAULTS = {
-  plugins: { legend: { labels: { color: '#a09cbb', font: { size: 11 } } } },
+  plugins: { legend: { labels: { color: 'var(--arix-text-secondary)', font: { size: 11 } } } },
   scales: {
     x: {
-      ticks: { color: '#a09cbb', font: { size: 10 } },
+      ticks: { color: 'var(--arix-text-secondary)', font: { size: 10 } },
       grid: { color: 'rgba(255,255,255,0.04)' }
     },
     y: {
-      ticks: { color: '#a09cbb', font: { size: 10 } },
+      ticks: { color: 'var(--arix-text-secondary)', font: { size: 10 } },
       grid: { color: 'rgba(255,255,255,0.04)' }
     }
   },
@@ -57,7 +32,7 @@ const DOUGHNUT_DEFAULTS = {
   plugins: {
     legend: {
       position: 'bottom' as const,
-      labels: { color: '#a09cbb', font: { size: 10 }, padding: 12 }
+      labels: { color: 'var(--arix-text-secondary)', font: { size: 10 }, padding: 12 }
     }
   },
   maintainAspectRatio: false,
@@ -100,12 +75,12 @@ export const CampaignsAnalyticsPanel: React.FC = () => {
     const campaign: CampaignMetric = {
       id: `camp-${Date.now()}`,
       name: `Campaign ${campaigns.length + 1}`,
-      sent: Math.floor(Math.random() * 500) + 100,
-      opens: Math.floor(Math.random() * 200) + 50,
-      clicks: Math.floor(Math.random() * 80) + 10,
-      replies: Math.floor(Math.random() * 30) + 5,
-      revenue: Math.floor(Math.random() * 5000) + 500,
-      cost: Math.floor(Math.random() * 500) + 100,
+      sent: randomInt(100, 599),
+      opens: randomInt(50, 249),
+      clicks: randomInt(10, 89),
+      replies: randomInt(5, 34),
+      revenue: randomInt(500, 5499),
+      cost: randomInt(100, 599),
       date: new Date().toISOString().split('T')[0]
     }
     persist([...campaigns, campaign])
@@ -150,14 +125,14 @@ export const CampaignsAnalyticsPanel: React.FC = () => {
       {
         label: 'Revenue',
         data: campaigns.map((c) => c.revenue),
-        borderColor: '#22c55e',
+        borderColor: 'var(--arix-success)',
         backgroundColor: 'rgba(34, 197, 94, 0.1)',
         fill: true
       },
       {
         label: 'Cost',
         data: campaigns.map((c) => c.cost),
-        borderColor: '#ef4444',
+        borderColor: 'var(--arix-danger)',
         backgroundColor: 'rgba(239, 68, 68, 0.1)',
         fill: true
       }
@@ -169,6 +144,7 @@ export const CampaignsAnalyticsPanel: React.FC = () => {
     datasets: [
       {
         data: [45, 25, 15, 15],
+        // eslint-disable-next-line no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues
         backgroundColor: ['#3b82f6', '#0a84ff', '#1da1f2', '#22c55e']
       }
     ]
@@ -203,21 +179,57 @@ export const CampaignsAnalyticsPanel: React.FC = () => {
         >
           <BarChart3 size={18} /> Campaign Analytics & ROI
         </div>
-        <button
-          onClick={addDemoCampaign}
-          style={{
-            padding: '6px 12px',
-            background: 'var(--arix-accent)',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 6,
-            cursor: 'pointer',
-            fontSize: 11,
-            fontWeight: 600
-          }}
-        >
-          + Add Campaign
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            onClick={addDemoCampaign}
+            style={{
+              padding: '6px 12px',
+              background: 'var(--arix-accent)',
+              color: 'var(--arix-on-accent)',
+              border: 'none',
+              borderRadius: 6,
+              cursor: 'pointer',
+              fontSize: 11,
+              fontWeight: 600
+            }}
+          >
+            + Add sample campaign
+          </button>
+          {campaigns.length > 0 && (
+            <button
+              onClick={() => {
+                clearAllSampleData()
+                persist([])
+              }}
+              title="Clears sample data in Calls, Social, Deliverability and Campaign Analytics"
+              style={{
+                padding: '6px 12px',
+                background: 'transparent',
+                color: 'var(--arix-text-secondary)',
+                border: '1px solid var(--arix-border)',
+                borderRadius: 6,
+                cursor: 'pointer',
+                fontSize: 11,
+                fontWeight: 600
+              }}
+            >
+              Clear all sample data
+            </button>
+          )}
+        </div>
+      </div>
+      <div
+        style={{
+          padding: '6px 10px',
+          borderRadius: 6,
+          border: '1px solid var(--arix-border)',
+          background: 'var(--arix-warning-soft)',
+          color: 'var(--arix-text-secondary)',
+          fontSize: 11
+        }}
+      >
+        No campaign tracking provider is connected here yet — these metrics are generated samples.
+        Real performance lives in Outreach Performance.
       </div>
 
       <div
@@ -228,24 +240,29 @@ export const CampaignsAnalyticsPanel: React.FC = () => {
         }}
       >
         {[
-          { label: 'Total Sent', value: totalSent, icon: <Mail size={14} />, color: '#3b82f6' },
+          {
+            label: 'Total Sent',
+            value: totalSent,
+            icon: <Mail size={14} />,
+            color: 'var(--arix-info)'
+          },
           {
             label: 'Open Rate',
             value: `${openRate.toFixed(1)}%`,
             icon: <Eye size={14} />,
-            color: '#22c55e'
+            color: 'var(--arix-success)'
           },
           {
             label: 'Click Rate',
             value: `${clickRate.toFixed(1)}%`,
             icon: <MousePointer size={14} />,
-            color: '#f59e0b'
+            color: 'var(--arix-warning)'
           },
           {
             label: 'ROI',
             value: `${roi.toFixed(1)}%`,
             icon: <DollarSign size={14} />,
-            color: '#a855f7'
+            color: 'var(--arix-accent)'
           }
         ].map((stat) => (
           <div
@@ -317,17 +334,17 @@ export const CampaignsAnalyticsPanel: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {activeTab === 'overview' && (
               <div style={{ height: 300 }}>
-                <Bar data={barData} options={CHART_DEFAULTS} />
+                <LazyBarChart data={barData} options={CHART_DEFAULTS} />
               </div>
             )}
             {activeTab === 'cohort' && (
               <div style={{ height: 300 }}>
-                <Line data={roiData} options={CHART_DEFAULTS} />
+                <LazyLineChart data={roiData} options={CHART_DEFAULTS} />
               </div>
             )}
             {activeTab === 'channels' && (
               <div style={{ height: 300, display: 'flex', justifyContent: 'center' }}>
-                <Doughnut data={channelData} options={DOUGHNUT_DEFAULTS} />
+                <LazyDoughnutChart data={channelData} options={DOUGHNUT_DEFAULTS} />
               </div>
             )}
           </div>

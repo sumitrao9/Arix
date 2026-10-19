@@ -13,12 +13,13 @@ import {
   leads,
   messages,
   emailAccounts,
-  executionLogs
+  executionLogs,
+  threads
 } from '../db/schema'
-import { eq as eqDrizzle, count, sql, desc } from 'drizzle-orm'
+import { eq as eqDrizzle, count, sql, desc, gte, and, or } from 'drizzle-orm'
 import { loadUnpackedExtension } from '../extension-loader'
-import { planDomainCrawl } from '../services/crawler'
-import { ScreenshotService } from '../services/screenshot'
+import { automationEngine } from '../services/automation-engine'
+import { aiPersonalization } from '../services/personalization'
 import { downloadManager } from '../services/download-manager'
 import { randomUUID } from 'crypto'
 import { isSafePath } from '../security'
@@ -59,6 +60,7 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
     'tab:toggleDevTools',
     'session:configure',
     'sys:getStats',
+    'stats:overview',
     'workspace:save',
     'workspace:load',
     'workspace:list',
@@ -85,8 +87,8 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
     'jobs:list',
     'jobs:retry',
     'crawler:plan',
-    'templates:list',
-    'templates:save',
+    'outreach-templates:list',
+    'outreach-templates:save',
     'notes:list',
     'notes:save',
     'notes:read',
@@ -204,6 +206,84 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
       }
     } catch (e) {
       console.error('sys:getStats error', e)
+      return null
+    }
+  })
+
+  /**
+   * Cheap aggregate snapshot for the shell (StatusBar, Dashboard, Inspector).
+   * Counts are computed in SQL so the renderer never ships full tables just
+   * to display a number. The renderer polls this (via the stats store) at a
+   * fixed interval and is pushed to on job/email events.
+   */
+  ipcMain.handle('stats:overview', async () => {
+    const startOfToday = new Date().setHours(0, 0, 0, 0)
+    try {
+      const [
+        totalLeads,
+        qualifiedLeads,
+        repliedLeads,
+        contactedLeads,
+        emailCount,
+        jobsTotal,
+        jobsRunning,
+        jobsQueued,
+        jobsFailed,
+        sentToday,
+        threadCount
+      ] = await Promise.all([
+        db.select({ value: count() }).from(leads),
+        db.select({ value: count() }).from(leads).where(eqDrizzle(leads.status, 'Qualified')),
+        db.select({ value: count() }).from(leads).where(eqDrizzle(leads.status, 'Replied')),
+        db
+          .select({ value: count() })
+          .from(leads)
+          .where(or(eqDrizzle(leads.status, 'Sent'), eqDrizzle(leads.status, 'Contacted'))),
+        db.select({ value: count() }).from(emailAccounts),
+        db.select({ value: count() }).from(jobQueue),
+        db.select({ value: count() }).from(jobQueue).where(eqDrizzle(jobQueue.status, 'running')),
+        db.select({ value: count() }).from(jobQueue).where(eqDrizzle(jobQueue.status, 'queued')),
+        db.select({ value: count() }).from(jobQueue).where(eqDrizzle(jobQueue.status, 'failed')),
+        db
+          .select({ value: count() })
+          .from(messages)
+          .where(and(eqDrizzle(messages.direction, 'outbound'), gte(messages.at, startOfToday))),
+        db.select({ value: count() }).from(threads)
+      ])
+
+      const recentJobs = await db
+        .select({
+          id: jobQueue.id,
+          type: jobQueue.type,
+          status: jobQueue.status,
+          runAt: jobQueue.runAt,
+          updatedAt: jobQueue.updatedAt
+        })
+        .from(jobQueue)
+        .orderBy(desc(jobQueue.updatedAt))
+        .limit(15)
+        .all()
+
+      return {
+        leads: {
+          total: totalLeads[0]?.value || 0,
+          qualified: qualifiedLeads[0]?.value || 0,
+          replied: repliedLeads[0]?.value || 0,
+          contacted: contactedLeads[0]?.value || 0
+        },
+        emailAccounts: emailCount[0]?.value || 0,
+        jobs: {
+          total: jobsTotal[0]?.value || 0,
+          running: jobsRunning[0]?.value || 0,
+          queued: jobsQueued[0]?.value || 0,
+          failed: jobsFailed[0]?.value || 0,
+          recent: recentJobs
+        },
+        sentToday: sentToday[0]?.value || 0,
+        threads: threadCount[0]?.value || 0
+      }
+    } catch (e: any) {
+      console.error('stats:overview error', e)
       return null
     }
   })
@@ -639,24 +719,11 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
     }
   })
 
-  // --- Crawler ---
-  ipcMain.handle('crawler:plan', async (_, { domain }) => {
-    return await planDomainCrawl(domain)
+  // --- Outreach Templates (distinct from project templates on the templates:* channels) ---
+  ipcMain.handle('outreach-templates:list', async () => {
+    return { success: true, templates: (store.get('outreach_templates') as any[]) || [] }
   })
-
-  // --- Templates ---
-  ipcMain.handle('templates:list', async () => {
-    return store.get('outreach_templates', [
-      {
-        id: 't1',
-        name: 'Standard Proposal',
-        subject: 'Partnership proposal for {{businessName}}',
-        body: 'Hi,\n\nI noticed some web opportunities for {{businessName}} and would love to help.'
-      }
-    ])
-  })
-
-  ipcMain.handle('templates:save', async (_, { templates }) => {
+  ipcMain.handle('outreach-templates:save', async (_, { templates }) => {
     store.set('outreach_templates', templates)
     return { success: true }
   })
@@ -829,15 +896,67 @@ export function setupSystemHandlers(container: any, db: any, store: any) {
     }
   })
 
-  // --- Screenshot ---
-  ipcMain.handle('leads:captureScreenshot', async (_, { leadId, website }) => {
-    const res = await ScreenshotService.captureLeadScreenshot(website, leadId)
-    if (res.success && res.filePath) {
-      await db
-        .update(leads)
-        .set({ screenshotPath: res.filePath, updatedAt: Date.now() })
-        .where(eqDrizzle(leads.id, leadId))
+  // --- Automation Engine (Unified) ---
+  ipcMain.handle('automation:status', async () => {
+    return automationEngine.getStatus()
+  })
+
+  ipcMain.handle('automation:setMode', async (_, mode: 'rule-based' | 'ai-assisted') => {
+    automationEngine.setMode(mode)
+    return { success: true, mode }
+  })
+
+  ipcMain.handle('automation:setDryRun', async (_, enabled: boolean) => {
+    automationEngine.setDryRun(enabled)
+    return { success: true, dryRun: enabled }
+  })
+
+  ipcMain.handle('automation:registerTrigger', async (_, trigger) => {
+    const result = automationEngine.registerTrigger(trigger)
+    return { success: true, trigger: result }
+  })
+
+  ipcMain.handle('automation:removeTrigger', async (_, { triggerId }) => {
+    automationEngine.removeTrigger(triggerId)
+    return { success: true }
+  })
+
+  ipcMain.handle('automation:listTriggers', async () => {
+    return automationEngine.getTriggers()
+  })
+
+  ipcMain.handle('automation:fireEvent', async (_, { event, module, payload }) => {
+    await automationEngine.fireEvent(event, module, payload)
+    return { success: true }
+  })
+
+  ipcMain.handle('automation:executeWorkflow', async (_, { workflowId, context }) => {
+    const result = await automationEngine.executeWorkflow(workflowId, context)
+    return { success: true, result }
+  })
+
+  ipcMain.handle('automation:listWorkflows', async () => {
+    const workflows = await automationEngine.listWorkflows()
+    return { success: true, workflows }
+  })
+
+  // --- AI Personalization ---
+  ipcMain.handle('ai:personalizeOpeners', async (_, { leadId, options }) => {
+    try {
+      const lead = (await db.select().from(leads).where(eqDrizzle(leads.id, leadId)))[0]
+      if (!lead) return { success: false, error: 'Lead not found' }
+
+      const result = await aiPersonalization.personalizeOpeners(
+        { ...lead, decisionMaker: lead.decisionMaker },
+        options
+      )
+      return { success: true, result }
+    } catch (err: any) {
+      return { success: false, error: err.message }
     }
-    return res
+  })
+
+  ipcMain.handle('ai:isEnabled', async () => {
+    return { success: true, enabled: aiPersonalization.isAIEnabled() }
   })
 }

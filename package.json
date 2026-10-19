@@ -16,6 +16,9 @@
     "dev": "electron-vite dev",
     "dev:debug": "electron-vite dev --inspect=5858 -- --remote-debugging-port=9222",
     "build": "npm run typecheck && electron-vite build",
+    "build:analyze": "electron-vite build --mode analyze",
+    "mcp:dev": "tsx src/main/mcp/server.ts",
+    "mcp:start": "node out/main/mcp/server.js",
     "postinstall": "electron-builder install-app-deps",
     "build:unpack": "npm run build && electron-builder --dir",
     "build:win": "npm run build && electron-builder --win",
@@ -41,6 +44,7 @@
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@heroicons/react": "^2.2.0",
+    "@modelcontextprotocol/sdk": "^1.30.0",
     "@monaco-editor/react": "^4.7.0",
     "@radix-ui/react-context-menu": "^2.3.7",
     "@radix-ui/react-dialog": "^1.1.23",
@@ -78,7 +82,6 @@
     "react-colorful": "^5.8.0",
     "react-hot-toast": "^2.6.0",
     "react-window": "^2.3.0",
-    "recharts": "^3.10.1",
     "robots-parser": "^3.0.1",
     "simple-git": "^3.36.0",
     "sitemapper": "^4.1.6",
@@ -107,7 +110,7 @@
     "@types/ws": "^8.5.0",
     "@vitejs/plugin-react": "^5.1.1",
     "drizzle-kit": "^0.31.10",
-    "electron": "^32.2.0",
+    "electron": "^32.3.3",
     "electron-builder": "^26.0.12",
     "electron-vite": "^5.0.0",
     "eslint": "^9.39.1",
@@ -115,11 +118,20 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "husky": "^9.1.7",
+    "lint-staged": "^17.3.0",
     "prettier": "^3.7.4",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
+    "rollup-plugin-visualizer": "^7.0.1",
     "typescript": "^5.9.3",
     "vite": "^7.2.6",
     "vitest": "^4.1.10"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": "eslint --fix",
+    "*.{json,md}": "prettier --write"
+  },
+  "allowScripts": {
+    "electron@32.3.3": true
   }
 }

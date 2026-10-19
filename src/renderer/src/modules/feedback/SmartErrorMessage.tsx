@@ -22,14 +22,14 @@ interface SmartErrorMessageProps {
 const categoryConfig = {
   network: {
     icon: AlertTriangle,
-    color: '#f59e0b',
+    color: 'var(--arix-warning)',
     bg: 'rgba(245,158,11,0.1)',
     border: 'rgba(245,158,11,0.25)',
     label: 'Network Error'
   },
   validation: {
     icon: XCircle,
-    color: '#ef4444',
+    color: 'var(--arix-danger)',
     bg: 'rgba(239,68,68,0.1)',
     border: 'rgba(239,68,68,0.25)',
     label: 'Validation Error'
@@ -43,7 +43,7 @@ const categoryConfig = {
   },
   timeout: {
     icon: AlertTriangle,
-    color: '#f59e0b',
+    color: 'var(--arix-warning)',
     bg: 'rgba(245,158,11,0.1)',
     border: 'rgba(245,158,11,0.25)',
     label: 'Request Timeout'

@@ -7,8 +7,5 @@ export default defineConfig({
   dialect: 'sqlite',
   dbCredentials: {
     url: './temp-introspect.db'
-  },
-  schemaFilter: (table) => {
-    return true
   }
 })

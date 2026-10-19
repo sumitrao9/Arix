@@ -14,12 +14,14 @@
 // Returns an array of extracted business objects from whatever page is
 // currently loaded — schema.org/JSON-LD first (highest confidence),
 // falling back to structural card detection for sites without it.
+// Modern Google Maps & local directory card extractor
 export const SCRAPE_PAGE_JS = `
 (function() {
   const results = [];
   const seen = new Set();
   const stats = { containersFound: 0, extracted: 0, schemaFound: 0 };
 
+  // 1. First check JSON-LD Structured Data
   try {
     const scripts = document.querySelectorAll('script[type="application/ld+json"]');
     scripts.forEach(s => {
@@ -29,7 +31,7 @@ export const SCRAPE_PAGE_JS = `
         items.forEach(item => {
           const type = item['@type'] || '';
           const types = Array.isArray(type) ? type : [type];
-          const isBusiness = types.some(t => /LocalBusiness|Organization|Restaurant|Store|ProfessionalService|FoodEstablishment/i.test(t));
+          const isBusiness = types.some(t => /LocalBusiness|Organization|Restaurant|Store|ProfessionalService|FoodEstablishment|Dentist|Doctor|Plumber|Electrician|Salon/i.test(t));
           if (!isBusiness || !item.name || seen.has(item.name)) return;
           const addr = item.address;
           const addressStr = addr && typeof addr === 'object'
@@ -49,127 +51,236 @@ export const SCRAPE_PAGE_JS = `
     });
   } catch (e) {}
 
-  const GARBAGE_NAME_PATTERNS = /^(sponsored|advertisement|see all|show more|next|previous|page \\d+)$|^results? for\\b/i;
+  const GARBAGE_NAME_PATTERNS = /^(sponsored|advertisement|see all|show more|next|previous|page \\d+|results? for|web results|people also search for)\\b/i;
 
   function safeExtract(container) {
     stats.containersFound++;
     try {
-      const name = (container.getAttribute('aria-label') ||
-        container.querySelector('.qBF1Pd, .fontHeadlineSmall, h2, .title, [class*="name"]')?.textContent || '').trim();
+      // Find business name from modern Google Maps title selectors or standard heading/aria attributes
+      const nameEl = container.querySelector('.qBF1Pd, .fontHeadlineSmall, .fontTitleMedium, h2, .title, [class*="title"], [class*="name"]');
+      const name = (nameEl ? nameEl.textContent : (container.getAttribute('aria-label') || '')).trim();
       if (!name || GARBAGE_NAME_PATTERNS.test(name) || name.length < 2 || seen.has(name)) return null;
 
+      // Extract all text lines
       const text = container.innerText || '';
       const lines = text.split('\\n').map(l => l.trim()).filter(Boolean);
       const nameLineIdx = lines.findIndex(l => l === name || l.includes(name));
 
-      let phone = null;
+      // Extract phone number
+      let phone = '';
       for (const line of lines) {
-        const m = line.match(/(\\+?\\(?\\d{1,4}\\)?[\\s\\-]?\\d{2,4}[\\s\\-]?\\d{3,4}[\\s\\-]?\\d{0,4})/);
-        if (m && m[1].replace(/\\D/g, '').length >= 8) { phone = m[1].trim(); break; }
+        const m = line.match(/(\\+?\\(?\\d{1,4}\\)?[\\s\\-]?[\\(]?\\d{2,4}[\\)]?[\\s\\-]?\\d{3,4}[\\s\\-]?\\d{0,4})/);
+        if (m && m[1].replace(/\\D/g, '').length >= 7 && !/^\\d{1,2}:\\d{2}/.test(m[1])) {
+          phone = m[1].trim();
+          break;
+        }
       }
-      let rating = null;
-      for (const line of lines) { if (/^\\d(\\.\\d)?$/.test(line)) { rating = line; break; } }
-      let reviewCount = null;
-      for (const line of lines) { const m = line.match(/^\\(([\\d,]+)\\)$/); if (m) { reviewCount = m[1].replace(/,/g, ''); break; } }
 
-      const addressAttrEl = container.querySelector('[data-item-id^="address"]');
-      const addressLine = (addressAttrEl && addressAttrEl.textContent.trim()) ||
-        lines.find(l => /\\d.*\\b(St|Rd|Ave|Dr|Blvd|Hwy|Street|Road|Way|Ln|Pl|Tunnel|Tce|Terrace|Cct|Circuit|Pde|Parade)\\b/i.test(l)) || '';
+      // Extract rating & review count
+      let rating = '';
+      let reviewCount = '';
+      const ratingEl = container.querySelector('.MW4etd, [aria-label*="stars"], [aria-label*="rating"]');
+      if (ratingEl) {
+        const ratingText = ratingEl.getAttribute('aria-label') || ratingEl.textContent || '';
+        const rm = ratingText.match(/(\\d\\.\\d|\\d)/);
+        if (rm) rating = rm[1];
+      }
+      if (!rating) {
+        for (const line of lines) {
+          if (/^\\d(\\.\\d)?$/.test(line) && parseFloat(line) <= 5.0) { rating = line; break; }
+        }
+      }
 
+      const reviewEl = container.querySelector('.UY7F9, [aria-label*="reviews"]');
+      if (reviewEl) {
+        const revText = reviewEl.getAttribute('aria-label') || reviewEl.textContent || '';
+        const rcm = revText.match(/([\\d,]+)/);
+        if (rcm) reviewCount = rcm[1].replace(/,/g, '');
+      }
+      if (!reviewCount) {
+        for (const line of lines) {
+          const m = line.match(/^\\(([\\d,]+)\\)$/);
+          if (m) { reviewCount = m[1].replace(/,/g, ''); break; }
+        }
+      }
+
+      // Extract address
+      const addressAttrEl = container.querySelector('[data-item-id^="address"], .W4Efsd:last-child');
+      let addressLine = (addressAttrEl && addressAttrEl.textContent.trim()) || '';
+      if (!addressLine) {
+        addressLine = lines.find(l => /\\d+.*\\b(St|Rd|Ave|Dr|Blvd|Hwy|Street|Road|Way|Lane|Ln|Pl|Place|Court|Ct|Terrace|Suite|Ste|Floor)\\b/i.test(l)) || '';
+      }
+
+      // Extract category
       let category = '';
-      if (nameLineIdx >= 0) {
+      const categoryEl = container.querySelector('.W4Efsd span, .fontBodyMedium > span:first-child');
+      if (categoryEl && categoryEl.textContent && categoryEl.textContent.length < 40) {
+        category = categoryEl.textContent.trim();
+      }
+      if (!category && nameLineIdx >= 0) {
         for (let i = nameLineIdx + 1; i < Math.min(nameLineIdx + 4, lines.length); i++) {
           const candidate = lines[i];
           const isNoise = candidate === rating || candidate === '(' + reviewCount + ')' ||
             candidate === addressLine || /^\\d/.test(candidate) || candidate.length > 40 ||
-            /^(open|closed|closes|opens)\\b/i.test(candidate);
+            /^(open|closed|closes|opens|temporarily|dine-in|takeout|delivery|order online)\\b/i.test(candidate);
           if (!isNoise && candidate.length >= 2) { category = candidate; break; }
         }
       }
 
-      const website = container.querySelector('a[data-value="Website"], a[href^="http"]:not([href*="google.com"]):not([href*="bing.com"])')?.href || '';
+      // Extract external website link
+      const websiteAnchor = container.querySelector('a[data-value="Website"], a[aria-label*="website" i], a[href^="http"]:not([href*="google."]):not([href*="bing."]):not([href*="goo.gl"])');
+      const website = websiteAnchor ? websiteAnchor.href : '';
 
-      // The Maps listing's own href (e.g. a.hfpxzc, or the container itself
-      // when it IS that anchor) contains a stable place-ID segment
-      // (!1s0x...:0x...) that survives across separate search sessions even
-      // when the business's name/phone/domain listing varies slightly —
-      // the strongest dedup signal available, stronger than phone or name.
-      const mapsLink = container.querySelector('a.hfpxzc') || (container.matches && container.matches('a.hfpxzc') ? container : null);
+      // Extract direct Google Maps URL
+      const mapsLink = container.querySelector('a.hfpxzc') || (container.matches && container.matches('a.hfpxzc') ? container : null) || container.querySelector('a[href*="/maps/place"]');
       const googleMapsUrl = mapsLink ? mapsLink.href : '';
 
       seen.add(name);
       stats.extracted++;
-      return { businessName: name, phone: phone || '', address: addressLine, website, googleMapsUrl, rating: rating || '', reviewCount: reviewCount || '', category, email: '' };
+      return {
+        businessName: name,
+        phone: phone || '',
+        address: addressLine || '',
+        website: website || '',
+        googleMapsUrl: googleMapsUrl || '',
+        rating: rating || '',
+        reviewCount: reviewCount || '',
+        category: category || '',
+        email: ''
+      };
     } catch (e) { return null; }
   }
 
+  // 2. Query Google Maps feed listing items
   try {
-    const gArticles = document.querySelectorAll('div[role="feed"] > div > div[role="article"], a.hfpxzc');
+    const gArticles = document.querySelectorAll('div[role="feed"] > div > div[role="article"], div[role="feed"] div[jsaction*="mouseover"], a.hfpxzc, div[role="article"]');
     gArticles.forEach(el => {
-      const container = el.closest('div[role="article"]') || el;
+      const container = el.closest('div[role="article"]') || el.parentElement || el;
       const row = safeExtract(container);
       if (row) results.push(row);
     });
   } catch (e) {}
 
+  // 3. Query other search directory cards (Bing / Yellowpages / generic)
   try {
-    const bCards = document.querySelectorAll('.listContainer .b_algo, .entity-item, [class*="listItem"]');
-    bCards.forEach(card => { const row = safeExtract(card); if (row) results.push(row); });
+    const bCards = document.querySelectorAll('.listContainer .b_algo, .entity-item, [class*="listItem"], .result-card');
+    bCards.forEach(card => {
+      const row = safeExtract(card);
+      if (row) results.push(row);
+    });
   } catch (e) {}
 
   return { rows: results, stats };
 })();
 `
 
+// Natural human-like progressive scrolling with randomized momentum & pauses
 export const AUTO_SCROLL_JS = `
 (function() {
   return new Promise((resolve) => {
-    const panel = document.querySelector('div[role="feed"]') || document.querySelector('.listContainer') || document.scrollingElement;
+    const feed = document.querySelector('div[role="feed"]') ||
+      document.querySelector('.listContainer') ||
+      document.querySelector('[role="main"]') ||
+      document.scrollingElement ||
+      document.documentElement;
+
     let step = 0;
-    const totalSteps = 5 + Math.floor(Math.random() * 4); // 5-8 steps, varies per call
+    const totalSteps = 6 + Math.floor(Math.random() * 4); // 6-9 smooth micro-steps
 
     function scrollStep() {
       try {
-        // Incremental scroll by a randomized distance, not an instant jump
-        // to the bottom — a real person scrolls in chunks, not teleports.
-        const delta = 250 + Math.random() * 450; // 250-700px per step
-        if (panel) panel.scrollTop += delta;
-        window.scrollBy(0, delta);
+        // Human scrolling momentum simulation: smooth delta varying between 220px and 550px
+        const delta = 220 + Math.floor(Math.random() * 330);
+        if (feed && feed.scrollTop !== undefined) {
+          feed.scrollBy({ top: delta, behavior: 'smooth' });
+        }
+        window.scrollBy({ top: delta, behavior: 'smooth' });
       } catch (e) {}
 
       step++;
-      if (step >= totalSteps) { resolve(true); return; }
+      if (step >= totalSteps) {
+        resolve(true);
+        return;
+      }
 
-      // Randomized pause between scroll steps — occasionally a longer pause
-      // (as if reading a result), not a uniform interval every time.
-      const pause = Math.random() < 0.2
-        ? 1400 + Math.random() * 900   // ~20% of the time: a longer "reading" pause
-        : 500 + Math.random() * 500;    // otherwise: a normal scroll-to-scroll gap
+      // Randomized natural human dwell times:
+      // ~25% chance of a longer "reading pause" (1.2s - 2.0s), otherwise normal scroll rhythm (350ms - 750ms)
+      const pause = Math.random() < 0.25
+        ? 1200 + Math.random() * 800
+        : 350 + Math.random() * 400;
+
       setTimeout(scrollStep, pause);
     }
+
     scrollStep();
   });
 })();
 `
 
-// Dispatches real mouseover/mousemove events across a few of the visible
-// result cards before extraction — the same "don't teleport straight to
-// the data" naturalism principle as AUTO_SCROLL_JS's randomized pacing,
-// applied to pointer movement instead of scroll position.
+// Dispatches realistic mouse hovering and movement across visible result cards
 export const HOVER_JS = `
 (function() {
+  return new Promise((resolve) => {
+    try {
+      const cards = Array.from(document.querySelectorAll('div[role="feed"] div[role="article"], a.hfpxzc, div[jsaction*="mouseover"], .b_algo'));
+      if (!cards.length) { resolve(0); return; }
+
+      const sample = cards.slice(0, 4 + Math.floor(Math.random() * 3));
+      let idx = 0;
+
+      function hoverNext() {
+        if (idx >= sample.length) { resolve(sample.length); return; }
+        const el = sample[idx];
+        idx++;
+
+        try {
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) {
+            // Pick a randomized point inside the card
+            const clientX = rect.left + 15 + Math.random() * (rect.width - 30);
+            const clientY = rect.top + 10 + Math.random() * (rect.height - 20);
+
+            el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, cancelable: true, clientX, clientY, view: window }));
+            el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, clientX, clientY, view: window }));
+            el.dispatchEvent(new MouseEvent('mouseenter', { bubbles: false, cancelable: false, clientX, clientY, view: window }));
+          }
+        } catch (e) {}
+
+        const delay = 180 + Math.floor(Math.random() * 250);
+        setTimeout(hoverNext, delay);
+      }
+
+      hoverNext();
+    } catch (e) {
+      resolve(0);
+    }
+  });
+})();
+`
+
+// Clicks "Search this area" / "Search here" button on Google Maps to find new leads in the current view
+export const CLICK_SEARCH_THIS_AREA_JS = `
+(function() {
   try {
-    const cards = document.querySelectorAll('div[role="article"], a.hfpxzc, .b_algo, [class*="listItem"]');
-    const sample = Array.from(cards).slice(0, 5);
-    sample.forEach((el) => {
-      const rect = el.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
-      el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, clientX: x, clientY: y }));
-      el.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: x, clientY: y }));
-    });
-    return sample.length;
-  } catch (e) { return 0; }
+    const candidates = Array.from(document.querySelectorAll('button[jsaction*="searchThisArea"], button.yra0F, button[aria-label*="Search this area" i], button[aria-label*="Search here" i]'));
+    for (const btn of candidates) {
+      if (btn && btn.offsetParent !== null) {
+        btn.click();
+        return true;
+      }
+    }
+
+    // Secondary text search for floating action buttons
+    const allButtons = document.querySelectorAll('button');
+    for (const b of allButtons) {
+      const txt = (b.innerText || b.textContent || '').trim().toLowerCase();
+      if ((txt.includes('search this area') || txt.includes('search here')) && b.offsetParent !== null) {
+        b.click();
+        return true;
+      }
+    }
+    return false;
+  } catch (e) { return false; }
 })();
 `
 
@@ -189,7 +300,13 @@ export const CLICK_LOAD_MORE_JS = `
 
 export const DISMISS_COOKIE_BANNER_JS = `
 (function() {
-  const KNOWN_IDS = ['#onetrust-accept-btn-handler', '#accept-cookies', '.cc-btn.cc-allow'];
+  const KNOWN_IDS = [
+    '#onetrust-accept-btn-handler',
+    '#accept-cookies',
+    '.cc-btn.cc-allow',
+    'button[aria-label*="Accept all" i]',
+    'form[action*="consent"] button'
+  ];
   for (const sel of KNOWN_IDS) {
     const el = document.querySelector(sel);
     if (el && el.offsetParent !== null) { el.click(); return true; }
@@ -198,23 +315,16 @@ export const DISMISS_COOKIE_BANNER_JS = `
 })();
 `
 
-// Zoom/pan — same proven approach as the extension: click the site's real
-// on-screen control first (fires the real handler reliably), falling back
-// to synthetic keyboard/wheel events only if no button is found. The
-// button-click-first order was chosen after live-testing showed that
-// canvas/WebGL-rendered maps (Google's especially) often ignore
-// JS-dispatched keyboard/wheel events outright — a real .click() on the
-// site's own button does not have that problem.
+// Real on-screen zoom controls with natural map wheel fallback
 export const ZOOM_IN_JS = `
 (function() {
   try {
-    const btn = document.querySelector('[aria-label="Zoom in" i], [title="Zoom in" i], button[jsaction*="zoomIn"]');
-    if (btn) { btn.click(); return true; }
-    const mapEl = document.querySelector('#map, [role="application"]') || document.body;
+    const btn = document.querySelector('[aria-label="Zoom in" i], [title="Zoom in" i], button#widget-zoom-in, button[jsaction*="zoomIn"]');
+    if (btn && btn.offsetParent !== null) { btn.click(); return true; }
+    const mapEl = document.querySelector('#scene, #map, [role="application"], canvas') || document.body;
     mapEl.focus?.();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: '+', bubbles: true }));
     const rect = mapEl.getBoundingClientRect();
-    mapEl.dispatchEvent(new WheelEvent('wheel', { deltaY: -200, clientX: rect.left + rect.width/2, clientY: rect.top + rect.height/2, bubbles: true }));
+    mapEl.dispatchEvent(new WheelEvent('wheel', { deltaY: -250, clientX: rect.left + rect.width/2, clientY: rect.top + rect.height/2, bubbles: true }));
     return true;
   } catch (e) { return false; }
 })();
@@ -223,29 +333,27 @@ export const ZOOM_IN_JS = `
 export const ZOOM_OUT_JS = `
 (function() {
   try {
-    const btn = document.querySelector('[aria-label="Zoom out" i], [title="Zoom out" i], button[jsaction*="zoomOut"]');
-    if (btn) { btn.click(); return true; }
-    const mapEl = document.querySelector('#map, [role="application"]') || document.body;
+    const btn = document.querySelector('[aria-label="Zoom out" i], [title="Zoom out" i], button#widget-zoom-out, button[jsaction*="zoomOut"]');
+    if (btn && btn.offsetParent !== null) { btn.click(); return true; }
+    const mapEl = document.querySelector('#scene, #map, [role="application"], canvas') || document.body;
     mapEl.focus?.();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: '-', bubbles: true }));
     const rect = mapEl.getBoundingClientRect();
-    mapEl.dispatchEvent(new WheelEvent('wheel', { deltaY: 200, clientX: rect.left + rect.width/2, clientY: rect.top + rect.height/2, bubbles: true }));
+    mapEl.dispatchEvent(new WheelEvent('wheel', { deltaY: 250, clientX: rect.left + rect.width/2, clientY: rect.top + rect.height/2, bubbles: true }));
     return true;
   } catch (e) { return false; }
 })();
 `
 
-// direction argument gets substituted before injection (see app.js's PAN_JS usage)
 export function panJs(direction) {
   return `
 (function() {
   try {
-    const mapEl = document.querySelector('#map, [role="application"]') || document.body;
+    const mapEl = document.querySelector('#scene, #map, [role="application"], canvas') || document.body;
     mapEl.focus?.();
     const keyMap = { right: 'ArrowRight', left: 'ArrowLeft', up: 'ArrowUp', down: 'ArrowDown' };
     const key = keyMap['${direction}'];
     if (!key) return false;
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 5; i++) {
       document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     }
     return true;

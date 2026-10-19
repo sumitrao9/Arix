@@ -3,59 +3,12 @@ import { ShieldAlert, GitMerge, Trash2, Loader2, Search, CheckCircle } from 'luc
 
 interface DuplicateCandidate {
   id: string
-  lead1: { name: string; website: string; email: string }
-  lead2: { name: string; website: string; email: string }
+  lead1: { id: string; name: string; website: string; email: string }
+  lead2: { id: string; name: string; website: string; email: string }
   similarity: number
   matchFields: string[]
   suggested: 'merge' | 'keep-both' | 'review'
 }
-
-const MOCK_DUPLICATES: DuplicateCandidate[] = [
-  {
-    id: 'd1',
-    lead1: {
-      name: 'Apex Solutions LLC',
-      website: 'apexsolutions.com',
-      email: 'contact@apexsolutions.com'
-    },
-    lead2: {
-      name: 'Apex Solutions',
-      website: 'www.apexsolutions.com',
-      email: 'info@apexsolutions.com'
-    },
-    similarity: 94,
-    matchFields: ['Business Name', 'Website'],
-    suggested: 'merge'
-  },
-  {
-    id: 'd2',
-    lead1: { name: 'BuildRight Inc', website: 'buildright.io', email: 'hello@buildright.io' },
-    lead2: { name: 'Build Right Inc.', website: 'buildright.io', email: '' },
-    similarity: 88,
-    matchFields: ['Website', 'Business Name (fuzzy)'],
-    suggested: 'merge'
-  },
-  {
-    id: 'd3',
-    lead1: { name: 'Vertex Media', website: 'vertexmedia.co', email: 'marketing@vertexmedia.co' },
-    lead2: {
-      name: 'Vertex Media Group',
-      website: 'vertexmediagroup.com',
-      email: 'info@vertexmediagroup.com'
-    },
-    similarity: 71,
-    matchFields: ['Business Name (fuzzy)'],
-    suggested: 'review'
-  },
-  {
-    id: 'd4',
-    lead1: { name: 'TechFusion Corp', website: 'techfusion.com', email: 'ceo@techfusion.com' },
-    lead2: { name: 'Tech Fusion Corp', website: 'techfusion.co', email: 'ceo@techfusion.com' },
-    similarity: 85,
-    matchFields: ['Email', 'Business Name (fuzzy)'],
-    suggested: 'merge'
-  }
-]
 
 export const DedupePanel: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'blacklist' | 'dedupe'>('dedupe')
@@ -116,11 +69,11 @@ export const DedupePanel: React.FC = () => {
     setDuplicates([])
     setHasScanned(false)
     try {
-      const candidates = await (window as any).electron?.ipcRenderer.invoke('leads:listDuplicates')
-      setDuplicates(candidates && candidates.length > 0 ? candidates : MOCK_DUPLICATES)
+      const res = await (window as any).electron?.ipcRenderer.invoke('leads:listDuplicates')
+      setDuplicates(res?.success ? res.candidates || [] : [])
     } catch (e) {
       console.error(e)
-      setDuplicates(MOCK_DUPLICATES)
+      setDuplicates([])
     }
     setHasScanned(true)
     setIsDeduplicationRunning(false)
@@ -132,8 +85,15 @@ export const DedupePanel: React.FC = () => {
       return
     }
     try {
-      await (window as any).electron?.ipcRenderer.invoke('leads:merge', { lead1Id, lead2Id })
-      setMerged((prev) => new Set([...prev, id]))
+      const res = await (window as any).electron?.ipcRenderer.invoke('leads:merge', {
+        lead1Id,
+        lead2Id
+      })
+      if (res?.success) {
+        setMerged((prev) => new Set([...prev, id]))
+      } else {
+        console.error('Merge failed:', res?.error)
+      }
     } catch (e) {
       console.error(e)
     }
@@ -144,13 +104,14 @@ export const DedupePanel: React.FC = () => {
   const mergedCount = merged.size
   const dismissedCount = dismissed.size
 
-  const similarityColor = (s: number) => (s >= 90 ? '#ef4444' : s >= 75 ? '#f59e0b' : '#3b82f6')
+  const similarityColor = (s: number) =>
+    s >= 90 ? 'var(--arix-danger)' : s >= 75 ? 'var(--arix-warning)' : 'var(--arix-info)'
   const tabStyle = (tab: string): React.CSSProperties => ({
     padding: '8px 16px',
     borderRadius: 8,
     border: activeTab === tab ? '1px solid var(--arix-accent)' : '1px solid rgba(255,255,255,0.08)',
     background: activeTab === tab ? 'var(--arix-accent)' : 'transparent',
-    color: '#fff',
+    color: activeTab === tab ? 'var(--arix-on-accent)' : 'var(--arix-text-primary)',
     cursor: 'pointer',
     fontSize: 12,
     fontWeight: 600,
@@ -169,7 +130,8 @@ export const DedupePanel: React.FC = () => {
         gap: 20,
         overflow: 'hidden',
         color: 'var(--arix-text-primary)',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
+        background:
+          'linear-gradient(to bottom, var(--arix-surface-tint) 0%, var(--arix-bg-2) 100%)',
         fontFamily: 'Inter, system-ui, sans-serif'
       }}
     >
@@ -223,8 +185,12 @@ export const DedupePanel: React.FC = () => {
             <div style={{ display: 'flex', gap: 16 }}>
               {hasScanned &&
                 [
-                  { label: 'Duplicates Found', value: MOCK_DUPLICATES.length, color: '#f59e0b' },
-                  { label: 'Merged', value: mergedCount, color: '#22c55e' },
+                  {
+                    label: 'Duplicates Found',
+                    value: duplicates.length,
+                    color: 'var(--arix-warning)'
+                  },
+                  { label: 'Merged', value: mergedCount, color: 'var(--arix-success)' },
                   { label: 'Pending', value: visible.length, color: 'var(--arix-accent)' }
                 ].map((s) => (
                   <div key={s.label} style={{ textAlign: 'center' }}>
@@ -245,7 +211,7 @@ export const DedupePanel: React.FC = () => {
                 padding: '10px 20px',
                 background: 'var(--arix-accent)',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 8,
                 cursor: isDeduplicationRunning ? 'not-allowed' : 'pointer',
                 fontSize: 13,
@@ -275,7 +241,7 @@ export const DedupePanel: React.FC = () => {
                 flexShrink: 0
               }}
             >
-              <div style={{ fontSize: 12, color: '#a5b4fc', marginBottom: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--arix-accent-2)', marginBottom: 8 }}>
                 Running fuzzy matching on lead database…
               </div>
               <div
@@ -378,7 +344,9 @@ export const DedupePanel: React.FC = () => {
                       </span>
                     </div>
                     <div>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>
+                      <div
+                        style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+                      >
                         {dup.suggested === 'merge'
                           ? '⚠️ Likely Duplicate'
                           : '🔍 Possible Duplicate'}
@@ -399,7 +367,8 @@ export const DedupePanel: React.FC = () => {
                         dup.suggested === 'merge'
                           ? 'rgba(239,68,68,0.15)'
                           : 'rgba(245,158,11,0.15)',
-                      color: dup.suggested === 'merge' ? '#ef4444' : '#f59e0b',
+                      color:
+                        dup.suggested === 'merge' ? 'var(--arix-danger)' : 'var(--arix-warning)',
                       fontWeight: 700
                     }}
                   >
@@ -427,11 +396,18 @@ export const DedupePanel: React.FC = () => {
                         }}
                       >
                         <div
-                          style={{ fontSize: 12, fontWeight: 600, color: '#fff', marginBottom: 4 }}
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            color: 'var(--arix-text-primary)',
+                            marginBottom: 4
+                          }}
                         >
                           {lead.name}
                         </div>
-                        <div style={{ fontSize: 10, color: '#a5b4fc' }}>{lead.website}</div>
+                        <div style={{ fontSize: 10, color: 'var(--arix-accent-2)' }}>
+                          {lead.website}
+                        </div>
                         <div
                           style={{
                             fontSize: 10,
@@ -466,9 +442,7 @@ export const DedupePanel: React.FC = () => {
                     Keep Both
                   </button>
                   <button
-                    onClick={() =>
-                      handleMerge(dup.id, (dup.lead1 as any).id, (dup.lead2 as any).id)
-                    }
+                    onClick={() => handleMerge(dup.id, dup.lead1.id, dup.lead2.id)}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -476,7 +450,7 @@ export const DedupePanel: React.FC = () => {
                       padding: '7px 16px',
                       background: 'var(--arix-accent)',
                       border: 'none',
-                      color: '#fff',
+                      color: 'var(--arix-on-accent)',
                       borderRadius: 8,
                       cursor: 'pointer',
                       fontSize: 11,
@@ -490,7 +464,7 @@ export const DedupePanel: React.FC = () => {
             ))}
 
             {hasScanned && visible.length === 0 && !isDeduplicationRunning && (
-              <div style={{ textAlign: 'center', padding: 32, color: '#22c55e' }}>
+              <div style={{ textAlign: 'center', padding: 32, color: 'var(--arix-success)' }}>
                 <CheckCircle
                   size={36}
                   style={{ display: 'block', margin: '0 auto 12px', opacity: 0.7 }}
@@ -530,7 +504,7 @@ export const DedupePanel: React.FC = () => {
                   padding: '8px 12px',
                   background: 'rgba(255,255,255,0.05)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 8,
                   fontSize: 12,
                   outline: 'none'
@@ -554,7 +528,7 @@ export const DedupePanel: React.FC = () => {
                   padding: '8px 12px',
                   background: 'rgba(255,255,255,0.05)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 8,
                   fontSize: 12,
                   outline: 'none'
@@ -569,7 +543,7 @@ export const DedupePanel: React.FC = () => {
                 padding: '8px 12px',
                 background: 'rgba(255,255,255,0.05)',
                 border: '1px solid var(--arix-border)',
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 borderRadius: 8,
                 fontSize: 12,
                 outline: 'none'
@@ -584,7 +558,7 @@ export const DedupePanel: React.FC = () => {
                 padding: '8px 18px',
                 background: 'var(--arix-accent)',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 8,
                 cursor: 'pointer',
                 fontSize: 12,
@@ -631,13 +605,17 @@ export const DedupePanel: React.FC = () => {
                       padding: '2px 7px',
                       borderRadius: 4,
                       background: 'rgba(239,68,68,0.1)',
-                      color: '#ef4444',
+                      color: 'var(--arix-danger)',
                       fontWeight: 700
                     }}
                   >
                     {item.matchType?.toUpperCase()}
                   </span>
-                  <span style={{ fontSize: 12, color: '#fff', fontWeight: 500 }}>{item.value}</span>
+                  <span
+                    style={{ fontSize: 12, color: 'var(--arix-text-primary)', fontWeight: 500 }}
+                  >
+                    {item.value}
+                  </span>
                   {item.reason && (
                     <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
                       — {item.reason}
@@ -652,7 +630,7 @@ export const DedupePanel: React.FC = () => {
                     borderRadius: 6,
                     border: '1px solid rgba(239,68,68,0.2)',
                     background: 'transparent',
-                    color: '#ef4444',
+                    color: 'var(--arix-danger)',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',

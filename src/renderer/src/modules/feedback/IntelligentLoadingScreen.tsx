@@ -152,9 +152,9 @@ export const IntelligentLoadingScreen: React.FC<IntelligentLoadingScreenProps> =
                     size={14}
                     color={
                       step.status === 'complete'
-                        ? '#22c55e'
+                        ? 'var(--arix-success)'
                         : step.status === 'error'
-                          ? '#ef4444'
+                          ? 'var(--arix-danger)'
                           : step.status === 'active'
                             ? 'var(--arix-accent)'
                             : 'var(--arix-text-secondary)'

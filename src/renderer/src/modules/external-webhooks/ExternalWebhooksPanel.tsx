@@ -166,9 +166,14 @@ export const ExternalWebhooksPanel: React.FC = () => {
     return date.toLocaleDateString()
   }
 
-  const statusColor = (active: boolean) => (active ? '#22c55e' : '#6b7280')
+  const statusColor = (active: boolean) =>
+    active ? 'var(--arix-success)' : 'var(--arix-text-tertiary)'
   const methodColor = (method: string) =>
-    method === 'POST' ? '#3b82f6' : method === 'PUT' ? '#f59e0b' : '#a09cbb'
+    method === 'POST'
+      ? 'var(--arix-info)'
+      : method === 'PUT'
+        ? 'var(--arix-warning)'
+        : 'var(--arix-text-secondary)'
 
   if (error) {
     return (
@@ -185,8 +190,8 @@ export const ExternalWebhooksPanel: React.FC = () => {
           background: 'var(--arix-bg)'
         }}
       >
-        <AlertTriangle size={40} color="#ef4444" />
-        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: '#fff' }}>
+        <AlertTriangle size={40} color="var(--arix-danger)" />
+        <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
           Connection Error
         </h2>
         <p
@@ -206,7 +211,7 @@ export const ExternalWebhooksPanel: React.FC = () => {
             padding: '8px 18px',
             background: 'var(--arix-accent)',
             border: 'none',
-            color: '#fff',
+            color: 'var(--arix-on-accent)',
             borderRadius: 8,
             cursor: 'pointer',
             fontSize: 12,
@@ -279,7 +284,7 @@ export const ExternalWebhooksPanel: React.FC = () => {
               padding: '8px 14px',
               background: 'rgba(30, 26, 47, 0.6)',
               border: '1px solid rgba(255,255,255,0.08)',
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12,
@@ -297,7 +302,7 @@ export const ExternalWebhooksPanel: React.FC = () => {
               padding: '8px 16px',
               background: 'var(--arix-accent)',
               border: 'none',
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12,
@@ -330,7 +335,7 @@ export const ExternalWebhooksPanel: React.FC = () => {
           >
             Total Webhooks
           </div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: '#fff' }}>
+          <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
             {stats?.totalEndpoints ?? webhooks.length}
           </div>
         </PanelCard>
@@ -345,7 +350,7 @@ export const ExternalWebhooksPanel: React.FC = () => {
           >
             Active
           </div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: '#22c55e' }}>
+          <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--arix-success)' }}>
             {stats?.activeEndpoints ?? webhooks.filter((w) => w.active).length}
           </div>
         </PanelCard>
@@ -366,10 +371,10 @@ export const ExternalWebhooksPanel: React.FC = () => {
               fontWeight: 700,
               color:
                 (stats?.successRate ?? 0) >= 90
-                  ? '#22c55e'
+                  ? 'var(--arix-success)'
                   : (stats?.successRate ?? 0) >= 70
-                    ? '#f59e0b'
-                    : '#ef4444'
+                    ? 'var(--arix-warning)'
+                    : 'var(--arix-danger)'
             }}
           >
             {stats?.successRate ?? 0}%
@@ -386,7 +391,7 @@ export const ExternalWebhooksPanel: React.FC = () => {
           >
             Total Deliveries
           </div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: '#3b82f6' }}>
+          <div style={{ fontSize: 22, fontWeight: 700, color: 'var(--arix-info)' }}>
             {stats?.totalTriggers ?? 0}
           </div>
         </PanelCard>
@@ -471,7 +476,11 @@ export const ExternalWebhooksPanel: React.FC = () => {
                     }}
                   />
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>{wh.name}</div>
+                    <div
+                      style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+                    >
+                      {wh.name}
+                    </div>
                     <div
                       style={{
                         fontSize: 10,
@@ -554,7 +563,7 @@ export const ExternalWebhooksPanel: React.FC = () => {
                         borderRadius: 6,
                         border: '1px solid rgba(239,68,68,0.2)',
                         background: 'rgba(239,68,68,0.08)',
-                        color: '#ef4444',
+                        color: 'var(--arix-danger)',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
@@ -622,7 +631,7 @@ export const ExternalWebhooksPanel: React.FC = () => {
                       width: 6,
                       height: 6,
                       borderRadius: '50%',
-                      background: log.success ? '#22c55e' : '#ef4444',
+                      background: log.success ? 'var(--arix-success)' : 'var(--arix-danger)',
                       flexShrink: 0
                     }}
                   />
@@ -630,7 +639,7 @@ export const ExternalWebhooksPanel: React.FC = () => {
                     <div
                       style={{
                         fontWeight: 600,
-                        color: '#fff',
+                        color: 'var(--arix-text-primary)',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap'
@@ -661,7 +670,7 @@ export const ExternalWebhooksPanel: React.FC = () => {
       {stats?.recentFailures && stats.recentFailures.length > 0 && (
         <PanelSection
           title="Recent Failures"
-          icon={<AlertTriangle size={13} color="#ef4444" />}
+          icon={<AlertTriangle size={13} color="var(--arix-danger)" />}
           marginBottom={false}
         >
           <div
@@ -687,12 +696,12 @@ export const ExternalWebhooksPanel: React.FC = () => {
                   fontSize: 11
                 }}
               >
-                <AlertTriangle size={12} color="#ef4444" />
+                <AlertTriangle size={12} color="var(--arix-danger)" />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div
                     style={{
                       fontWeight: 600,
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap'

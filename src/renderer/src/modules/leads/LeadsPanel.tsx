@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import toast from 'react-hot-toast'
 import {
   Sparkles,
@@ -12,20 +12,86 @@ import {
   CheckSquare,
   Square,
   Upload,
-  Download
+  Download,
+  Mail
 } from 'lucide-react'
 import {
   useReactTable,
   getCoreRowModel,
   flexRender,
-  createColumnHelper
+  createColumnHelper,
+  type Row
 } from '@tanstack/react-table'
+import { List as VirtualList } from 'react-window'
 
 import { SkeletonRows } from '../../components/shared/Skeleton'
 import { EmptyState } from '../../components/shared/EmptyState'
 import { ScoreGauge } from '../../components/shared/ScoreGauge'
 import { Users } from 'lucide-react'
 import { InlineValidation, ProgressOverlay } from '../../modules/feedback'
+
+/** Fixed row height the leads table is virtualized against (see LeadRow). */
+const LEAD_ROW_HEIGHT = 44
+
+interface LeadRowProps {
+  rows: Row<any>[]
+  selectedLead: any
+  selectLeadItem: (lead: any) => void
+}
+
+/**
+ * A single virtualized table row. Cells are laid out at their column's
+ * getSize() width so they align with the header row, and fixed ROW_HEIGHT so
+ * react-window can offset rows without measuring them.
+ */
+function LeadRow({
+  index,
+  style,
+  rows,
+  selectedLead,
+  selectLeadItem
+}: { index: number; style: React.CSSProperties } & LeadRowProps) {
+  const row = rows[index]
+  const lead = row.original
+  return (
+    <div
+      style={{
+        ...style,
+        display: 'flex',
+        borderBottom: '1px solid rgba(255,255,255,0.04)',
+        cursor: 'pointer',
+        background: selectedLead?.id === lead.id ? 'rgba(139, 92, 246, 0.1)' : 'transparent',
+        transition: 'background 0.2s'
+      }}
+      onClick={() => selectLeadItem(lead)}
+      onMouseOver={(e) => {
+        if (selectedLead?.id !== lead.id)
+          e.currentTarget.style.background = 'rgba(255,255,255,0.01)'
+      }}
+      onMouseOut={(e) => {
+        if (selectedLead?.id !== lead.id) e.currentTarget.style.background = 'transparent'
+      }}
+    >
+      {row.getVisibleCells().map((cell) => (
+        <div
+          key={cell.id}
+          style={{
+            width: cell.column.getSize(),
+            padding: '0 12px',
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap'
+          }}
+        >
+          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+        </div>
+      ))}
+    </div>
+  )
+}
 
 export const LeadsPanel: React.FC = () => {
   const [leads, setLeads] = useState<any[]>([])
@@ -67,10 +133,14 @@ export const LeadsPanel: React.FC = () => {
     if (!selectedLead || !selectedLead.website) return
     setIsCheckingHealth(true)
     try {
+      const domain = selectedLead.website.replace(/^(https?:\/\/)?(www\.)?/, '').split('/')[0]
       // @ts-ignore
       const res = await window.electron?.ipcRenderer.invoke('health:checkWebsite', {
-        url: selectedLead.website
+        url: domain
       })
+
+      if (!res?.success) throw new Error(res?.error || 'Health check failed')
+      const report = res.report
 
       let customFields = {}
       try {
@@ -80,11 +150,14 @@ export const LeadsPanel: React.FC = () => {
       const nextCustomFields = {
         ...customFields,
         websiteHealth: {
-          ok: res.ok,
-          status: res.status,
-          responseTime: res.responseTime,
-          lastChecked: res.lastChecked,
-          error: res.error || null
+          mxRecords: report.mxRecords,
+          spf: report.spf,
+          dkim: report.dkim,
+          dmarc: report.dmarc,
+          overallScore: report.overallScore,
+          grade: report.grade,
+          recommendations: report.recommendations,
+          lastChecked: report.lastChecked
         }
       }
 
@@ -95,7 +168,7 @@ export const LeadsPanel: React.FC = () => {
         histArr = []
       }
       histArr.push({
-        event: `Website Uptime Checked: ${res.ok ? 'Online' : 'Offline'} (Response: ${res.responseTime}ms)`,
+        event: `Email deliverability checked: grade ${report.grade} (score ${report.overallScore})`,
         timestamp: Date.now()
       })
 
@@ -108,7 +181,7 @@ export const LeadsPanel: React.FC = () => {
         }
       })
 
-      toast.success(res.ok ? 'Website is Online!' : 'Website is Offline/Error')
+      toast.success(`Email deliverability: grade ${report.grade}`)
       loadLeads()
     } catch (e: any) {
       toast.error('Health check failed: ' + e.message)
@@ -275,6 +348,23 @@ export const LeadsPanel: React.FC = () => {
     }
   }
 
+  const handleStartDrip = async (leadId: string) => {
+    try {
+      // @ts-ignore
+      const res = await window.electron?.ipcRenderer.invoke('automation:startDrip', {
+        leadId
+      })
+      if (res?.success !== false) {
+        toast.success('3-Touch Outreach Drip sequence queued!')
+        loadLeads()
+      } else {
+        toast.error(res?.error || 'Failed to start drip sequence')
+      }
+    } catch (e: any) {
+      toast.error('Failed to start drip: ' + e.message)
+    }
+  }
+
   const handleAddTag = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newTagInput.trim() || !selectedLead) return
@@ -345,9 +435,11 @@ export const LeadsPanel: React.FC = () => {
     }
   }
 
-  const toggleSelectLead = (id: string) => {
+  // Stable identity: the memoized `columns` array closes over this, so an
+  // inline function here would defeat that memo and reopen the render loop.
+  const toggleSelectLead = useCallback((id: string) => {
     setSelectedLeadIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  }
+  }, [])
 
   const handleBulkStatus = async (status: string) => {
     if (selectedLeadIds.length === 0) return
@@ -400,14 +492,46 @@ export const LeadsPanel: React.FC = () => {
     }
   }
 
+  const [campaigns, setCampaigns] = useState<any[]>([])
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string>('')
+
+  const loadCampaignsForBulk = async () => {
+    try {
+      // @ts-ignore
+      const res = await window.electron?.ipcRenderer.invoke('drip:list')
+      if (res?.success) {
+        setCampaigns(res.campaigns || [])
+      }
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  const handleBulkEnrollCampaign = async () => {
+    if (selectedLeadIds.length === 0 || !selectedCampaignId) return
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('drip:enroll', {
+        campaignId: selectedCampaignId,
+        leadIds: selectedLeadIds
+      })
+      toast.success(`Enrolled ${selectedLeadIds.length} lead(s) in campaign`)
+      setSelectedLeadIds([])
+      setSelectedCampaignId('')
+    } catch (e: any) {
+      toast.error('Failed to enroll leads: ' + e.message)
+    }
+  }
+
   const handleDedupe = async () => {
     try {
       // @ts-ignore
-      const res = await window.electron?.ipcRenderer.invoke('leads:dedupe')
-      toast.success(`Deduplication completed. Merged ${res.mergeCount} duplicate entries.`)
+      const res = await window.electron?.ipcRenderer.invoke('leads:dedupe', { threshold: 0.8 })
+      if (!res?.success) throw new Error(res?.error || 'Deduplication failed')
+      toast.success(`Deduplication completed. Merged ${res.merged} duplicate entries.`)
       loadLeads()
-    } catch (e) {
-      toast.error('Deduplication failed')
+    } catch (e: any) {
+      toast.error('Deduplication failed: ' + (e.message || 'unknown error'))
     }
   }
 
@@ -505,125 +629,149 @@ export const LeadsPanel: React.FC = () => {
     }
   }
 
-  const filteredLeads = leads.filter(
-    (l) =>
-      l.businessName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (l.email && l.email.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (l.website && l.website.toLowerCase().includes(searchTerm.toLowerCase()))
+  // useReactTable requires referentially stable `data` and `columns`. Rebuilding
+  // either array on every render makes the table recompute its row model, which
+  // sets table state, which re-renders — an unbreakable loop that pegged a CPU
+  // core for as long as this panel was mounted (it is in the default layout, so
+  // effectively always). Keep these memoized.
+  const filteredLeads = useMemo(() => {
+    const q = searchTerm.toLowerCase()
+    return leads.filter(
+      (l) =>
+        l.businessName.toLowerCase().includes(q) ||
+        (l.email && l.email.toLowerCase().includes(q)) ||
+        (l.website && l.website.toLowerCase().includes(q))
+    )
+  }, [leads, searchTerm])
+
+  const columnHelper = useMemo(() => createColumnHelper<any>(), [])
+
+  const columns = useMemo(
+    () => [
+      columnHelper.display({
+        id: 'select',
+        header: '',
+        size: 40,
+        cell: (info) => {
+          const id = info.row.original.id
+          const isChecked = selectedLeadIds.includes(id)
+          return (
+            <button
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleSelectLead(id)
+              }}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--arix-text-secondary)',
+                cursor: 'pointer',
+                padding: 0
+              }}
+            >
+              {isChecked ? (
+                <CheckSquare size={16} color="var(--arix-accent)" />
+              ) : (
+                <Square size={16} />
+              )}
+            </button>
+          )
+        }
+      }),
+      columnHelper.accessor('businessName', {
+        header: 'Business Name',
+        size: 200,
+        cell: (info) => (
+          <span style={{ fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+            {info.getValue()}
+          </span>
+        )
+      }),
+      columnHelper.accessor('category', {
+        header: 'Category',
+        size: 130,
+        cell: (info) => info.getValue() || '-'
+      }),
+      columnHelper.accessor('website', {
+        header: 'Website',
+        size: 170,
+        cell: (info) => info.getValue() || '-'
+      }),
+      columnHelper.accessor('phone', {
+        header: 'Phone',
+        size: 130,
+        cell: (info) => info.getValue() || '-'
+      }),
+      columnHelper.accessor('email', {
+        header: 'Email',
+        size: 190,
+        cell: (info) => info.getValue() || '-'
+      }),
+      columnHelper.accessor('priority', {
+        header: 'Priority',
+        size: 80,
+        cell: (info) => {
+          const val = info.getValue() || 'B'
+          return (
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 600,
+                padding: '2px 6px',
+                borderRadius: 4,
+                background:
+                  val === 'A'
+                    ? 'rgba(239,68,68,0.15)'
+                    : val === 'B'
+                      ? 'rgba(245,158,11,0.15)'
+                      : 'rgba(59,130,246,0.15)',
+                color:
+                  val === 'A'
+                    ? 'var(--arix-danger)'
+                    : val === 'B'
+                      ? 'var(--arix-warning)'
+                      : 'var(--arix-info)'
+              }}
+            >
+              {val}
+            </span>
+          )
+        }
+      }),
+      columnHelper.accessor('status', {
+        header: 'Status',
+        size: 90,
+        cell: (info) => {
+          const val = info.getValue() || 'New'
+          return (
+            <span
+              style={{
+                fontSize: 10,
+                fontWeight: 500,
+                padding: '2px 6px',
+                borderRadius: 4,
+                background:
+                  val === 'blacklisted' || val === 'Lost'
+                    ? 'rgba(239,68,68,0.1)'
+                    : val === 'enriched' || val === 'Won'
+                      ? 'rgba(34,197,94,0.1)'
+                      : 'rgba(255,255,255,0.08)',
+                color:
+                  val === 'blacklisted' || val === 'Lost'
+                    ? 'var(--arix-danger)'
+                    : val === 'enriched' || val === 'Won'
+                      ? 'var(--arix-success)'
+                      : 'var(--arix-text-secondary)'
+              }}
+            >
+              {val}
+            </span>
+          )
+        }
+      })
+    ],
+    [columnHelper, selectedLeadIds, toggleSelectLead]
   )
-
-  const columnHelper = createColumnHelper<any>()
-
-  const columns = [
-    columnHelper.display({
-      id: 'select',
-      header: '',
-      cell: (info) => {
-        const id = info.row.original.id
-        const isChecked = selectedLeadIds.includes(id)
-        return (
-          <button
-            onClick={(e) => {
-              e.stopPropagation()
-              toggleSelectLead(id)
-            }}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--arix-text-secondary)',
-              cursor: 'pointer',
-              padding: 0
-            }}
-          >
-            {isChecked ? (
-              <CheckSquare size={16} color="var(--arix-accent)" />
-            ) : (
-              <Square size={16} />
-            )}
-          </button>
-        )
-      }
-    }),
-    columnHelper.accessor('businessName', {
-      header: 'Business Name',
-      cell: (info) => (
-        <span style={{ fontWeight: 600, color: 'var(--arix-text-primary)' }}>
-          {info.getValue()}
-        </span>
-      )
-    }),
-    columnHelper.accessor('category', {
-      header: 'Category',
-      cell: (info) => info.getValue() || '-'
-    }),
-    columnHelper.accessor('website', {
-      header: 'Website',
-      cell: (info) => info.getValue() || '-'
-    }),
-    columnHelper.accessor('phone', {
-      header: 'Phone',
-      cell: (info) => info.getValue() || '-'
-    }),
-    columnHelper.accessor('email', {
-      header: 'Email',
-      cell: (info) => info.getValue() || '-'
-    }),
-    columnHelper.accessor('priority', {
-      header: 'Priority',
-      cell: (info) => {
-        const val = info.getValue() || 'B'
-        return (
-          <span
-            style={{
-              fontSize: 10,
-              fontWeight: 600,
-              padding: '2px 6px',
-              borderRadius: 4,
-              background:
-                val === 'A'
-                  ? 'rgba(239,68,68,0.15)'
-                  : val === 'B'
-                    ? 'rgba(245,158,11,0.15)'
-                    : 'rgba(59,130,246,0.15)',
-              color: val === 'A' ? '#ef4444' : val === 'B' ? '#f59e0b' : '#3b82f6'
-            }}
-          >
-            {val}
-          </span>
-        )
-      }
-    }),
-    columnHelper.accessor('status', {
-      header: 'Status',
-      cell: (info) => {
-        const val = info.getValue() || 'New'
-        return (
-          <span
-            style={{
-              fontSize: 10,
-              fontWeight: 500,
-              padding: '2px 6px',
-              borderRadius: 4,
-              background:
-                val === 'blacklisted' || val === 'Lost'
-                  ? 'rgba(239,68,68,0.1)'
-                  : val === 'enriched' || val === 'Won'
-                    ? 'rgba(34,197,94,0.1)'
-                    : 'rgba(255,255,255,0.08)',
-              color:
-                val === 'blacklisted' || val === 'Lost'
-                  ? '#ef4444'
-                  : val === 'enriched' || val === 'Won'
-                    ? '#22c55e'
-                    : 'var(--arix-text-secondary)'
-            }}
-          >
-            {val}
-          </span>
-        )
-      }
-    })
-  ]
 
   const table = useReactTable({
     data: filteredLeads,
@@ -723,7 +871,7 @@ export const LeadsPanel: React.FC = () => {
                 padding: '6px 14px',
                 background: viewMode === 'table' ? 'var(--arix-accent)' : 'transparent',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 6,
                 cursor: 'pointer',
                 display: 'flex',
@@ -741,7 +889,7 @@ export const LeadsPanel: React.FC = () => {
                 padding: '6px 14px',
                 background: viewMode === 'pipeline' ? 'var(--arix-accent)' : 'transparent',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 6,
                 cursor: 'pointer',
                 display: 'flex',
@@ -763,7 +911,7 @@ export const LeadsPanel: React.FC = () => {
               padding: '8px 16px',
               background: 'rgba(30, 26, 47, 0.6)',
               border: '1px solid rgba(255,255,255,0.08)',
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12,
@@ -790,7 +938,7 @@ export const LeadsPanel: React.FC = () => {
               padding: '8px 16px',
               background: 'rgba(30, 26, 47, 0.6)',
               border: '1px solid rgba(255,255,255,0.08)',
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12,
@@ -811,7 +959,7 @@ export const LeadsPanel: React.FC = () => {
               padding: '8px 16px',
               background: 'rgba(30, 26, 47, 0.6)',
               border: '1px solid rgba(255,255,255,0.08)',
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12,
@@ -859,7 +1007,7 @@ export const LeadsPanel: React.FC = () => {
               padding: '8px 16px',
               background: 'rgba(30, 26, 47, 0.6)',
               border: '1px solid rgba(255,255,255,0.08)',
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12,
@@ -880,7 +1028,7 @@ export const LeadsPanel: React.FC = () => {
               padding: '8px 16px',
               background: 'var(--arix-accent)',
               border: 'none',
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12,
@@ -942,18 +1090,22 @@ export const LeadsPanel: React.FC = () => {
                   padding: '8px 0',
                   background: 'transparent',
                   border: 'none',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   outline: 'none',
                   fontSize: 12
                 }}
               />
             </div>
 
-            {/* Leads Table Scroll viewport */}
+            {/* Leads Table viewport — header + virtualized rows (react-window).
+                Only the visible window of rows is mounted, so 10k+ leads stay
+                smooth; the header row shares each column's getSize() so cells
+                stay pixel-aligned with the virtual rows. */}
             <div
               style={{
                 flex: 1,
-                overflowY: 'auto',
+                minHeight: 0,
+                overflow: 'hidden',
                 border: '1px solid rgba(255,255,255,0.04)',
                 borderRadius: 8,
                 background: 'rgba(0,0,0,0.1)'
@@ -972,72 +1124,58 @@ export const LeadsPanel: React.FC = () => {
                   onAction={() => setIsAddOpen(true)}
                 />
               ) : (
-                <table
-                  style={{
-                    width: '100%',
-                    borderCollapse: 'collapse',
-                    fontSize: 12,
-                    textAlign: 'left'
-                  }}
-                >
-                  <thead>
-                    {table.getHeaderGroups().map((headerGroup) => (
-                      <tr
-                        key={headerGroup.id}
-                        style={{
-                          background: 'rgba(0,0,0,0.3)',
-                          borderBottom: '1px solid rgba(255,255,255,0.08)'
+                <div style={{ height: '100%', overflowX: 'auto' }}>
+                  <div
+                    style={{
+                      minWidth: table.getTotalSize(),
+                      display: 'flex',
+                      flexDirection: 'column',
+                      height: '100%'
+                    }}
+                  >
+                    {/* Sticky-ish header row (fixed position above the List) */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        background: 'rgba(0,0,0,0.3)',
+                        borderBottom: '1px solid rgba(255,255,255,0.08)',
+                        flexShrink: 0
+                      }}
+                    >
+                      {table.getFlatHeaders().map((header) => (
+                        <div
+                          key={header.id}
+                          style={{
+                            width: header.getSize(),
+                            padding: 12,
+                            flexShrink: 0,
+                            fontWeight: 600,
+                            fontSize: 12,
+                            color: 'var(--arix-text-secondary)'
+                          }}
+                        >
+                          {header.isPlaceholder
+                            ? null
+                            : flexRender(header.column.columnDef.header, header.getContext())}
+                        </div>
+                      ))}
+                    </div>
+                    {/* Virtualized rows: only the visible window is mounted */}
+                    <div style={{ flex: 1, minHeight: 0 }}>
+                      <VirtualList<LeadRowProps>
+                        rowComponent={LeadRow}
+                        rowCount={table.getRowModel().rows.length}
+                        rowHeight={LEAD_ROW_HEIGHT}
+                        rowProps={{
+                          rows: table.getRowModel().rows,
+                          selectedLead,
+                          selectLeadItem
                         }}
-                      >
-                        {headerGroup.headers.map((header) => (
-                          <th
-                            key={header.id}
-                            style={{
-                              padding: 12,
-                              fontWeight: 600,
-                              color: 'var(--arix-text-secondary)'
-                            }}
-                          >
-                            {header.isPlaceholder
-                              ? null
-                              : flexRender(header.column.columnDef.header, header.getContext())}
-                          </th>
-                        ))}
-                      </tr>
-                    ))}
-                  </thead>
-                  <tbody>
-                    {table.getRowModel().rows.map((row) => (
-                      <tr
-                        key={row.id}
-                        onClick={() => selectLeadItem(row.original)}
-                        style={{
-                          borderBottom: '1px solid rgba(255,255,255,0.04)',
-                          cursor: 'pointer',
-                          background:
-                            selectedLead?.id === row.original.id
-                              ? 'rgba(139, 92, 246, 0.1)'
-                              : 'transparent',
-                          transition: 'background 0.2s'
-                        }}
-                        onMouseOver={(e) => {
-                          if (selectedLead?.id !== row.original.id)
-                            e.currentTarget.style.background = 'rgba(255,255,255,0.01)'
-                        }}
-                        onMouseOut={(e) => {
-                          if (selectedLead?.id !== row.original.id)
-                            e.currentTarget.style.background = 'transparent'
-                        }}
-                      >
-                        {row.getVisibleCells().map((cell) => (
-                          <td key={cell.id} style={{ padding: 12 }}>
-                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        style={{ height: '100%' }}
+                      />
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
 
@@ -1049,7 +1187,7 @@ export const LeadsPanel: React.FC = () => {
                   bottom: 20,
                   left: '50%',
                   transform: 'translateX(-50%)',
-                  background: '#18142c',
+                  background: 'var(--arix-elevated-solid)',
                   border: '1px solid var(--arix-accent)',
                   borderRadius: 10,
                   padding: '10px 20px',
@@ -1072,7 +1210,7 @@ export const LeadsPanel: React.FC = () => {
                     padding: '6px 10px',
                     borderRadius: 6,
                     background: 'rgba(0,0,0,0.3)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     border: '1px solid rgba(255,255,255,0.08)',
                     fontSize: 11
                   }}
@@ -1094,7 +1232,7 @@ export const LeadsPanel: React.FC = () => {
                     padding: '6px 10px',
                     borderRadius: 6,
                     background: 'rgba(0,0,0,0.3)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     border: '1px solid rgba(255,255,255,0.08)',
                     fontSize: 11
                   }}
@@ -1113,7 +1251,7 @@ export const LeadsPanel: React.FC = () => {
                     padding: '6px 14px',
                     background: 'var(--arix-accent)',
                     border: 'none',
-                    color: '#fff',
+                    color: 'var(--arix-on-accent)',
                     borderRadius: 6,
                     cursor: 'pointer',
                     fontSize: 11,
@@ -1121,6 +1259,48 @@ export const LeadsPanel: React.FC = () => {
                   }}
                 >
                   Bulk Enrich
+                </button>
+
+                <select
+                  value={selectedCampaignId}
+                  onChange={(e) => setSelectedCampaignId(e.target.value)}
+                  onClick={loadCampaignsForBulk}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: 6,
+                    background: 'rgba(0,0,0,0.3)',
+                    color: 'var(--arix-text-primary)',
+                    border: '1px solid rgba(255,255,255,0.08)',
+                    fontSize: 11
+                  }}
+                >
+                  <option value="" disabled>
+                    Add to Campaign...
+                  </option>
+                  {campaigns.map((c: any) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} ({c.status})
+                    </option>
+                  ))}
+                </select>
+
+                <button
+                  onClick={handleBulkEnrollCampaign}
+                  disabled={!selectedCampaignId}
+                  style={{
+                    padding: '6px 14px',
+                    background: selectedCampaignId
+                      ? 'rgba(99,102,241,0.2)'
+                      : 'rgba(255,255,255,0.06)',
+                    border: `1px solid ${selectedCampaignId ? 'rgba(99,102,241,0.4)' : 'rgba(255,255,255,0.08)'}`,
+                    color: selectedCampaignId ? 'var(--arix-accent-2)' : 'rgba(255,255,255,0.3)',
+                    borderRadius: 6,
+                    cursor: selectedCampaignId ? 'pointer' : 'not-allowed',
+                    fontSize: 11,
+                    fontWeight: 600
+                  }}
+                >
+                  Enroll
                 </button>
               </div>
             )}
@@ -1229,7 +1409,13 @@ export const LeadsPanel: React.FC = () => {
                           (e.currentTarget.style.borderColor = 'rgba(255,255,255,0.04)')
                         }
                       >
-                        <div style={{ fontWeight: 600, fontSize: 12, color: '#fff' }}>
+                        <div
+                          style={{
+                            fontWeight: 600,
+                            fontSize: 12,
+                            color: 'var(--arix-text-primary)'
+                          }}
+                        >
                           {lead.businessName}
                         </div>
                         <div
@@ -1259,13 +1445,20 @@ export const LeadsPanel: React.FC = () => {
                                 lead.priority === 'A'
                                   ? 'rgba(239,68,68,0.15)'
                                   : 'rgba(245,158,11,0.15)',
-                              color: lead.priority === 'A' ? '#ef4444' : '#f59e0b'
+                              color:
+                                lead.priority === 'A' ? 'var(--arix-danger)' : 'var(--arix-warning)'
                             }}
                           >
                             {lead.priority || 'B'}
                           </span>
                           {lead.enrichmentScore && (
-                            <span style={{ fontSize: 10, color: '#22c55e', fontWeight: 500 }}>
+                            <span
+                              style={{
+                                fontSize: 10,
+                                color: 'var(--arix-success)',
+                                fontWeight: 500
+                              }}
+                            >
                               Score: {lead.enrichmentScore}
                             </span>
                           )}
@@ -1295,7 +1488,14 @@ export const LeadsPanel: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: '#fff' }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 14,
+                  fontWeight: 600,
+                  color: 'var(--arix-text-primary)'
+                }}
+              >
                 Lead Profile Details
               </h3>
               <button
@@ -1321,7 +1521,14 @@ export const LeadsPanel: React.FC = () => {
             />
 
             <div>
-              <h4 style={{ margin: '0 0 4px 0', fontSize: 15, fontWeight: 600, color: '#fff' }}>
+              <h4
+                style={{
+                  margin: '0 0 4px 0',
+                  fontSize: 15,
+                  fontWeight: 600,
+                  color: 'var(--arix-text-primary)'
+                }}
+              >
                 {selectedLead.businessName}
               </h4>
               <span
@@ -1353,7 +1560,7 @@ export const LeadsPanel: React.FC = () => {
                       borderRadius: 4,
                       padding: '2px 8px',
                       fontSize: 10,
-                      color: '#fff'
+                      color: 'var(--arix-text-primary)'
                     }}
                   >
                     <Tag size={10} color="var(--arix-accent)" /> {t}
@@ -1384,7 +1591,7 @@ export const LeadsPanel: React.FC = () => {
                     padding: '6px 10px',
                     borderRadius: 6,
                     background: 'rgba(0,0,0,0.3)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     border: '1px solid rgba(255,255,255,0.08)',
                     fontSize: 11,
                     outline: 'none'
@@ -1396,7 +1603,7 @@ export const LeadsPanel: React.FC = () => {
                     padding: '6px 12px',
                     background: 'var(--arix-accent)',
                     border: 'none',
-                    color: '#fff',
+                    color: 'var(--arix-on-accent)',
                     borderRadius: 6,
                     cursor: 'pointer',
                     fontSize: 11,
@@ -1424,7 +1631,7 @@ export const LeadsPanel: React.FC = () => {
                       padding: '6px 10px',
                       borderRadius: 6,
                       background: 'rgba(0,0,0,0.3)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       border: '1px solid rgba(255,255,255,0.08)',
                       outline: 'none'
                     }}
@@ -1449,7 +1656,7 @@ export const LeadsPanel: React.FC = () => {
                       padding: '6px 10px',
                       borderRadius: 6,
                       background: 'rgba(0,0,0,0.3)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       border: '1px solid rgba(255,255,255,0.08)',
                       outline: 'none'
                     }}
@@ -1476,7 +1683,7 @@ export const LeadsPanel: React.FC = () => {
                     padding: 8,
                     borderRadius: 6,
                     background: 'rgba(0,0,0,0.3)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     border: '1px solid rgba(255,255,255,0.08)',
                     resize: 'vertical',
                     fontFamily: 'inherit',
@@ -1490,7 +1697,7 @@ export const LeadsPanel: React.FC = () => {
                 style={{
                   padding: '8px 16px',
                   background: 'var(--arix-accent)',
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   border: 'none',
                   borderRadius: 8,
                   cursor: 'pointer',
@@ -1543,7 +1750,7 @@ export const LeadsPanel: React.FC = () => {
                         letterSpacing: '0.5px'
                       }}
                     >
-                      🌐 Website Health
+                      📧 Email Deliverability
                     </span>
                     {selectedLead.website ? (
                       <button
@@ -1552,7 +1759,7 @@ export const LeadsPanel: React.FC = () => {
                         style={{
                           background: 'rgba(99, 102, 241, 0.15)',
                           border: '1px solid rgba(99, 102, 241, 0.3)',
-                          color: '#a5b4fc',
+                          color: 'var(--arix-accent-2)',
                           padding: '3px 8px',
                           borderRadius: 4,
                           fontSize: 9,
@@ -1576,34 +1783,38 @@ export const LeadsPanel: React.FC = () => {
                             width: 8,
                             height: 8,
                             borderRadius: '50%',
-                            background: websiteHealth.ok ? '#22c55e' : '#ef4444'
+                            background:
+                              websiteHealth.grade === 'A' || websiteHealth.grade === 'B'
+                                ? 'var(--arix-success)'
+                                : websiteHealth.grade === 'C'
+                                  ? 'var(--arix-warning)'
+                                  : 'var(--arix-danger)'
                           }}
                         />
-                        <span
+                        <span style={{ fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                          Grade {websiteHealth.grade}
+                        </span>
+                        <span style={{ color: 'var(--arix-text-secondary)', marginLeft: 4 }}>
+                          ({websiteHealth.overallScore}/100)
+                        </span>
+                      </div>
+                      <div
+                        style={{ display: 'flex', gap: 10, color: 'var(--arix-text-secondary)' }}
+                      >
+                        <span>MX: {websiteHealth.mxRecords ? '✓' : '✗'}</span>
+                        <span>SPF: {websiteHealth.spf?.found ? '✓' : '✗'}</span>
+                        <span>DKIM: {websiteHealth.dkim?.found ? '✓' : '✗'}</span>
+                        <span>DMARC: {websiteHealth.dmarc?.found ? '✓' : '✗'}</span>
+                      </div>
+                      {websiteHealth.recommendations?.length > 0 && (
+                        <div
                           style={{
-                            fontWeight: 600,
-                            color: websiteHealth.ok ? '#22c55e' : '#ef4444'
+                            color: 'var(--arix-danger)',
+                            fontStyle: 'italic',
+                            wordBreak: 'break-all'
                           }}
                         >
-                          {websiteHealth.ok ? 'Online' : 'Offline / Error'}
-                        </span>
-                        {websiteHealth.status > 0 && (
-                          <span style={{ color: 'var(--arix-text-secondary)', marginLeft: 4 }}>
-                            (HTTP {websiteHealth.status})
-                          </span>
-                        )}
-                      </div>
-                      {websiteHealth.responseTime > 0 && (
-                        <div style={{ color: 'var(--arix-text-secondary)' }}>
-                          Response Time:{' '}
-                          <strong style={{ color: '#fff' }}>{websiteHealth.responseTime} ms</strong>
-                        </div>
-                      )}
-                      {websiteHealth.error && (
-                        <div
-                          style={{ color: '#fca5a5', fontStyle: 'italic', wordBreak: 'break-all' }}
-                        >
-                          Err: {websiteHealth.error}
+                          {websiteHealth.recommendations[0]}
                         </div>
                       )}
                       <div style={{ fontSize: 9, color: 'var(--arix-text-secondary)' }}>
@@ -1612,7 +1823,7 @@ export const LeadsPanel: React.FC = () => {
                     </div>
                   ) : (
                     <span style={{ color: 'var(--arix-text-secondary)', fontStyle: 'italic' }}>
-                      Website connectivity status has not been tested.
+                      Email deliverability (SPF/DKIM/DMARC) has not been tested.
                     </span>
                   )}
                 </div>
@@ -1662,7 +1873,7 @@ export const LeadsPanel: React.FC = () => {
                         style={{
                           background: 'rgba(99, 102, 241, 0.15)',
                           border: '1px solid rgba(99, 102, 241, 0.3)',
-                          color: '#a5b4fc',
+                          color: 'var(--arix-accent-2)',
                           padding: '3px 8px',
                           borderRadius: 4,
                           fontSize: 9,
@@ -1692,7 +1903,7 @@ export const LeadsPanel: React.FC = () => {
                           height: 'auto',
                           borderRadius: 6,
                           border: '1px solid rgba(255, 255, 255, 0.1)',
-                          background: '#000'
+                          background: 'var(--arix-bg)'
                         }}
                       />
                     </div>
@@ -1754,7 +1965,7 @@ export const LeadsPanel: React.FC = () => {
                       <span
                         style={{
                           background: 'rgba(99,102,241,0.15)',
-                          color: '#a5b4fc',
+                          color: 'var(--arix-accent-2)',
                           padding: '2px 6px',
                           borderRadius: 4,
                           fontSize: 9,
@@ -1785,7 +1996,13 @@ export const LeadsPanel: React.FC = () => {
                       >
                         PERSONALIZED OUTREACH HOOK:
                       </div>
-                      <span style={{ color: '#fff', fontStyle: 'italic', lineHeight: 1.4 }}>
+                      <span
+                        style={{
+                          color: 'var(--arix-text-primary)',
+                          fontStyle: 'italic',
+                          lineHeight: 1.4
+                        }}
+                      >
                         "{aiEnrichment.personalizedObservation}"
                       </span>
                     </div>
@@ -1798,7 +2015,9 @@ export const LeadsPanel: React.FC = () => {
                           display: 'flex',
                           alignItems: 'center',
                           gap: 4,
-                          color: websiteQuality.hasSSL ? '#22c55e' : '#f59e0b'
+                          color: websiteQuality.hasSSL
+                            ? 'var(--arix-success)'
+                            : 'var(--arix-warning)'
                         }}
                       >
                         <span style={{ fontSize: 12 }}>{websiteQuality.hasSSL ? '🛡️' : '⚠️'}</span>
@@ -1809,7 +2028,9 @@ export const LeadsPanel: React.FC = () => {
                           display: 'flex',
                           alignItems: 'center',
                           gap: 4,
-                          color: websiteQuality.isMobileFriendly ? '#22c55e' : '#f59e0b'
+                          color: websiteQuality.isMobileFriendly
+                            ? 'var(--arix-success)'
+                            : 'var(--arix-warning)'
                         }}
                       >
                         <span style={{ fontSize: 12 }}>
@@ -1825,7 +2046,10 @@ export const LeadsPanel: React.FC = () => {
                             display: 'flex',
                             alignItems: 'center',
                             gap: 4,
-                            color: websiteQuality.speed === 'PASS' ? '#22c55e' : '#ef4444'
+                            color:
+                              websiteQuality.speed === 'PASS'
+                                ? 'var(--arix-success)'
+                                : 'var(--arix-danger)'
                           }}
                         >
                           <span style={{ fontSize: 12 }}>⏱️</span>
@@ -1854,7 +2078,7 @@ export const LeadsPanel: React.FC = () => {
                               display: 'flex',
                               alignItems: 'center',
                               gap: 4,
-                              color: '#fca5a5'
+                              color: 'var(--arix-danger)'
                             }}
                           >
                             <span>•</span>
@@ -1963,14 +2187,20 @@ export const LeadsPanel: React.FC = () => {
                             item.type === 'email'
                               ? 'var(--arix-accent)'
                               : item.type === 'log'
-                                ? '#eab308'
-                                : '#3b82f6',
+                                ? 'var(--arix-warning)'
+                                : 'var(--arix-info)',
                           marginTop: 3,
                           flexShrink: 0
                         }}
                       />
                       <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <span style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 600,
+                            color: 'var(--arix-text-primary)'
+                          }}
+                        >
                           {item.title}
                         </span>
                         {item.desc && (
@@ -2058,7 +2288,28 @@ export const LeadsPanel: React.FC = () => {
             </div>
 
             {/* Quick Actions */}
-            <div style={{ display: 'flex', gap: 8, marginTop: 'auto' }}>
+            <div style={{ display: 'flex', gap: 6, marginTop: 'auto', flexWrap: 'wrap' }}>
+              <button
+                onClick={() => handleStartDrip(selectedLead.id)}
+                style={{
+                  flex: '1 1 100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 6,
+                  padding: '8px',
+                  background: 'linear-gradient(135deg, var(--arix-accent), var(--arix-accent-2))',
+                  border: 'none',
+                  color: 'var(--arix-on-accent)',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 11,
+                  fontWeight: 600
+                }}
+                title="Start 3-Touch Cold Email Drip Sequence"
+              >
+                <Mail size={12} /> Launch 3-Touch Outreach Drip
+              </button>
               <button
                 onClick={() => handleEnrich(selectedLead.id)}
                 style={{
@@ -2067,11 +2318,11 @@ export const LeadsPanel: React.FC = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 6,
-                  padding: '8px',
+                  padding: '7px 8px',
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid rgba(255,255,255,0.08)',
-                  color: '#fff',
-                  borderRadius: 8,
+                  color: 'var(--arix-text-primary)',
+                  borderRadius: 6,
                   cursor: 'pointer',
                   fontSize: 10,
                   fontWeight: 500
@@ -2087,11 +2338,11 @@ export const LeadsPanel: React.FC = () => {
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: 6,
-                  padding: '8px',
+                  padding: '7px 8px',
                   background: 'rgba(239,68,68,0.1)',
                   border: '1px solid rgba(239,68,68,0.2)',
-                  color: '#ef4444',
-                  borderRadius: 8,
+                  color: 'var(--arix-danger)',
+                  borderRadius: 6,
                   cursor: 'pointer',
                   fontSize: 10,
                   fontWeight: 500
@@ -2124,7 +2375,7 @@ export const LeadsPanel: React.FC = () => {
           <div
             style={{
               width: 440,
-              background: '#1c1936',
+              background: 'var(--arix-elevated-solid)',
               border: '1px solid rgba(255,255,255,0.08)',
               borderRadius: 12,
               padding: 24,
@@ -2135,7 +2386,14 @@ export const LeadsPanel: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: '#fff' }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 16,
+                  fontWeight: 600,
+                  color: 'var(--arix-text-primary)'
+                }}
+              >
                 Add New Lead
               </h3>
               <button
@@ -2171,7 +2429,7 @@ export const LeadsPanel: React.FC = () => {
                     padding: '8px 12px',
                     borderRadius: 6,
                     background: 'rgba(0,0,0,0.2)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     border: '1px solid rgba(255,255,255,0.08)',
                     fontSize: 12,
                     outline: 'none'
@@ -2194,7 +2452,7 @@ export const LeadsPanel: React.FC = () => {
                       padding: '8px 12px',
                       borderRadius: 6,
                       background: 'rgba(0,0,0,0.2)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       border: '1px solid rgba(255,255,255,0.08)',
                       fontSize: 12,
                       outline: 'none'
@@ -2215,7 +2473,7 @@ export const LeadsPanel: React.FC = () => {
                       padding: '8px 12px',
                       borderRadius: 6,
                       background: 'rgba(0,0,0,0.2)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       border: '1px solid rgba(255,255,255,0.08)',
                       fontSize: 12,
                       outline: 'none'
@@ -2239,7 +2497,7 @@ export const LeadsPanel: React.FC = () => {
                       padding: '8px 12px',
                       borderRadius: 6,
                       background: 'rgba(0,0,0,0.2)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       border: '1px solid rgba(255,255,255,0.08)',
                       fontSize: 12,
                       outline: 'none'
@@ -2269,7 +2527,7 @@ export const LeadsPanel: React.FC = () => {
                       padding: '8px 12px',
                       borderRadius: 6,
                       background: 'rgba(0,0,0,0.2)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       border: '1px solid rgba(255,255,255,0.08)',
                       fontSize: 12,
                       outline: 'none'
@@ -2302,7 +2560,7 @@ export const LeadsPanel: React.FC = () => {
                     padding: '8px 12px',
                     borderRadius: 6,
                     background: 'rgba(0,0,0,0.2)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     border: '1px solid rgba(255,255,255,0.08)',
                     fontSize: 12,
                     outline: 'none'
@@ -2315,7 +2573,7 @@ export const LeadsPanel: React.FC = () => {
                 style={{
                   padding: '10px',
                   background: 'var(--arix-accent)',
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   border: 'none',
                   borderRadius: 8,
                   cursor: 'pointer',

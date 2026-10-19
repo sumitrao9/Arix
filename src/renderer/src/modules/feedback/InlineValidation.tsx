@@ -20,13 +20,13 @@ export const InlineValidation: React.FC<InlineValidationProps> = ({
 
   const config = {
     valid: {
-      color: '#22c55e',
+      color: 'var(--arix-success)',
       bg: 'rgba(34,197,94,0.08)',
       border: 'rgba(34,197,94,0.2)',
       icon: Check
     },
     invalid: {
-      color: '#ef4444',
+      color: 'var(--arix-danger)',
       bg: 'rgba(239,68,68,0.08)',
       border: 'rgba(239,68,68,0.2)',
       icon: X

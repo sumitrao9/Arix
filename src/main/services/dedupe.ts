@@ -193,6 +193,66 @@ export function findDuplicateGroups(leadsList: any[], threshold = SIMILARITY_THR
   return groups
 }
 
+export interface DuplicateCandidate {
+  id: string
+  lead1: { id: string; name: string; website: string; email: string }
+  lead2: { id: string; name: string; website: string; email: string }
+  similarity: number
+  matchFields: string[]
+  suggested: 'merge' | 'keep-both' | 'review'
+}
+
+const MATCH_FIELD_LABELS: Record<DuplicateMatch['matchType'], string> = {
+  businessName: 'Business Name',
+  website: 'Website',
+  emailDomain: 'Email Domain'
+}
+
+/**
+ * Convert grouped duplicate leads into flat, pairwise UI candidates with a
+ * real similarity score and matched-field labels for each pair.
+ */
+export function buildDuplicateCandidates(
+  groups: any[][],
+  threshold = SIMILARITY_THRESHOLD
+): DuplicateCandidate[] {
+  const candidates: DuplicateCandidate[] = []
+
+  for (const group of groups) {
+    for (let i = 0; i < group.length - 1; i++) {
+      const lead1 = group[i]
+      const lead2 = group[i + 1]
+      const matches = findDuplicates(lead1, [lead2], threshold)
+      if (matches.length === 0) continue
+
+      const best = matches[0]
+      const matchFields = Array.from(new Set(matches.map((m) => MATCH_FIELD_LABELS[m.matchType])))
+      const similarityPct = Math.round(best.similarity * 100)
+
+      candidates.push({
+        id: `${lead1.id}-${lead2.id}`,
+        lead1: {
+          id: lead1.id,
+          name: lead1.businessName || '',
+          website: lead1.website || '',
+          email: lead1.email || ''
+        },
+        lead2: {
+          id: lead2.id,
+          name: lead2.businessName || '',
+          website: lead2.website || '',
+          email: lead2.email || ''
+        },
+        similarity: similarityPct,
+        matchFields,
+        suggested: similarityPct >= 85 ? 'merge' : similarityPct >= 70 ? 'review' : 'keep-both'
+      })
+    }
+  }
+
+  return candidates
+}
+
 /**
  * Merge multiple duplicate leads into a single master lead
  */

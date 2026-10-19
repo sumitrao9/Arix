@@ -51,6 +51,7 @@ const DEFAULT_PROXY: ProxyConfig = {
 
 export const BrowserPanel: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null)
+  const tabRestoreStartedRef = useRef(false)
   const {
     tabs,
     activeTabId,
@@ -134,17 +135,50 @@ export const BrowserPanel: React.FC = () => {
 
   useEffect(() => {
     loadPersistentState()
-    try {
-      const saved = localStorage.getItem('browser-tabs')
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (parsed.length > 0) {
-          useBrowserStore.setState({ tabs: parsed, activeTabId: parsed[0].id })
-          return
+
+    // Guards against React StrictMode's mount→cleanup→mount dev cycle (and any
+    // other remount) re-running this restore and creating a second, orphaned
+    // set of native WebContentsView tabs that nothing ever destroys — each one
+    // keeps rendering/executing JS in the main process indefinitely. Both the
+    // in-flight flag and the "tabs already exist" check are needed: the flag
+    // covers the synchronous double-invoke, the tabs.length check covers any
+    // later remount after the first restore already populated the store.
+    if (tabRestoreStartedRef.current || tabs.length > 0) return
+    tabRestoreStartedRef.current = true
+
+    const restoreSavedTabs = async () => {
+      try {
+        const saved = localStorage.getItem('browser-tabs')
+        if (saved) {
+          const parsed = JSON.parse(saved)
+          if (parsed.length > 0) {
+            // Saved tabs only describe renderer-side state — the underlying
+            // native WebContentsView is gone on every fresh launch, so each
+            // one must be recreated via ipc.createTab or navigation silently
+            // no-ops against a tab id nothing in the main process owns.
+            const restored: typeof parsed = []
+            for (const t of parsed) {
+              const id = await ipc.createTab(t.url, t.profileId || 'default')
+              restored.push({ ...t, id })
+            }
+            useBrowserStore.setState({ tabs: restored, activeTabId: restored[0].id })
+            if (restored[0]) ipc.activateTab(restored[0].id)
+            return true
+          }
         }
+      } catch (e) {
+        console.error('Failed to restore browser tabs:', e)
       }
-    } catch {}
-    if (!tabs.length) addTab()
+      return false
+    }
+
+    // Deliberately no auto-addTab() fallback here. The Browser panel is part of
+    // the default workspace layout, so mounting it used to spawn a google.com
+    // WebContentsView on every launch — a full native browser view burning CPU
+    // rendering a page nobody asked for, even for users who never open Browser.
+    // With no tabs the panel shows its empty state and the user opens one
+    // explicitly via "+ Tab" or the address bar.
+    restoreSavedTabs()
 
     // Listen to download events
     let downloadToastId: string | undefined
@@ -219,11 +253,11 @@ export const BrowserPanel: React.FC = () => {
 
     return () => {
       // @ts-ignore
-      window.electron?.ipcRenderer.off('download:progress', onProgress)
+      window.electron?.ipcRenderer.removeListener('download:progress', onProgress)
       // @ts-ignore
-      window.electron?.ipcRenderer.off('download:done', onDone)
+      window.electron?.ipcRenderer.removeListener('download:done', onDone)
       // @ts-ignore
-      window.electron?.ipcRenderer.off('browser:scrapeProgress', onScrapeProgress)
+      window.electron?.ipcRenderer.removeListener('browser:scrapeProgress', onScrapeProgress)
     }
   }, [])
 
@@ -376,7 +410,7 @@ export const BrowserPanel: React.FC = () => {
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        background: '#0d0a1b',
+        background: 'var(--arix-bg-2)',
         overflow: 'hidden'
       }}
     >
@@ -385,7 +419,7 @@ export const BrowserPanel: React.FC = () => {
         style={{
           display: 'flex',
           alignItems: 'center',
-          background: '#110e25',
+          background: 'var(--arix-surface-tint)',
           borderBottom: '1px solid var(--arix-border)',
           padding: '6px 8px',
           gap: 4,
@@ -417,7 +451,10 @@ export const BrowserPanel: React.FC = () => {
             <span
               style={{
                 fontSize: 11,
-                color: tab.id === activeTabId ? '#fff' : 'var(--arix-text-secondary)',
+                color:
+                  tab.id === activeTabId
+                    ? 'var(--arix-text-primary)'
+                    : 'var(--arix-text-secondary)',
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
                 whiteSpace: 'nowrap',
@@ -488,7 +525,7 @@ export const BrowserPanel: React.FC = () => {
               style={{
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 10,
                 borderRadius: 4,
                 padding: '3px 6px',
@@ -517,7 +554,7 @@ export const BrowserPanel: React.FC = () => {
             style={{
               background: 'rgba(255,255,255,0.06)',
               border: '1px solid rgba(255,255,255,0.1)',
-              color: '#a09cbb',
+              color: 'var(--arix-text-secondary)',
               fontSize: 10,
               padding: '3px 8px',
               borderRadius: 4,
@@ -536,7 +573,7 @@ export const BrowserPanel: React.FC = () => {
           alignItems: 'center',
           gap: 8,
           padding: '6px 10px',
-          background: '#110e25',
+          background: 'var(--arix-surface-tint)',
           borderBottom: '1px solid var(--arix-border)',
           flexShrink: 0
         }}
@@ -561,7 +598,9 @@ export const BrowserPanel: React.FC = () => {
               ? 'rgba(34,197,94,0.1)'
               : 'rgba(255,255,255,0.05)',
             border: `1px solid ${activeSession?.proxy.enabled ? 'rgba(34,197,94,0.3)' : 'var(--arix-border)'}`,
-            color: activeSession?.proxy.enabled ? '#22c55e' : 'var(--arix-text-secondary)',
+            color: activeSession?.proxy.enabled
+              ? 'var(--arix-success)'
+              : 'var(--arix-text-secondary)',
             borderRadius: 6,
             cursor: 'pointer',
             fontSize: 10,
@@ -611,7 +650,7 @@ export const BrowserPanel: React.FC = () => {
               borderRadius: 6,
               border: '1px solid rgba(245,158,11,0.4)',
               background: 'rgba(245,158,11,0.1)',
-              color: '#f59e0b',
+              color: 'var(--arix-warning)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -778,7 +817,7 @@ export const BrowserPanel: React.FC = () => {
             style={{
               width: 280,
               borderRight: '1px solid var(--arix-border)',
-              background: '#110e25',
+              background: 'var(--arix-surface-tint)',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
@@ -803,7 +842,7 @@ export const BrowserPanel: React.FC = () => {
                     borderRadius: 6,
                     border: 'none',
                     background: sidebarTab === t ? 'var(--arix-accent)' : 'transparent',
-                    color: '#fff',
+                    color: 'var(--arix-on-accent)',
                     cursor: 'pointer',
                     fontSize: 10,
                     fontWeight: 600,
@@ -847,7 +886,7 @@ export const BrowserPanel: React.FC = () => {
                       marginBottom: 8,
                       background: 'rgba(239,68,68,0.1)',
                       border: '1px solid rgba(239,68,68,0.2)',
-                      color: '#ef4444',
+                      color: 'var(--arix-danger)',
                       borderRadius: 6,
                       cursor: 'pointer',
                       fontSize: 10,
@@ -881,7 +920,7 @@ export const BrowserPanel: React.FC = () => {
                         <div
                           style={{
                             fontSize: 11,
-                            color: '#e2e0ed',
+                            color: 'var(--arix-text-primary)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap'
@@ -919,7 +958,7 @@ export const BrowserPanel: React.FC = () => {
                       padding: '7px 0',
                       background: 'var(--arix-accent)',
                       border: 'none',
-                      color: '#fff',
+                      color: 'var(--arix-on-accent)',
                       borderRadius: 6,
                       cursor: 'pointer',
                       fontSize: 11,
@@ -949,7 +988,13 @@ export const BrowserPanel: React.FC = () => {
                           marginBottom: 4
                         }}
                       >
-                        <span style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>
+                        <span
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            color: 'var(--arix-text-primary)'
+                          }}
+                        >
                           {session.label}
                         </span>
                         {activeSessionId === session.id && (
@@ -959,7 +1004,7 @@ export const BrowserPanel: React.FC = () => {
                               padding: '1px 5px',
                               borderRadius: 3,
                               background: 'var(--arix-accent)',
-                              color: '#fff',
+                              color: 'var(--arix-on-accent)',
                               fontWeight: 700
                             }}
                           >
@@ -969,7 +1014,7 @@ export const BrowserPanel: React.FC = () => {
                       </div>
                       <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
                         {session.proxy.enabled ? (
-                          <span style={{ color: '#22c55e' }}>
+                          <span style={{ color: 'var(--arix-success)' }}>
                             🔒 Proxy: {session.proxy.host}:{session.proxy.port}
                           </span>
                         ) : (
@@ -1015,7 +1060,12 @@ export const BrowserPanel: React.FC = () => {
         >
           <div
             ref={containerRef}
-            style={{ flex: 1, background: '#1a1a2e', position: 'relative', overflow: 'hidden' }}
+            style={{
+              flex: 1,
+              background: 'var(--arix-bg)',
+              position: 'relative',
+              overflow: 'hidden'
+            }}
           >
             {activeTab?.error ? (
               <div
@@ -1027,8 +1077,8 @@ export const BrowserPanel: React.FC = () => {
                   justifyContent: 'center',
                   flexDirection: 'column',
                   gap: 16,
-                  color: '#fff',
-                  background: '#0d0a1b',
+                  color: 'var(--arix-text-primary)',
+                  background: 'var(--arix-bg-2)',
                   padding: 24,
                   textAlign: 'center'
                 }}
@@ -1042,7 +1092,7 @@ export const BrowserPanel: React.FC = () => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: '#ef4444',
+                    color: 'var(--arix-danger)',
                     marginBottom: 8
                   }}
                 >
@@ -1066,7 +1116,7 @@ export const BrowserPanel: React.FC = () => {
                     padding: '8px 16px',
                     background: 'var(--arix-accent)',
                     border: 'none',
-                    color: '#fff',
+                    color: 'var(--arix-on-accent)',
                     borderRadius: 8,
                     cursor: 'pointer',
                     fontSize: 12,
@@ -1105,7 +1155,7 @@ export const BrowserPanel: React.FC = () => {
               style={{
                 height: 280,
                 borderTop: '1px solid var(--arix-border)',
-                background: '#110e25',
+                background: 'var(--arix-surface-tint)',
                 display: 'flex',
                 flexDirection: 'column',
                 overflow: 'hidden',
@@ -1122,7 +1172,9 @@ export const BrowserPanel: React.FC = () => {
                 }}
               >
                 <Sparkles size={13} color="var(--arix-accent)" />
-                <span style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>Scraper</span>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                  Scraper
+                </span>
                 <div style={{ display: 'flex', gap: 4, marginLeft: 12 }}>
                   {(['maps', 'batch'] as const).map((m) => (
                     <button
@@ -1136,7 +1188,7 @@ export const BrowserPanel: React.FC = () => {
                             ? '1px solid var(--arix-accent)'
                             : '1px solid rgba(255,255,255,0.1)',
                         background: scraperMode === m ? 'var(--arix-accent)' : 'transparent',
-                        color: '#fff',
+                        color: 'var(--arix-on-accent)',
                         cursor: 'pointer',
                         fontSize: 10,
                         fontWeight: 600,
@@ -1185,6 +1237,59 @@ export const BrowserPanel: React.FC = () => {
                         />
                         Universal mode (any site)
                       </label>
+                      <div
+                        style={{
+                          display: 'flex',
+                          gap: 4,
+                          alignItems: 'center',
+                          marginLeft: 'auto'
+                        }}
+                      >
+                        <span
+                          style={{
+                            fontSize: 9,
+                            color: 'var(--arix-text-secondary)',
+                            textTransform: 'uppercase'
+                          }}
+                        >
+                          Quick Targets:
+                        </span>
+                        {[
+                          {
+                            label: '🏪 Dentists & Clinics',
+                            q: 'https://www.google.com/maps/search/dentists+and+clinics'
+                          },
+                          {
+                            label: '🛠️ Contractors & Plumbers',
+                            q: 'https://www.google.com/maps/search/plumbers+and+contractors'
+                          },
+                          {
+                            label: '🍽️ Restaurants & Cafes',
+                            q: 'https://www.google.com/maps/search/restaurants+and+cafes'
+                          },
+                          {
+                            label: '💇 Salons & Spas',
+                            q: 'https://www.google.com/maps/search/salons+and+spas'
+                          }
+                        ].map((preset) => (
+                          <button
+                            key={preset.label}
+                            onClick={() => navigateTab(preset.q)}
+                            style={{
+                              padding: '2px 6px',
+                              background: 'rgba(255,255,255,0.05)',
+                              border: '1px solid var(--arix-border)',
+                              borderRadius: 4,
+                              color: 'var(--arix-text-primary)',
+                              fontSize: 9,
+                              cursor: 'pointer'
+                            }}
+                            title={`Search ${preset.label} on Maps`}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                         <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
                           Rounds:
@@ -1200,7 +1305,7 @@ export const BrowserPanel: React.FC = () => {
                             padding: '3px 6px',
                             background: 'rgba(255,255,255,0.05)',
                             border: '1px solid var(--arix-border)',
-                            color: '#fff',
+                            color: 'var(--arix-text-primary)',
                             borderRadius: 4,
                             fontSize: 10,
                             outline: 'none'
@@ -1222,7 +1327,7 @@ export const BrowserPanel: React.FC = () => {
                             padding: '3px 6px',
                             background: 'rgba(255,255,255,0.05)',
                             border: '1px solid var(--arix-border)',
-                            color: '#fff',
+                            color: 'var(--arix-text-primary)',
                             borderRadius: 4,
                             fontSize: 10,
                             outline: 'none'
@@ -1234,9 +1339,9 @@ export const BrowserPanel: React.FC = () => {
                           onClick={handleStartAutoScrape}
                           style={{
                             padding: '5px 14px',
-                            background: 'linear-gradient(135deg, #22c55e, #16a34a)',
+                            background: 'linear-gradient(135deg, var(--arix-success), #16a34a)',
                             border: 'none',
-                            color: '#fff',
+                            color: 'var(--arix-on-accent)',
                             borderRadius: 6,
                             cursor: 'pointer',
                             fontSize: 11,
@@ -1255,7 +1360,7 @@ export const BrowserPanel: React.FC = () => {
                             padding: '5px 14px',
                             background: 'rgba(239,68,68,0.2)',
                             border: '1px solid rgba(239,68,68,0.4)',
-                            color: '#ef4444',
+                            color: 'var(--arix-danger)',
                             borderRadius: 6,
                             cursor: 'pointer',
                             fontSize: 11,
@@ -1293,7 +1398,7 @@ export const BrowserPanel: React.FC = () => {
                             style={{
                               fontSize: 18,
                               fontWeight: 800,
-                              color: '#22c55e',
+                              color: 'var(--arix-success)',
                               lineHeight: 1
                             }}
                           >
@@ -1320,7 +1425,7 @@ export const BrowserPanel: React.FC = () => {
                             style={{
                               fontSize: 18,
                               fontWeight: 800,
-                              color: '#a78bfa',
+                              color: 'var(--arix-accent-2)',
                               lineHeight: 1
                             }}
                           >
@@ -1345,10 +1450,10 @@ export const BrowserPanel: React.FC = () => {
                             fontSize: 10,
                             color:
                               autoScrapeStatus === 'captcha'
-                                ? '#f59e0b'
+                                ? 'var(--arix-warning)'
                                 : autoScrapeStatus === 'completed'
-                                  ? '#22c55e'
-                                  : '#a09cbb'
+                                  ? 'var(--arix-success)'
+                                  : 'var(--arix-text-secondary)'
                           }}
                         >
                           {autoScrapeStatus === 'captcha'
@@ -1370,7 +1475,7 @@ export const BrowserPanel: React.FC = () => {
                         padding: 8,
                         fontFamily: 'monospace',
                         fontSize: 9,
-                        color: '#4ade80',
+                        color: 'var(--arix-success)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 2
@@ -1392,12 +1497,12 @@ export const BrowserPanel: React.FC = () => {
                             key={i}
                             style={{
                               color: line.startsWith('⚠️')
-                                ? '#f59e0b'
+                                ? 'var(--arix-warning)'
                                 : line.startsWith('❌')
-                                  ? '#ef4444'
+                                  ? 'var(--arix-danger)'
                                   : line.startsWith('✅')
-                                    ? '#22c55e'
-                                    : '#4ade80'
+                                    ? 'var(--arix-success)'
+                                    : 'var(--arix-success)'
                             }}
                           >
                             {line}
@@ -1418,7 +1523,7 @@ export const BrowserPanel: React.FC = () => {
                           resize: 'none',
                           background: 'rgba(0,0,0,0.3)',
                           border: '1px solid rgba(255,255,255,0.08)',
-                          color: '#fff',
+                          color: 'var(--arix-text-primary)',
                           borderRadius: 6,
                           padding: 8,
                           fontSize: 10,
@@ -1439,7 +1544,7 @@ export const BrowserPanel: React.FC = () => {
                             padding: '4px 6px',
                             background: 'rgba(255,255,255,0.05)',
                             border: '1px solid var(--arix-border)',
-                            color: '#fff',
+                            color: 'var(--arix-text-primary)',
                             borderRadius: 4,
                             fontSize: 10,
                             outline: 'none'
@@ -1455,7 +1560,7 @@ export const BrowserPanel: React.FC = () => {
                               padding: '5px 10px',
                               background: 'var(--arix-accent)',
                               border: 'none',
-                              color: '#fff',
+                              color: 'var(--arix-on-accent)',
                               borderRadius: 5,
                               cursor: 'pointer',
                               fontSize: 10,
@@ -1471,9 +1576,9 @@ export const BrowserPanel: React.FC = () => {
                             onClick={() => setBatchStatus('paused')}
                             style={{
                               padding: '5px 10px',
-                              background: '#f59e0b',
+                              background: 'var(--arix-warning)',
                               border: 'none',
-                              color: '#fff',
+                              color: 'var(--arix-on-accent)',
                               borderRadius: 5,
                               cursor: 'pointer',
                               fontSize: 10,
@@ -1491,12 +1596,12 @@ export const BrowserPanel: React.FC = () => {
                       style={{
                         flex: 1,
                         overflowY: 'auto',
-                        background: '#000',
+                        background: 'var(--arix-bg)',
                         borderRadius: 6,
                         padding: 8,
                         fontFamily: 'monospace',
                         fontSize: 9,
-                        color: '#00ff00',
+                        color: 'var(--arix-success)',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: 3
@@ -1529,7 +1634,7 @@ export const BrowserPanel: React.FC = () => {
         >
           <div
             style={{
-              background: '#1a1635',
+              background: 'var(--arix-elevated-solid)',
               border: '1px solid var(--arix-border)',
               borderRadius: 16,
               padding: 24,
@@ -1542,7 +1647,14 @@ export const BrowserPanel: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#fff' }}>
+              <h3
+                style={{
+                  margin: 0,
+                  fontSize: 16,
+                  fontWeight: 700,
+                  color: 'var(--arix-text-primary)'
+                }}
+              >
                 Session Configuration
               </h3>
               <button
@@ -1572,7 +1684,7 @@ export const BrowserPanel: React.FC = () => {
                   padding: '8px 12px',
                   background: 'rgba(255,255,255,0.05)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 8,
                   fontSize: 12,
                   outline: 'none'
@@ -1593,7 +1705,7 @@ export const BrowserPanel: React.FC = () => {
               <div
                 style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
               >
-                <span style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>
+                <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
                   🔒 Proxy Settings
                 </span>
                 <label
@@ -1635,7 +1747,7 @@ export const BrowserPanel: React.FC = () => {
                       padding: '7px 10px',
                       background: 'rgba(255,255,255,0.05)',
                       border: '1px solid var(--arix-border)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       borderRadius: 6,
                       fontSize: 11,
                       outline: 'none'
@@ -1654,7 +1766,7 @@ export const BrowserPanel: React.FC = () => {
                       padding: '7px 10px',
                       background: 'rgba(255,255,255,0.05)',
                       border: '1px solid var(--arix-border)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       borderRadius: 6,
                       fontSize: 11,
                       outline: 'none'
@@ -1673,7 +1785,7 @@ export const BrowserPanel: React.FC = () => {
                       padding: '7px 10px',
                       background: 'rgba(255,255,255,0.05)',
                       border: '1px solid var(--arix-border)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       borderRadius: 6,
                       fontSize: 11,
                       outline: 'none'
@@ -1693,7 +1805,7 @@ export const BrowserPanel: React.FC = () => {
                       padding: '7px 10px',
                       background: 'rgba(255,255,255,0.05)',
                       border: '1px solid var(--arix-border)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       borderRadius: 6,
                       fontSize: 11,
                       outline: 'none'
@@ -1713,7 +1825,7 @@ export const BrowserPanel: React.FC = () => {
                   padding: '8px 12px',
                   background: 'rgba(255,255,255,0.05)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   borderRadius: 8,
                   fontSize: 11,
                   outline: 'none'
@@ -1744,7 +1856,7 @@ export const BrowserPanel: React.FC = () => {
                   padding: '8px 18px',
                   background: 'var(--arix-accent)',
                   border: 'none',
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   borderRadius: 8,
                   cursor: 'pointer',
                   fontSize: 12,

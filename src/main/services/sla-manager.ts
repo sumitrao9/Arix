@@ -534,6 +534,34 @@ export async function triggerOnStatusChange(leadId: string, newStatus: string): 
   }
 }
 
+export async function resolveEscalation(escalationId: string): Promise<boolean> {
+  const escalations = getEscalations()
+  const escalation = escalations.find((e) => e.id === escalationId)
+  if (!escalation) return false
+  if (escalation.status === 'completed') return true
+
+  escalation.status = 'completed'
+  escalation.escalated = true
+  escalation.escalatedAt = escalation.escalatedAt || Date.now()
+  store.set('sla.escalations', escalations)
+
+  try {
+    await db
+      .update(slaEscalations)
+      .set({ status: 'completed', escalatedAt: escalation.escalatedAt } as any)
+      .where(eq(slaEscalations.id, escalationId))
+  } catch (e) {
+    console.error(`[SLA Manager] Failed to persist resolution for escalation ${escalationId}:`, e)
+  }
+
+  eventBus.publish('sla:escalation:resolved', {
+    escalationId,
+    timerId: escalation.timerId,
+    leadId: escalation.leadId
+  })
+  return true
+}
+
 export async function getSLAEscalations(leadId?: string): Promise<SLAEscalation[]> {
   const all = getEscalations()
   if (leadId) return all.filter((e) => e.leadId === leadId)

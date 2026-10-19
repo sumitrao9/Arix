@@ -234,7 +234,7 @@ export const Bookmarks: React.FC<BookmarksProps> = ({ onSelectUrl }) => {
                   style={{
                     background: 'none',
                     border: 'none',
-                    color: '#ef4444',
+                    color: 'var(--arix-danger)',
                     cursor: 'pointer',
                     padding: 4,
                     display: 'flex',

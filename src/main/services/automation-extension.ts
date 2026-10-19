@@ -1049,45 +1049,54 @@ function generateAnalyticsSummary(data: {
 export async function scheduleAutomationMonitoring(queue: any): Promise<void> {
   const now = Date.now()
   for (let i = 1; i <= 96; i++) {
-    await db.insert(jobQueue).values({
-      id: `monitor-replies-${i}`,
-      type: 'automation:checkReplies',
-      payload: JSON.stringify({}),
-      status: 'queued',
-      runAt: now + i * 15 * 60 * 1000,
-      maxAttempts: 3,
-      createdAt: now,
-      updatedAt: now
-    })
+    await db
+      .insert(jobQueue)
+      .values({
+        id: `monitor-replies-${i}`,
+        type: 'automation:checkReplies',
+        payload: JSON.stringify({}),
+        status: 'queued',
+        runAt: now + i * 15 * 60 * 1000,
+        maxAttempts: 3,
+        createdAt: now,
+        updatedAt: now
+      })
+      .onConflictDoNothing()
   }
 
   for (let day = 0; day < 30; day++) {
     const runAt = now + day * 24 * 60 * 60 * 1000 + 9 * 60 * 60 * 1000
-    await db.insert(jobQueue).values({
-      id: `crm-sync-${day}`,
-      type: 'automation:syncCRM',
-      payload: JSON.stringify({}),
-      status: 'queued',
-      runAt,
-      maxAttempts: 3,
-      createdAt: now,
-      updatedAt: now
-    })
+    await db
+      .insert(jobQueue)
+      .values({
+        id: `crm-sync-${day}`,
+        type: 'automation:syncCRM',
+        payload: JSON.stringify({}),
+        status: 'queued',
+        runAt,
+        maxAttempts: 3,
+        createdAt: now,
+        updatedAt: now
+      })
+      .onConflictDoNothing()
   }
 
   // Schedule domain reputation checks weekly
   for (let week = 0; week < 4; week++) {
     const runAt = now + week * 7 * 24 * 60 * 60 * 1000 + 10 * 60 * 60 * 1000
-    await db.insert(jobQueue).values({
-      id: `domain-reputation-${week}`,
-      type: 'automation:checkReputation',
-      payload: JSON.stringify({}),
-      status: 'queued',
-      runAt,
-      maxAttempts: 3,
-      createdAt: now,
-      updatedAt: now
-    })
+    await db
+      .insert(jobQueue)
+      .values({
+        id: `domain-reputation-${week}`,
+        type: 'automation:checkReputation',
+        payload: JSON.stringify({}),
+        status: 'queued',
+        runAt,
+        maxAttempts: 3,
+        createdAt: now,
+        updatedAt: now
+      })
+      .onConflictDoNothing()
   }
 }
 

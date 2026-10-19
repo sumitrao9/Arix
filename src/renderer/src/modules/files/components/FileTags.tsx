@@ -7,18 +7,21 @@ interface FileTagsProps {
   onRemove: (tag: string) => void
 }
 
+/* eslint-disable no-restricted-syntax -- fixed multi-hue tag palette; hex literals are required here since alpha
+   suffixes (`${color}20`/`${color}40`) are appended directly to the string, which only works for hex, not var() */
 const TAG_COLORS = [
   '#0a84ff',
   '#a855f7',
   '#ec4899',
-  '#22c55e',
-  '#f59e0b',
+  'var(--arix-success)',
+  'var(--arix-warning)',
   '#06b6d4',
-  '#ef4444',
+  'var(--arix-danger)',
   '#8b5cf6',
   '#14b8a6',
   '#f97316'
 ]
+/* eslint-enable no-restricted-syntax */
 
 export const FileTags: React.FC<FileTagsProps> = ({ tags, onAdd, onRemove }) => {
   const [inputOpen, setInputOpen] = useState(false)
@@ -79,7 +82,7 @@ export const FileTags: React.FC<FileTagsProps> = ({ tags, onAdd, onRemove }) => 
             background: 'rgba(0,0,0,0.3)',
             border: '1px solid var(--arix-border)',
             borderRadius: 4,
-            color: '#fff',
+            color: 'var(--arix-text-primary)',
             fontSize: 10,
             outline: 'none'
           }}

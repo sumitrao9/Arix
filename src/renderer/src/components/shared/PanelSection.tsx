@@ -26,8 +26,8 @@ export const PanelSection: React.FC<PanelSectionProps> = ({
       ...style
     }}
     onMouseOver={(e) => {
-      e.currentTarget.style.borderColor = 'rgba(255,255,255,0.2)'
-      e.currentTarget.style.background = 'rgba(255,255,255,0.02)'
+      e.currentTarget.style.borderColor = 'var(--arix-border-hover)'
+      e.currentTarget.style.background = 'var(--arix-hover)'
     }}
     onMouseOut={(e) => {
       e.currentTarget.style.borderColor = 'var(--arix-border)'

@@ -7,6 +7,7 @@ interface SourceStat {
   color: string
 }
 
+/* eslint-disable no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues to tell lead sources apart at a glance */
 const SOURCES = [
   { id: 'manual', label: 'Manual Entry', color: '#3b82f6' },
   { id: 'chrome-extension', label: 'Chrome Extension', color: '#22c55e' },
@@ -15,6 +16,7 @@ const SOURCES = [
   { id: 'csv-import', label: 'CSV Import', color: '#a855f7' },
   { id: 'api', label: 'API / Webhook', color: '#06b6d4' }
 ]
+/* eslint-enable no-restricted-syntax */
 
 const STORAGE_KEY = 'arix-lead-source-stats'
 
@@ -48,7 +50,7 @@ export const LeadSourceAttribution: React.FC = () => {
   }
 
   const getSourceColor = (id: string) => {
-    return SOURCES.find((s) => s.id === id)?.color || '#a09cbb'
+    return SOURCES.find((s) => s.id === id)?.color || 'var(--arix-text-tertiary)'
   }
 
   return (
@@ -91,7 +93,7 @@ export const LeadSourceAttribution: React.FC = () => {
             background: 'rgba(255,255,255,0.04)',
             border: '1px solid var(--arix-border)',
             borderRadius: 6,
-            color: '#fff',
+            color: 'var(--arix-text-primary)',
             fontSize: 12,
             outline: 'none'
           }}

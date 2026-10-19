@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import toast from 'react-hot-toast'
 import { useBrowserStore } from './BrowserStore'
 import { Star, RotateCcw, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 
@@ -29,7 +30,7 @@ export const AddressBar: React.FC<AddressBarProps> = ({ onToggleSidebar, showSid
   const handleSaveBookmark = () => {
     if (activeTab) {
       addBookmark(activeTab.url, activeTab.url)
-      alert('Bookmark added successfully!')
+      toast.success('Bookmark added')
     }
   }
 

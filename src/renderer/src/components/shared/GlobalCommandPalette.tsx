@@ -6,6 +6,7 @@ import Fuse from 'fuse.js'
 import { SearchHistory } from './SearchHistory'
 import { SearchPreviews } from './SearchPreviews'
 import { ModuleName } from '../../../../shared/types'
+import { MODULES } from '../../shell/module-registry'
 
 // ---------------------------------------------------------------------------
 // Raycast-style inline argument support
@@ -35,90 +36,38 @@ interface GlobalCommandPaletteProps {
   placeholder?: string
 }
 
-// Friendly labels for each module (drives navigation commands)
-const MODULE_LABELS: Record<string, string> = {
-  home: 'Dashboard',
-  browser: 'Browser',
-  leads: 'Leads & CRM',
-  discovery: 'Discovery',
-  enrichment: 'Enrichment',
-  campaigns: 'Campaigns',
-  dedupe: 'Deduplication',
-  automations: 'Workflows',
-  jobs: 'Job Queue',
-  reports: 'Analytics',
-  'email-accounts': 'Inbox',
-  settings: 'Settings',
-  files: 'Files',
-  projects: 'Projects',
-  assets: 'Assets',
-  notes: 'Notes',
-  terminal: 'Terminal',
-  editor: 'Editor',
-  whiteboard: 'Whiteboard',
-  git: 'Git',
-  plugins: 'Plugins',
-  calendar: 'Calendar',
-  'campaigns-analytics': 'Campaign Analytics',
-  knowledge: 'Knowledge',
-  quotes: 'Quotes',
-  deliverability: 'Deliverability',
-  territories: 'Territories',
-  localization: 'Localization',
-  social: 'Social',
-  contracts: 'Contracts',
-  calls: 'Calls',
-  'sla-timers': 'SLA Timers',
-  'crm-sync': 'CRM Sync',
-  'slack-notifications': 'Slack Notifications',
-  'external-webhooks': 'Webhooks',
-  'email-tracking': 'Email Tracking',
-  'ab-campaigns': 'A/B Campaigns',
-  'retry-policies': 'Retry Policies',
-  'lead-routing': 'Lead Routing'
+// Labels and nav commands used to be a hand-maintained parallel list here,
+// which drifted from the real module registry: it still referenced modules
+// merged away this session (calendar, deliverability, crm-sync, plugins, ...)
+// and never gained the modules that replaced them (schedule, data-ops,
+// outreach-performance, attention, work, automation-hub, ...). Deriving both
+// from MODULES means the palette can never go stale like that again, and it
+// now covers all 91 modules -- including the ones with no permanent sidebar
+// row (region: 'right'/'bottom'/'top'), which previously had no discovery
+// path except an exact-match search hit.
+// visibleInSidebar also gates this: modules superseded by a merge (the old
+// 'enrichment', 'calendar', 'deliverability', 'plugins', ...) are kept
+// registered for saved-layout compatibility but must not resurface as
+// navigable commands -- that would let a user reach the very duplicate
+// screens those merges removed. Region-parked modules (region: 'right' /
+// 'bottom') keep visibleInSidebar: true even without a sidebar row, so they
+// stay included here.
+const NAV_MODULE_DESCRIPTORS = MODULES.filter((m) => m.visibleInSidebar)
+
+const MODULE_LABELS: Record<string, string> = Object.fromEntries(
+  NAV_MODULE_DESCRIPTORS.map((m) => [m.id, m.label])
+)
+
+const REGION_HINT: Record<string, string> = {
+  right: ' (inspector)',
+  bottom: ' (console)'
 }
 
-const NAV_MODULES = [
-  'home',
-  'leads',
-  'email-accounts',
-  'calendar',
-  'calls',
-  'social',
-  'campaigns',
-  'email-tracking',
-  'ab-campaigns',
-  'deliverability',
-  'campaigns-analytics',
-  'automations',
-  'jobs',
-  'discovery',
-  'enrichment',
-  'dedupe',
-  'projects',
-  'files',
-  'assets',
-  'git',
-  'editor',
-  'terminal',
-  'whiteboard',
-  'browser',
-  'notes',
-  'knowledge',
-  'quotes',
-  'contracts',
-  'sla-timers',
-  'plugins',
-  'crm-sync',
-  'lead-routing',
-  'external-webhooks',
-  'slack-notifications',
-  'retry-policies',
-  'settings',
-  'reports',
-  'localization',
-  'territories'
-] as const
+const MODULE_REGIONS: Record<string, string | undefined> = Object.fromEntries(
+  NAV_MODULE_DESCRIPTORS.map((m) => [m.id, m.region])
+)
+
+const NAV_MODULES = NAV_MODULE_DESCRIPTORS.map((m) => m.id)
 
 export const GlobalCommandPalette: React.FC<GlobalCommandPaletteProps> = ({
   open,
@@ -148,7 +97,7 @@ export const GlobalCommandPalette: React.FC<GlobalCommandPaletteProps> = ({
   const defaultCommands: GlobalCommandItem[] = useMemo(() => {
     const navCommands: GlobalCommandItem[] = NAV_MODULES.map((mod) => ({
       id: `nav-${mod}`,
-      label: `Go to ${MODULE_LABELS[mod] || mod}`,
+      label: `Go to ${MODULE_LABELS[mod] || mod}${REGION_HINT[MODULE_REGIONS[mod] || ''] || ''}`,
       category: 'Navigate',
       keywords: [mod, MODULE_LABELS[mod] || ''],
       action: () => setActiveModule(mod as ModuleName)

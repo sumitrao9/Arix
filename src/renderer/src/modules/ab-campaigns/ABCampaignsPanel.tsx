@@ -38,10 +38,10 @@ interface ABTestCampaign {
 }
 
 const STATUS_COLOR: Record<TestStatus, string> = {
-  draft: '#64748b',
-  running: '#10b981',
-  completed: '#3b82f6',
-  paused: '#f59e0b'
+  draft: 'var(--arix-text-secondary)',
+  running: 'var(--arix-success)',
+  completed: 'var(--arix-info)',
+  paused: 'var(--arix-warning)'
 }
 
 const STATUS_BG: Record<TestStatus, string> = {
@@ -67,7 +67,7 @@ const STATUS_ICON: Record<TestStatus, React.ReactNode> = {
 }
 
 const VARIANT_NAMES = ['Control', 'Variant B', 'Variant C']
-const VARIANT_COLORS = ['#3b82f6', '#10b981', '#f59e0b']
+const VARIANT_COLORS = ['var(--arix-info)', 'var(--arix-success)', 'var(--arix-warning)']
 
 export const ABCampaignsPanel: React.FC = () => {
   const [campaigns, setCampaigns] = useState<ABTestCampaign[]>([])
@@ -99,15 +99,21 @@ export const ABCampaignsPanel: React.FC = () => {
         const variantCount = Math.min(3, job.variants || 2)
         const variants: Variant[] = []
         for (let v = 0; v < variantCount; v++) {
-          const total = job.sent || Math.floor(Math.random() * 400) + 100
+          // Per-variant engagement is not tracked yet: nothing records which
+          // A/B variant an open, click or reply belongs to. These previously
+          // came from Math.random(), which rendered invented open and click
+          // rates as real test results -- the kind of number someone picks a
+          // winning variant on. Report only what the job actually knows and
+          // leave the rest at zero until variant-level tracking exists.
+          const total = job.sent ?? 0
           variants.push({
             id: `v-${job.id}-${v}`,
             name: VARIANT_NAMES[v] || `Variant ${v + 1}`,
             sent: total,
-            opened: Math.floor(total * (Math.random() * 0.35 + 0.2)),
-            clicked: Math.floor(total * (Math.random() * 0.15 + 0.05)),
-            replied: Math.floor(total * (Math.random() * 0.08 + 0.01)),
-            converted: Math.floor(total * (Math.random() * 0.04))
+            opened: job.opened ?? 0,
+            clicked: job.clicked ?? 0,
+            replied: job.replied ?? 0,
+            converted: job.converted ?? 0
           })
         }
 
@@ -163,19 +169,29 @@ export const ABCampaignsPanel: React.FC = () => {
   const winnerCount = campaigns.filter((c) => c.status === 'completed' && c.winnerVariantId).length
 
   const summaryCards = [
-    { label: 'Total Tests', value: totalTests, icon: <FlaskConical size={14} />, color: '#3b82f6' },
-    { label: 'Running', value: runningTests, icon: <Play size={14} />, color: '#10b981' },
+    {
+      label: 'Total Tests',
+      value: totalTests,
+      icon: <FlaskConical size={14} />,
+      color: 'var(--arix-info)'
+    },
+    {
+      label: 'Running',
+      value: runningTests,
+      icon: <Play size={14} />,
+      color: 'var(--arix-success)'
+    },
     {
       label: 'Completed',
       value: completedTests,
       icon: <CheckCircle size={14} />,
-      color: '#22c55e'
+      color: 'var(--arix-success)'
     },
     {
       label: 'Winners Declared',
       value: winnerCount,
       icon: <TrendingUp size={14} />,
-      color: '#a855f7'
+      color: 'var(--arix-accent-2)'
     }
   ]
 
@@ -279,6 +295,23 @@ export const ABCampaignsPanel: React.FC = () => {
 
   return (
     <PanelCard gap={16}>
+      {/* Engagement figures below are zero because nothing attributes an open
+          or click to a specific variant yet. Saying so is better than the
+          invented numbers this panel used to show. */}
+      <div
+        style={{
+          flexShrink: 0,
+          padding: '8px 12px',
+          borderRadius: 6,
+          border: '1px solid var(--arix-border)',
+          background: 'var(--arix-warning-soft)',
+          color: 'var(--arix-text-secondary)',
+          fontSize: 12
+        }}
+      >
+        Per-variant open, click and reply tracking is not connected yet, so those figures show zero.
+        Send counts come from the real job queue.
+      </div>
       {/* Header */}
       <div
         style={{
@@ -364,7 +397,7 @@ export const ABCampaignsPanel: React.FC = () => {
                 padding: '8px 16px',
                 background: 'var(--arix-accent)',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 8,
                 cursor: 'pointer',
                 fontSize: 12,
@@ -393,7 +426,7 @@ export const ABCampaignsPanel: React.FC = () => {
               border: '1px solid rgba(239,68,68,0.25)',
               borderRadius: 8,
               fontSize: 12,
-              color: '#fca5a5'
+              color: 'var(--arix-danger)'
             }}
           >
             <XCircle size={16} />
@@ -461,7 +494,7 @@ export const ABCampaignsPanel: React.FC = () => {
               }}
             >
               <span style={{ color: 'var(--arix-text-secondary)' }}>CPU Load Avg:</span>{' '}
-              <span style={{ color: '#fff', fontWeight: 600 }}>
+              <span style={{ color: 'var(--arix-text-primary)', fontWeight: 600 }}>
                 {stats.loadAvg?.[0]?.toFixed(1) || '0'}%
               </span>
             </div>
@@ -474,7 +507,7 @@ export const ABCampaignsPanel: React.FC = () => {
               }}
             >
               <span style={{ color: 'var(--arix-text-secondary)' }}>CPU Model:</span>{' '}
-              <span style={{ color: '#fff', fontWeight: 600 }}>
+              <span style={{ color: 'var(--arix-text-primary)', fontWeight: 600 }}>
                 {stats.cpus?.[0]?.model || 'Unknown'}
               </span>
             </div>
@@ -521,7 +554,9 @@ export const ABCampaignsPanel: React.FC = () => {
               }}
             >
               <span style={{ color: 'var(--arix-text-secondary)' }}>Background Jobs:</span>{' '}
-              <span style={{ color: '#fff', fontWeight: 600 }}>{campaigns.length}</span>
+              <span style={{ color: 'var(--arix-text-primary)', fontWeight: 600 }}>
+                {campaigns.length}
+              </span>
             </div>
           </div>
         ) : (
@@ -556,7 +591,7 @@ export const ABCampaignsPanel: React.FC = () => {
                 borderRadius: 6,
                 background: 'rgba(0,0,0,0.2)',
                 border: '1px solid var(--arix-border)',
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 12,
                 outline: 'none'
               }}
@@ -569,7 +604,7 @@ export const ABCampaignsPanel: React.FC = () => {
               padding: '8px 16px',
               background: 'var(--arix-accent)',
               border: 'none',
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 11,
@@ -639,7 +674,7 @@ export const ABCampaignsPanel: React.FC = () => {
                           gap: 8,
                           fontSize: 13,
                           fontWeight: 600,
-                          color: '#fff'
+                          color: 'var(--arix-text-primary)'
                         }}
                       >
                         {campaign.name}
@@ -689,7 +724,7 @@ export const ABCampaignsPanel: React.FC = () => {
                             borderRadius: 6,
                             border: '1px solid var(--arix-border)',
                             background: 'transparent',
-                            color: '#10b981',
+                            color: 'var(--arix-success)',
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
@@ -710,7 +745,7 @@ export const ABCampaignsPanel: React.FC = () => {
                             borderRadius: 6,
                             border: '1px solid var(--arix-border)',
                             background: 'transparent',
-                            color: '#f59e0b',
+                            color: 'var(--arix-warning)',
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
@@ -731,7 +766,7 @@ export const ABCampaignsPanel: React.FC = () => {
                             borderRadius: 6,
                             border: '1px solid var(--arix-border)',
                             background: 'transparent',
-                            color: '#10b981',
+                            color: 'var(--arix-success)',
                             cursor: 'pointer',
                             display: 'flex',
                             alignItems: 'center',
@@ -751,7 +786,7 @@ export const ABCampaignsPanel: React.FC = () => {
                           borderRadius: 6,
                           border: '1px solid rgba(239,68,68,0.3)',
                           background: 'rgba(239,68,68,0.1)',
-                          color: '#ef4444',
+                          color: 'var(--arix-danger)',
                           cursor: 'pointer',
                           display: 'flex',
                           alignItems: 'center',
@@ -797,7 +832,7 @@ export const ABCampaignsPanel: React.FC = () => {
                             alignItems: 'center',
                             gap: 6,
                             fontWeight: 600,
-                            color: '#fff'
+                            color: 'var(--arix-text-primary)'
                           }}
                         >
                           <span
@@ -805,13 +840,13 @@ export const ABCampaignsPanel: React.FC = () => {
                               width: 8,
                               height: 8,
                               borderRadius: '50%',
-                              background: VARIANT_COLORS[vi] || '#a09cbb',
+                              background: VARIANT_COLORS[vi] || 'var(--arix-text-secondary)',
                               flexShrink: 0
                             }}
                           />
                           {variant.name}
                           {campaign.winnerVariantId === variant.id && (
-                            <CheckCircle size={12} color="#22c55e" />
+                            <CheckCircle size={12} color="var(--arix-success)" />
                           )}
                         </div>
                         {metricLabels.map((m) => (
@@ -819,7 +854,7 @@ export const ABCampaignsPanel: React.FC = () => {
                             key={m.key}
                             style={{
                               textAlign: 'center',
-                              color: '#e2e0ed'
+                              color: 'var(--arix-text-primary)'
                             }}
                           >
                             {variant[m.key]}

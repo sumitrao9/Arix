@@ -6,20 +6,22 @@ interface FileColorsProps {
   onClear: (path: string) => void
 }
 
+/* eslint-disable no-restricted-syntax -- fixed multi-hue file-tag color picker palette (Finder-style), needs many distinct non-accent hues */
 const COLOR_OPTIONS = [
   '#0a84ff',
   '#a855f7',
   '#ec4899',
-  '#22c55e',
-  '#f59e0b',
+  'var(--arix-success)',
+  'var(--arix-warning)',
   '#06b6d4',
-  '#ef4444',
+  'var(--arix-danger)',
   '#8b5cf6',
   '#14b8a6',
   '#f97316',
   '#6b7280',
   '#ffffff'
 ]
+/* eslint-enable no-restricted-syntax */
 
 export const FileColors: React.FC<FileColorsProps> = ({ colors, onSelect, onClear }) => {
   return (

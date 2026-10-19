@@ -26,14 +26,14 @@ export const ActionConfirmation: React.FC<ActionConfirmationProps> = ({
     danger: {
       bg: 'rgba(239,68,68,0.1)',
       border: 'rgba(239,68,68,0.3)',
-      icon: '#ef4444',
-      confirm: '#ef4444'
+      icon: 'var(--arix-danger)',
+      confirm: 'var(--arix-danger)'
     },
     warning: {
       bg: 'rgba(245,158,11,0.1)',
       border: 'rgba(245,158,11,0.3)',
-      icon: '#f59e0b',
-      confirm: '#f59e0b'
+      icon: 'var(--arix-warning)',
+      confirm: 'var(--arix-warning)'
     },
     info: {
       bg: 'rgba(10,132,255,0.1)',

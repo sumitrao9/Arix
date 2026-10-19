@@ -72,8 +72,7 @@ export class OutlookProvider extends ProviderBase {
   private _getFallback(): ImapSmtpProvider {
     if (!this._fallback) {
       this._fallback = new ImapSmtpProvider(this.account, {
-        email: this.account.email,
-        password: this.creds.appPassword
+        appPassword: this.creds.appPassword
       })
     }
     return this._fallback
@@ -139,10 +138,7 @@ export class OutlookProvider extends ProviderBase {
     if (!this._isOAuth) return this._getFallback().fetchNew(sinceUid)
     const token = await this._getAccessToken()
     const imapProvider = new ImapSmtpProvider(this.account, {
-      email: this.account.email,
-      accessToken: token,
-      imapHost: 'outlook.office365.com',
-      imapPort: 993
+      accessToken: token
     })
     return imapProvider.fetchNew(sinceUid)
   }

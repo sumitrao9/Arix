@@ -109,7 +109,7 @@ export const CustomAlertRules: React.FC = () => {
             background: 'rgba(255,255,255,0.04)',
             border: '1px solid var(--arix-border)',
             borderRadius: 6,
-            color: '#fff',
+            color: 'var(--arix-text-primary)',
             fontSize: 12,
             outline: 'none'
           }}
@@ -124,7 +124,7 @@ export const CustomAlertRules: React.FC = () => {
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid var(--arix-border)',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 12,
               outline: 'none'
             }}
@@ -146,7 +146,7 @@ export const CustomAlertRules: React.FC = () => {
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid var(--arix-border)',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 12,
               outline: 'none'
             }}
@@ -157,7 +157,7 @@ export const CustomAlertRules: React.FC = () => {
           style={{
             padding: '8px 12px',
             background: 'var(--arix-accent)',
-            color: '#fff',
+            color: 'var(--arix-on-accent)',
             border: 'none',
             borderRadius: 6,
             cursor: 'pointer',
@@ -212,9 +212,9 @@ export const CustomAlertRules: React.FC = () => {
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               {rule.enabled ? (
-                <CheckCircle2 size={14} color="#22c55e" />
+                <CheckCircle2 size={14} color="var(--arix-success)" />
               ) : (
-                <AlertTriangle size={14} color="#a09cbb" />
+                <AlertTriangle size={14} color="var(--arix-text-secondary)" />
               )}
               <div>
                 <div
@@ -244,7 +244,7 @@ export const CustomAlertRules: React.FC = () => {
                   background: rule.enabled ? 'rgba(34,197,94,0.15)' : 'transparent',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 4,
-                  color: rule.enabled ? '#22c55e' : 'var(--arix-text-secondary)',
+                  color: rule.enabled ? 'var(--arix-success)' : 'var(--arix-text-secondary)',
                   cursor: 'pointer',
                   fontSize: 10
                 }}
@@ -258,7 +258,7 @@ export const CustomAlertRules: React.FC = () => {
                   background: 'transparent',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 4,
-                  color: '#ef4444',
+                  color: 'var(--arix-danger)',
                   cursor: 'pointer',
                   fontSize: 10,
                   display: 'flex',

@@ -131,7 +131,7 @@ export const EmailTemplateLibrary: React.FC<EmailTemplateLibraryProps> = ({ onSe
           style={{
             padding: '6px 10px',
             background: 'var(--arix-accent)',
-            color: '#fff',
+            color: 'var(--arix-on-accent)',
             border: 'none',
             borderRadius: 6,
             cursor: 'pointer',
@@ -167,7 +167,7 @@ export const EmailTemplateLibrary: React.FC<EmailTemplateLibraryProps> = ({ onSe
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid var(--arix-border)',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 12,
               outline: 'none'
             }}
@@ -181,7 +181,7 @@ export const EmailTemplateLibrary: React.FC<EmailTemplateLibraryProps> = ({ onSe
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid var(--arix-border)',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 12,
               outline: 'none'
             }}
@@ -196,7 +196,7 @@ export const EmailTemplateLibrary: React.FC<EmailTemplateLibraryProps> = ({ onSe
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid var(--arix-border)',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 12,
               outline: 'none',
               resize: 'vertical'
@@ -225,7 +225,7 @@ export const EmailTemplateLibrary: React.FC<EmailTemplateLibraryProps> = ({ onSe
               style={{
                 padding: '6px 12px',
                 background: 'var(--arix-accent)',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 border: 'none',
                 borderRadius: 6,
                 cursor: 'pointer',
@@ -326,7 +326,7 @@ export const EmailTemplateLibrary: React.FC<EmailTemplateLibraryProps> = ({ onSe
                     background: 'transparent',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: '#ef4444',
+                    color: 'var(--arix-danger)',
                     cursor: 'pointer',
                     fontSize: 10,
                     display: 'flex',

@@ -119,7 +119,7 @@ export const DuplicateFinder: React.FC<DuplicateFinderProps> = ({
                 background: 'rgba(239,68,68,0.1)',
                 border: '1px solid rgba(239,68,68,0.3)',
                 borderRadius: 4,
-                color: '#ef4444',
+                color: 'var(--arix-danger)',
                 cursor: 'pointer',
                 fontSize: 10,
                 marginLeft: 'auto'

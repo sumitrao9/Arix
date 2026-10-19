@@ -48,9 +48,7 @@ export const FingerprintSettings: React.FC<FingerprintSettingsProps> = ({ profil
 
   const loadConfig = async () => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('fingerprint:get', {
-        profileId
-      })
+      const result = await window.arix?.fingerprintGet(profileId)
       if (result) setConfig(result)
     } catch (e: any) {
       console.error('Failed to load fingerprint config:', e)
@@ -64,7 +62,7 @@ export const FingerprintSettings: React.FC<FingerprintSettingsProps> = ({ profil
   const saveConfig = async () => {
     setIsLoading(true)
     try {
-      await (window as any).electron?.ipcRenderer.invoke('fingerprint:save', { profileId, config })
+      await window.arix?.fingerprintSave(profileId, config)
     } catch (e: any) {
       console.error('Failed to save fingerprint config:', e)
     } finally {
@@ -182,7 +180,7 @@ export const FingerprintSettings: React.FC<FingerprintSettingsProps> = ({ profil
                 width: 16,
                 height: 16,
                 borderRadius: '50%',
-                background: '#fff',
+                background: 'var(--arix-on-accent)',
                 top: 2,
                 left: config.enabled ? 18 : 2,
                 transition: 'all 0.2s'
@@ -215,7 +213,7 @@ export const FingerprintSettings: React.FC<FingerprintSettingsProps> = ({ profil
                     background: 'rgba(0,0,0,0.3)',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontSize: 10,
                     outline: 'none'
                   }}
@@ -243,7 +241,7 @@ export const FingerprintSettings: React.FC<FingerprintSettingsProps> = ({ profil
                     background: 'rgba(0,0,0,0.3)',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontSize: 10,
                     outline: 'none'
                   }}
@@ -283,7 +281,7 @@ export const FingerprintSettings: React.FC<FingerprintSettingsProps> = ({ profil
                     background: 'rgba(0,0,0,0.3)',
                     border: '1px solid var(--arix-border)',
                     borderRadius: 4,
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     fontSize: 10,
                     outline: 'none'
                   }}
@@ -318,7 +316,7 @@ export const FingerprintSettings: React.FC<FingerprintSettingsProps> = ({ profil
                       background: 'rgba(0,0,0,0.3)',
                       border: '1px solid var(--arix-border)',
                       borderRadius: 4,
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       fontSize: 10,
                       outline: 'none'
                     }}
@@ -343,7 +341,7 @@ export const FingerprintSettings: React.FC<FingerprintSettingsProps> = ({ profil
                       background: 'rgba(0,0,0,0.3)',
                       border: '1px solid var(--arix-border)',
                       borderRadius: 4,
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       fontSize: 10,
                       outline: 'none'
                     }}
@@ -419,7 +417,7 @@ export const FingerprintSettings: React.FC<FingerprintSettingsProps> = ({ profil
           background: 'var(--arix-accent)',
           border: 'none',
           borderRadius: 6,
-          color: '#fff',
+          color: 'var(--arix-on-accent)',
           fontSize: 11,
           fontWeight: 600,
           cursor: 'pointer',
@@ -471,7 +469,7 @@ const ToggleRow: React.FC<{
           width: 12,
           height: 12,
           borderRadius: '50%',
-          background: '#fff',
+          background: 'var(--arix-on-accent)',
           top: 2,
           left: enabled ? 14 : 2,
           transition: 'all 0.2s'
@@ -495,7 +493,14 @@ const FingerprintPreview: React.FC<{ config: FingerprintConfig }> = ({ config })
     <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginBottom: 6 }}>
       Current fingerprint preview
     </div>
-    <div style={{ fontSize: 9, color: '#9ca3af', fontFamily: 'monospace', wordBreak: 'break-all' }}>
+    <div
+      style={{
+        fontSize: 9,
+        color: 'var(--arix-text-secondary)',
+        fontFamily: 'monospace',
+        wordBreak: 'break-all'
+      }}
+    >
       UA: {config.userAgent || 'Auto'}
       <br />
       Platform: {config.platform || 'Auto'}

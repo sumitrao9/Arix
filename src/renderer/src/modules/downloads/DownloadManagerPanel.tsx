@@ -17,12 +17,12 @@ import { EmptyState } from '../../components/shared/EmptyState'
 const STATE_CONFIG: Record<string, { icon: React.ReactNode; color: string; label: string }> = {
   progressing: {
     icon: <Loader2 size={12} className="animate-spin" />,
-    color: '#3b82f6',
+    color: 'var(--arix-info)',
     label: 'Downloading'
   },
-  paused: { icon: <Pause size={12} />, color: '#f59e0b', label: 'Paused' },
-  completed: { icon: <CheckCircle size={12} />, color: '#22c55e', label: 'Completed' },
-  interrupted: { icon: <XCircle size={12} />, color: '#ef4444', label: 'Interrupted' },
+  paused: { icon: <Pause size={12} />, color: 'var(--arix-warning)', label: 'Paused' },
+  completed: { icon: <CheckCircle size={12} />, color: 'var(--arix-success)', label: 'Completed' },
+  interrupted: { icon: <XCircle size={12} />, color: 'var(--arix-danger)', label: 'Interrupted' },
   cancelled: { icon: <XCircle size={12} />, color: '#6b7280', label: 'Cancelled' }
 }
 
@@ -242,7 +242,7 @@ export const DownloadManagerPanel: React.FC = () => {
                           background: 'transparent',
                           border: '1px solid var(--arix-border)',
                           borderRadius: 4,
-                          color: '#f59e0b',
+                          color: 'var(--arix-warning)',
                           fontSize: 10,
                           cursor: 'pointer',
                           display: 'flex',
@@ -262,7 +262,7 @@ export const DownloadManagerPanel: React.FC = () => {
                           background: 'transparent',
                           border: '1px solid var(--arix-border)',
                           borderRadius: 4,
-                          color: '#22c55e',
+                          color: 'var(--arix-success)',
                           fontSize: 10,
                           cursor: 'pointer',
                           display: 'flex',
@@ -282,7 +282,7 @@ export const DownloadManagerPanel: React.FC = () => {
                           background: 'transparent',
                           border: '1px solid var(--arix-border)',
                           borderRadius: 4,
-                          color: '#3b82f6',
+                          color: 'var(--arix-info)',
                           fontSize: 10,
                           cursor: 'pointer',
                           display: 'flex',
@@ -302,7 +302,7 @@ export const DownloadManagerPanel: React.FC = () => {
                           background: 'transparent',
                           border: '1px solid var(--arix-border)',
                           borderRadius: 4,
-                          color: '#ef4444',
+                          color: 'var(--arix-danger)',
                           fontSize: 10,
                           cursor: 'pointer',
                           display: 'flex',
@@ -369,7 +369,7 @@ export const DownloadManagerPanel: React.FC = () => {
                   gap: 10
                 }}
               >
-                <CheckCircle size={12} color="#22c55e" />
+                <CheckCircle size={12} color="var(--arix-success)" />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div
                     style={{

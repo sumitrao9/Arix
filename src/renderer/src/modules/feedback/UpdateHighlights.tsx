@@ -19,26 +19,26 @@ interface UpdateHighlightsProps {
 
 const typeConfig = {
   feature: {
-    icon: <Sparkles size={14} color="#0a84ff" />,
-    color: '#0a84ff',
+    icon: <Sparkles size={14} color="var(--arix-accent)" />,
+    color: 'var(--arix-accent)',
     bg: 'rgba(10,132,255,0.08)',
     border: 'rgba(10,132,255,0.2)'
   },
   improvement: {
-    icon: <Rocket size={14} color="#22c55e" />,
-    color: '#22c55e',
+    icon: <Rocket size={14} color="var(--arix-success)" />,
+    color: 'var(--arix-success)',
     bg: 'rgba(34,197,94,0.08)',
     border: 'rgba(34,197,94,0.2)'
   },
   bugfix: {
-    icon: <Bug size={14} color="#f59e0b" />,
-    color: '#f59e0b',
+    icon: <Bug size={14} color="var(--arix-warning)" />,
+    color: 'var(--arix-warning)',
     bg: 'rgba(245,158,11,0.08)',
     border: 'rgba(245,158,11,0.2)'
   },
   performance: {
-    icon: <Zap size={14} color="#a855f7" />,
-    color: '#a855f7',
+    icon: <Zap size={14} color="var(--arix-accent-2)" />,
+    color: 'var(--arix-accent-2)',
     bg: 'rgba(168,85,247,0.08)',
     border: 'rgba(168,85,247,0.2)'
   }

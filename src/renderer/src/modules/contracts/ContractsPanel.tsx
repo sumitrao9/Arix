@@ -150,19 +150,19 @@ export const ContractsPanel: React.FC = () => {
             label: 'MRR',
             value: `$${metrics.mrr.toFixed(0)}`,
             icon: <DollarSign size={14} />,
-            color: '#22c55e'
+            color: 'var(--arix-success)'
           },
           {
             label: 'ARR',
             value: `$${metrics.arr.toFixed(0)}`,
             icon: <TrendingUp size={14} />,
-            color: '#3b82f6'
+            color: 'var(--arix-info)'
           },
           {
             label: 'Churn Rate',
             value: `${metrics.churnRate.toFixed(1)}%`,
             icon: <AlertTriangle size={14} />,
-            color: '#f59e0b'
+            color: 'var(--arix-warning)'
           },
           {
             label: 'Expansion',
@@ -209,7 +209,7 @@ export const ContractsPanel: React.FC = () => {
             style={{
               fontSize: 12,
               fontWeight: 600,
-              color: '#f59e0b',
+              color: 'var(--arix-warning)',
               marginBottom: 8,
               display: 'flex',
               alignItems: 'center',
@@ -449,10 +449,10 @@ export const ContractsPanel: React.FC = () => {
                         : 'rgba(239,68,68,0.15)',
                   color:
                     contract.status === 'active'
-                      ? '#22c55e'
+                      ? 'var(--arix-success)'
                       : contract.status === 'expiring'
-                        ? '#f59e0b'
-                        : '#ef4444',
+                        ? 'var(--arix-warning)'
+                        : 'var(--arix-danger)',
                   textTransform: 'capitalize'
                 }}
               >
@@ -463,7 +463,7 @@ export const ContractsPanel: React.FC = () => {
                 style={{
                   background: 'transparent',
                   border: 'none',
-                  color: '#ef4444',
+                  color: 'var(--arix-danger)',
                   cursor: 'pointer',
                   padding: 2
                 }}

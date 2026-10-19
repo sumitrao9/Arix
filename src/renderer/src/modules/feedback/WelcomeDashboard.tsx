@@ -21,12 +21,12 @@ const DEFAULT_FEATURES = [
   {
     title: 'Quick Actions',
     description: 'Execute common tasks faster with keyboard shortcuts and command palette.',
-    icon: <Zap size={20} color="#f59e0b" />
+    icon: <Zap size={20} color="var(--arix-warning)" />
   },
   {
     title: 'Secure by Default',
     description: 'Enterprise-grade security with encrypted data and role-based access.',
-    icon: <Shield size={20} color="#22c55e" />
+    icon: <Shield size={20} color="var(--arix-success)" />
   },
   {
     title: 'Beautiful Themes',

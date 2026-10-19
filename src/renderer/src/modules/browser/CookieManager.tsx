@@ -42,9 +42,7 @@ export const CookieManager: React.FC<CookieManagerProps> = ({ profileId, onClose
   const fetchCookies = async () => {
     setIsLoading(true)
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('cookie:list', {
-        profileId
-      })
+      const result = await window.arix?.cookieList(profileId)
       setCookies(result || [])
     } catch (e) {
       console.error('Failed to fetch cookies:', e)
@@ -66,12 +64,8 @@ export const CookieManager: React.FC<CookieManagerProps> = ({ profileId, onClose
 
   const handleDelete = async (cookie: CookieRecord) => {
     try {
-      await (window as any).electron?.ipcRenderer.invoke('cookie:delete', {
-        profileId,
-        name: cookie.name,
-        domain: cookie.domain,
-        path: cookie.path
-      })
+      // Handler deletes by name (+ optional url); it ignores domain/path.
+      await window.arix?.cookieDelete(profileId, undefined, cookie.name)
       setCookies(
         cookies.filter(
           (c) => !(c.name === cookie.name && c.domain === cookie.domain && c.path === cookie.path)
@@ -85,10 +79,7 @@ export const CookieManager: React.FC<CookieManagerProps> = ({ profileId, onClose
   const handleSaveEdit = async () => {
     if (!editingCookie) return
     try {
-      await (window as any).electron?.ipcRenderer.invoke('cookie:set', {
-        profileId,
-        cookie: editingCookie
-      })
+      await window.arix?.cookieSet(profileId, editingCookie)
       await fetchCookies()
       setEditingCookie(null)
     } catch (e: any) {
@@ -98,9 +89,7 @@ export const CookieManager: React.FC<CookieManagerProps> = ({ profileId, onClose
 
   const handleExport = async () => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('cookie:export', {
-        profileId
-      })
+      const result = await window.arix?.cookieExport(profileId)
       if (result && result.path) {
         const link = document.createElement('a')
         link.href = `file://${result.path}`
@@ -114,10 +103,9 @@ export const CookieManager: React.FC<CookieManagerProps> = ({ profileId, onClose
 
   const handleImport = async () => {
     try {
-      const result = await (window as any).electron?.ipcRenderer.invoke('cookie:import', {
-        profileId,
-        cookieJson: importText
-      })
+      // Handler expects { profileId, data }; the old call sent `cookieJson`
+      // which the handler ignored, so imports never applied.
+      const result = await window.arix?.cookieImport(profileId, importText)
       if (result.success) {
         await fetchCookies()
         setShowImport(false)
@@ -409,7 +397,7 @@ export const CookieManager: React.FC<CookieManagerProps> = ({ profileId, onClose
                           padding: '1px 4px',
                           background: 'rgba(255,0,60,0.15)',
                           borderRadius: 3,
-                          color: '#ff6b6b'
+                          color: 'var(--arix-danger)'
                         }}
                       >
                         HTTP
@@ -422,7 +410,7 @@ export const CookieManager: React.FC<CookieManagerProps> = ({ profileId, onClose
                           padding: '1px 4px',
                           background: 'rgba(34,197,94,0.15)',
                           borderRadius: 3,
-                          color: '#22c55e'
+                          color: 'var(--arix-success)'
                         }}
                       >
                         SEC
@@ -458,7 +446,7 @@ export const CookieManager: React.FC<CookieManagerProps> = ({ profileId, onClose
                         background: 'transparent',
                         border: '1px solid rgba(239,68,68,0.3)',
                         borderRadius: 3,
-                        color: '#ef4444',
+                        color: 'var(--arix-danger)',
                         cursor: 'pointer',
                         fontSize: 9,
                         display: 'flex',
@@ -509,7 +497,14 @@ export const CookieManager: React.FC<CookieManagerProps> = ({ profileId, onClose
               padding: 20
             }}
           >
-            <h4 style={{ margin: '0 0 12px 0', fontSize: 12, fontWeight: 600, color: '#fff' }}>
+            <h4
+              style={{
+                margin: '0 0 12px 0',
+                fontSize: 12,
+                fontWeight: 600,
+                color: 'var(--arix-text-primary)'
+              }}
+            >
               Import Cookies from JSON
             </h4>
             <p style={{ margin: '0 0 12px 0', fontSize: 10, color: 'var(--arix-text-secondary)' }}>
@@ -556,7 +551,7 @@ export const CookieManager: React.FC<CookieManagerProps> = ({ profileId, onClose
                   background: 'var(--arix-accent)',
                   border: 'none',
                   borderRadius: 6,
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   fontSize: 11,
                   cursor: 'pointer'
                 }}
@@ -573,10 +568,7 @@ export const CookieManager: React.FC<CookieManagerProps> = ({ profileId, onClose
           cookie={editingCookie}
           onClose={() => setEditingCookie(null)}
           onSave={async (updated: CookieRecord) => {
-            await (window as any).electron?.ipcRenderer.invoke('cookie:set', {
-              profileId,
-              cookie: updated
-            })
+            await window.arix?.cookieSet(profileId, updated)
             setEditingCookie(null)
             fetchCookies()
           }}
@@ -616,7 +608,14 @@ const CookieEditModal: React.FC<CookieEditModalProps> = ({ cookie, onClose, onSa
           padding: 20
         }}
       >
-        <h4 style={{ margin: '0 0 12px 0', fontSize: 12, fontWeight: 600, color: '#fff' }}>
+        <h4
+          style={{
+            margin: '0 0 12px 0',
+            fontSize: 12,
+            fontWeight: 600,
+            color: 'var(--arix-text-primary)'
+          }}
+        >
           Edit Cookie: {cookie.name}
         </h4>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 11 }}>
@@ -636,7 +635,7 @@ const CookieEditModal: React.FC<CookieEditModalProps> = ({ cookie, onClose, onSa
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 11,
                 outline: 'none'
               }}
@@ -658,7 +657,7 @@ const CookieEditModal: React.FC<CookieEditModalProps> = ({ cookie, onClose, onSa
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 11,
                 outline: 'none'
               }}
@@ -680,7 +679,7 @@ const CookieEditModal: React.FC<CookieEditModalProps> = ({ cookie, onClose, onSa
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 11,
                 outline: 'none'
               }}
@@ -702,7 +701,7 @@ const CookieEditModal: React.FC<CookieEditModalProps> = ({ cookie, onClose, onSa
                 background: 'rgba(0,0,0,0.3)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 11,
                 outline: 'none'
               }}
@@ -767,7 +766,7 @@ const CookieEditModal: React.FC<CookieEditModalProps> = ({ cookie, onClose, onSa
               background: 'var(--arix-accent)',
               border: 'none',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               fontSize: 11,
               cursor: 'pointer'
             }}

@@ -24,7 +24,8 @@ export function setupPipelineHandlers() {
     'pipeline:getStages',
     'pipeline:forecast',
     'pipeline:winLoss',
-    'pipeline:stats'
+    'pipeline:stats',
+    'pipeline:getPipelineView'
   ]
 
   for (const ch of ALL_CHANNELS) {
@@ -133,6 +134,15 @@ export function setupPipelineHandlers() {
     try {
       const entry = await recordWinLoss(dealId, outcome, reason, dealValue)
       return { success: true, entry }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
+  ipcMain.handle('pipeline:getPipelineView', async () => {
+    try {
+      const view = getPipelineView()
+      return { success: true, view }
     } catch (err: any) {
       return { success: false, error: err.message }
     }

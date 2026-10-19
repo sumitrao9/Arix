@@ -18,6 +18,7 @@ interface BulkTagOperation {
 const STORAGE_KEY = 'arix-preset-tags'
 const HISTORY_KEY = 'arix-bulk-tag-history'
 
+/* eslint-disable no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues for user-selectable tag colors */
 const PRESET_COLORS = [
   '#ef4444',
   '#f59e0b',
@@ -28,6 +29,7 @@ const PRESET_COLORS = [
   '#06b6d4',
   '#84cc16'
 ]
+/* eslint-enable no-restricted-syntax */
 
 export const QuickBulkTagManager: React.FC = () => {
   const [presetTags, setPresetTags] = useState<PresetTag[]>([])
@@ -137,7 +139,7 @@ export const QuickBulkTagManager: React.FC = () => {
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid var(--arix-border)',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 12,
               outline: 'none'
             }}
@@ -160,7 +162,7 @@ export const QuickBulkTagManager: React.FC = () => {
             style={{
               padding: '8px 10px',
               background: 'var(--arix-accent)',
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               border: 'none',
               borderRadius: 6,
               cursor: 'pointer',
@@ -191,7 +193,7 @@ export const QuickBulkTagManager: React.FC = () => {
                 background: selectedTag === tag.name ? tag.color : 'transparent',
                 border: `1px solid ${tag.color}`,
                 borderRadius: 20,
-                color: selectedTag === tag.name ? '#fff' : tag.color,
+                color: selectedTag === tag.name ? 'var(--arix-on-accent)' : tag.color,
                 cursor: 'pointer',
                 fontSize: 11,
                 display: 'flex',
@@ -225,7 +227,7 @@ export const QuickBulkTagManager: React.FC = () => {
               background: 'rgba(34,197,94,0.15)',
               border: '1px solid rgba(34,197,94,0.3)',
               borderRadius: 6,
-              color: '#22c55e',
+              color: 'var(--arix-success)',
               cursor: 'pointer',
               fontSize: 11,
               fontWeight: 600
@@ -241,7 +243,7 @@ export const QuickBulkTagManager: React.FC = () => {
               background: 'rgba(239,68,68,0.15)',
               border: '1px solid rgba(239,68,68,0.3)',
               borderRadius: 6,
-              color: '#ef4444',
+              color: 'var(--arix-danger)',
               cursor: 'pointer',
               fontSize: 11,
               fontWeight: 600

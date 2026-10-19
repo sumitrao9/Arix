@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Shield, Mail, AlertTriangle, CheckCircle2, XCircle, RefreshCw } from 'lucide-react'
+import { randomInt, randomPortionOf, pickRandom, clearAllSampleData } from '../../lib/sample-data'
 
 interface DomainReputation {
   domain: string
@@ -68,7 +69,8 @@ export const DeliverabilityPanel: React.FC = () => {
     if (!newDomain.trim()) return
     const rep: DomainReputation = {
       domain: newDomain.trim(),
-      score: Math.floor(Math.random() * 40) + 60,
+      // No real reputation provider is wired up -- this score is a sample.
+      score: randomInt(60, 99),
       status: 'good',
       lastChecked: Date.now()
     }
@@ -95,9 +97,9 @@ export const DeliverabilityPanel: React.FC = () => {
       warmupList.map((w) => {
         if (w.status !== 'active') return w
         const newDay = Math.min(w.day + 1, 30)
-        const sent = w.sent + Math.floor(Math.random() * 10) + 1
-        const opened = Math.floor(sent * (0.4 + Math.random() * 0.3))
-        const spamScore = Math.max(0, Math.min(10, Math.floor(Math.random() * 3)))
+        const sent = w.sent + randomInt(1, 10)
+        const opened = randomPortionOf(sent, 0.4, 0.7)
+        const spamScore = randomInt(0, 2)
         return {
           ...w,
           day: newDay,
@@ -113,7 +115,7 @@ export const DeliverabilityPanel: React.FC = () => {
   const addBounce = () => {
     const bounce: BounceRecord = {
       email: 'user@example.com',
-      type: Math.random() > 0.5 ? 'hard' : 'soft',
+      type: pickRandom(['hard', 'soft'] as const),
       reason: 'Mailbox full',
       timestamp: Date.now()
     }
@@ -137,10 +139,48 @@ export const DeliverabilityPanel: React.FC = () => {
           color: 'var(--arix-text-primary)',
           display: 'flex',
           alignItems: 'center',
-          gap: 8
+          gap: 8,
+          justifyContent: 'space-between'
         }}
       >
-        <Shield size={18} /> Email Warm-up & Deliverability
+        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Shield size={18} /> Email Warm-up & Deliverability
+        </span>
+        {(reputations.length > 0 || bounces.length > 0) && (
+          <button
+            onClick={() => {
+              clearAllSampleData()
+              persistReputations([])
+              persistBounces([])
+            }}
+            title="Clears sample data in Calls, Social, Deliverability and Campaign Analytics"
+            style={{
+              padding: '4px 10px',
+              background: 'transparent',
+              color: 'var(--arix-text-secondary)',
+              border: '1px solid var(--arix-border)',
+              borderRadius: 6,
+              cursor: 'pointer',
+              fontSize: 11,
+              fontWeight: 500
+            }}
+          >
+            Clear all sample data
+          </button>
+        )}
+      </div>
+      <div
+        style={{
+          padding: '6px 10px',
+          borderRadius: 6,
+          border: '1px solid var(--arix-border)',
+          background: 'var(--arix-warning-soft)',
+          color: 'var(--arix-text-secondary)',
+          fontSize: 11
+        }}
+      >
+        No reputation or warm-up provider is connected yet — scores and warm-up progress here are
+        generated samples.
       </div>
 
       <div
@@ -254,10 +294,10 @@ export const DeliverabilityPanel: React.FC = () => {
                           : 'rgba(239,68,68,0.15)',
                     color:
                       rep.status === 'good'
-                        ? '#22c55e'
+                        ? 'var(--arix-success)'
                         : rep.status === 'warning'
-                          ? '#f59e0b'
-                          : '#ef4444',
+                          ? 'var(--arix-warning)'
+                          : 'var(--arix-danger)',
                     textTransform: 'capitalize'
                   }}
                 >
@@ -364,10 +404,10 @@ export const DeliverabilityPanel: React.FC = () => {
                             : 'rgba(59,130,246,0.15)',
                       color:
                         w.status === 'completed'
-                          ? '#22c55e'
+                          ? 'var(--arix-success)'
                           : w.status === 'paused'
-                            ? '#f59e0b'
-                            : '#3b82f6',
+                            ? 'var(--arix-warning)'
+                            : 'var(--arix-info)',
                       textTransform: 'capitalize'
                     }}
                   >
@@ -469,7 +509,7 @@ export const DeliverabilityPanel: React.FC = () => {
                     borderRadius: 4,
                     background:
                       bounce.type === 'hard' ? 'rgba(239,68,68,0.15)' : 'rgba(245,158,11,0.15)',
-                    color: bounce.type === 'hard' ? '#ef4444' : '#f59e0b',
+                    color: bounce.type === 'hard' ? 'var(--arix-danger)' : 'var(--arix-warning)',
                     textTransform: 'capitalize'
                   }}
                 >

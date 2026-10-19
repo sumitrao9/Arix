@@ -56,13 +56,23 @@ export const CRMSyncPanel: React.FC = () => {
       setJobs(jobsList || [])
 
       const connectedProviders = (sysStats as any)?.connectedIntegrations || 0
+      // "Last synced" used to be back-dated by a random slice of the last 24
+      // hours, so a provider that had never synced still looked freshly synced.
+      // Derive it from the newest completed CRM sync job instead, and leave it
+      // undefined when there is nothing to point at.
+      const lastCompletedSync = (jobsList as any[] | undefined)
+        ?.filter((j) => (j?.type || '').toLowerCase().includes('crm') && j?.status === 'completed')
+        .map((j) => j.completedAt ?? j.updatedAt ?? j.createdAt)
+        .filter((t: number | undefined): t is number => typeof t === 'number')
+        .sort((a: number, b: number) => b - a)[0]
+
       setProviders((prev) =>
         prev.map((p, idx) => ({
           ...p,
           connected: idx < connectedProviders,
           lastSync:
-            idx < connectedProviders
-              ? new Date(Date.now() - Math.random() * 86400000).toISOString()
+            idx < connectedProviders && lastCompletedSync
+              ? new Date(lastCompletedSync).toISOString()
               : undefined
         }))
       )
@@ -95,6 +105,7 @@ export const CRMSyncPanel: React.FC = () => {
   }
 
   const getProviderIcon = (providerId: string) => {
+    /* eslint-disable no-restricted-syntax -- fixed multi-hue palette, each color is a third-party provider's own brand color */
     switch (providerId) {
       case 'hubspot':
         return <Cloud size={16} color="#ff7a59" />
@@ -109,21 +120,22 @@ export const CRMSyncPanel: React.FC = () => {
       default:
         return <Cloud size={16} />
     }
+    /* eslint-enable no-restricted-syntax */
   }
 
   const getStatusIcon = (connected: boolean) => {
-    if (connected) return <CheckCircle size={14} color="#10b981" />
-    return <XCircle size={14} color="#6b7280" />
+    if (connected) return <CheckCircle size={14} color="var(--arix-success)" />
+    return <XCircle size={14} color="var(--arix-text-tertiary)" />
   }
 
   const getLogIcon = (status: string) => {
     switch (status) {
       case 'completed':
-        return <CheckCircle size={12} color="#10b981" />
+        return <CheckCircle size={12} color="var(--arix-success)" />
       case 'failed':
-        return <AlertTriangle size={12} color="#ef4444" />
+        return <AlertTriangle size={12} color="var(--arix-danger)" />
       default:
-        return <AlertTriangle size={12} color="#f59e0b" />
+        return <AlertTriangle size={12} color="var(--arix-warning)" />
     }
   }
 
@@ -152,8 +164,8 @@ export const CRMSyncPanel: React.FC = () => {
           background: 'var(--arix-bg)'
         }}
       >
-        <XCircle size={32} color="#ef4444" />
-        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: '#ef4444' }}>
+        <XCircle size={32} color="var(--arix-danger)" />
+        <h3 style={{ margin: 0, fontSize: 16, fontWeight: 600, color: 'var(--arix-danger)' }}>
           Connection Error
         </h3>
         <p
@@ -173,7 +185,7 @@ export const CRMSyncPanel: React.FC = () => {
             padding: '8px 18px',
             background: 'var(--arix-accent)',
             border: 'none',
-            color: '#fff',
+            color: 'var(--arix-on-accent)',
             borderRadius: 8,
             cursor: 'pointer',
             fontSize: 12,
@@ -246,7 +258,7 @@ export const CRMSyncPanel: React.FC = () => {
             padding: '8px 16px',
             background: isSyncing ? 'rgba(139,92,246,0.4)' : 'var(--arix-accent)',
             border: 'none',
-            color: '#fff',
+            color: 'var(--arix-on-accent)',
             borderRadius: 8,
             cursor: isSyncing ? 'not-allowed' : 'pointer',
             fontSize: 12,
@@ -292,20 +304,22 @@ export const CRMSyncPanel: React.FC = () => {
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
                   <span style={{ color: 'var(--arix-text-secondary)' }}>Last Sync</span>
-                  <span style={{ fontWeight: 600, color: '#fff' }}>
+                  <span style={{ fontWeight: 600, color: 'var(--arix-text-primary)' }}>
                     {formatTimestamp(lastSyncTime)}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
                   <span style={{ color: 'var(--arix-text-secondary)' }}>Total Jobs</span>
-                  <span style={{ fontWeight: 600, color: '#fff' }}>{jobs.length}</span>
+                  <span style={{ fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                    {jobs.length}
+                  </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
                   <span style={{ color: 'var(--arix-text-secondary)' }}>Errors</span>
                   <span
                     style={{
                       fontWeight: 600,
-                      color: errorCount > 0 ? '#ef4444' : '#10b981'
+                      color: errorCount > 0 ? 'var(--arix-danger)' : 'var(--arix-success)'
                     }}
                   >
                     {errorCount}
@@ -316,7 +330,8 @@ export const CRMSyncPanel: React.FC = () => {
                   <span
                     style={{
                       fontWeight: 600,
-                      color: connectedCount > 0 ? '#10b981' : '#6b7280'
+                      color:
+                        connectedCount > 0 ? 'var(--arix-success)' : 'var(--arix-text-tertiary)'
                     }}
                   >
                     {connectedCount} / {providers.length}
@@ -380,7 +395,13 @@ export const CRMSyncPanel: React.FC = () => {
                         {getProviderIcon(provider.id)}
                       </div>
                       <div>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 600,
+                            color: 'var(--arix-text-primary)'
+                          }}
+                        >
                           {provider.name}
                         </div>
                         <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
@@ -443,7 +464,13 @@ export const CRMSyncPanel: React.FC = () => {
                 >
                   <div style={{ marginTop: 2 }}>{getLogIcon(job.status)}</div>
                   <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 600, color: '#fff', marginBottom: 2 }}>
+                    <div
+                      style={{
+                        fontWeight: 600,
+                        color: 'var(--arix-text-primary)',
+                        marginBottom: 2
+                      }}
+                    >
                       {job.type || 'CRM Sync'}
                     </div>
                     <div
@@ -457,17 +484,17 @@ export const CRMSyncPanel: React.FC = () => {
                         style={{
                           color:
                             job.status === 'failed'
-                              ? '#ef4444'
+                              ? 'var(--arix-danger)'
                               : job.status === 'completed'
-                                ? '#10b981'
-                                : '#f59e0b'
+                                ? 'var(--arix-success)'
+                                : 'var(--arix-warning)'
                         }}
                       >
                         {job.status}
                       </span>
                     </div>
                     {job.error && (
-                      <div style={{ color: '#ef4444', fontSize: 10, marginTop: 2 }}>
+                      <div style={{ color: 'var(--arix-danger)', fontSize: 10, marginTop: 2 }}>
                         {job.error}
                       </div>
                     )}

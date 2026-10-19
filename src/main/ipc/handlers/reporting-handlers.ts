@@ -69,4 +69,26 @@ export function setupReportingHandlers(container: any, db: any) {
       return { success: false, error: err.message }
     }
   })
+
+  ipcMain.handle('reporting:trendStats', async (_, { dateRange } = {}) => {
+    try {
+      const { generateDashboardReport, parseDateRange } = await import('../../services/reporting')
+      const range = parseDateRange(dateRange || 'month')
+      const report = await generateDashboardReport(range)
+      return { success: true, trendData: report.trendData }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
+  ipcMain.handle('reporting:weeklyEmailStats', async (_, { dateRange } = {}) => {
+    try {
+      const { generateDashboardReport, parseDateRange } = await import('../../services/reporting')
+      const range = parseDateRange(dateRange || 'month')
+      const report = await generateDashboardReport(range)
+      return { success: true, weeklyEmailStats: report.dailyEmailStats }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
 }

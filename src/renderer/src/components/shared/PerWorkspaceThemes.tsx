@@ -30,7 +30,7 @@ export const PerWorkspaceThemes: React.FC = () => {
         style={{
           fontSize: 12,
           fontWeight: 600,
-          color: '#fff',
+          color: 'var(--arix-text-primary)',
           marginBottom: 4,
           display: 'flex',
           alignItems: 'center',
@@ -55,7 +55,7 @@ export const PerWorkspaceThemes: React.FC = () => {
               background:
                 currentTheme === theme ? 'rgba(59,130,238,0.15)' : 'var(--arix-bg-surface)',
               border: `2px solid ${currentTheme === theme ? 'var(--arix-accent)' : 'var(--arix-border)'}`,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 11,
               fontWeight: currentTheme === theme ? 600 : 400,
               textTransform: 'capitalize',
@@ -92,7 +92,9 @@ export const PerWorkspaceThemes: React.FC = () => {
                 borderBottom: '1px solid rgba(255,255,255,0.03)'
               }}
             >
-              <span style={{ fontSize: 10, color: '#fff', flex: 1 }}>{ws.name}</span>
+              <span style={{ fontSize: 10, color: 'var(--arix-text-primary)', flex: 1 }}>
+                {ws.name}
+              </span>
               <span
                 style={{
                   fontSize: 9,
@@ -114,7 +116,7 @@ export const PerWorkspaceThemes: React.FC = () => {
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 3,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 9,
                   outline: 'none'
                 }}

@@ -28,19 +28,21 @@ interface GlobalSearchProps {
   onNavigate: (result: SearchResult) => void
 }
 
+/* eslint-disable no-restricted-syntax -- fixed multi-hue palette distinguishing 10 result types, more hues than semantic tokens provide */
 const TYPE_CONFIG: Record<SearchableType, { icon: React.ReactNode; label: string; color: string }> =
   {
-    leads: { icon: <Users size={12} />, label: 'Leads', color: '#3b82f6' },
-    emails: { icon: <Mail size={12} />, label: 'Emails', color: '#22c55e' },
+    leads: { icon: <Users size={12} />, label: 'Leads', color: 'var(--arix-info)' },
+    emails: { icon: <Mail size={12} />, label: 'Emails', color: 'var(--arix-success)' },
     templates: { icon: <Bookmark size={12} />, label: 'Templates', color: '#fbbf24' },
     files: { icon: <FileText size={12} />, label: 'Files', color: '#8b5cf6' },
     notes: { icon: <Tag size={12} />, label: 'Notes', color: '#ec4899' },
-    plugins: { icon: <Tag size={12} />, label: 'Plugins', color: '#f59e0b' },
+    plugins: { icon: <Tag size={12} />, label: 'Plugins', color: 'var(--arix-warning)' },
     commands: { icon: <Command size={12} />, label: 'Commands', color: '#06b6d4' },
     sections: { icon: <ChevronRight size={12} />, label: 'Sections', color: '#a855f7' },
     folders: { icon: <Folder size={12} />, label: 'Folders', color: '#6b7280' },
-    workspaces: { icon: <Settings size={12} />, label: 'Workspaces', color: '#22c55e' }
+    workspaces: { icon: <Settings size={12} />, label: 'Workspaces', color: 'var(--arix-success)' }
   }
+/* eslint-enable no-restricted-syntax */
 
 export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate }) => {
   const store = useGlobalSearchStore()
@@ -274,7 +276,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate }) => {
             padding: '6px 8px',
             background: 'transparent',
             border: 'none',
-            color: '#fff',
+            color: 'var(--arix-text-primary)',
             fontSize: 12,
             outline: 'none'
           }}
@@ -552,6 +554,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate }) => {
             const cfg = TYPE_CONFIG[result.type] || {
               icon: <FileText size={12} />,
               label: result.type,
+              // eslint-disable-next-line no-restricted-syntax -- matches the fixed multi-hue TYPE_CONFIG palette above
               color: '#6b7280'
             }
             const isHighlighted = idx === selectedIndex
@@ -597,7 +600,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate }) => {
                   <div
                     style={{
                       fontSize: 11,
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       fontWeight: isHighlighted ? 600 : 400,
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -711,7 +714,7 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ onNavigate }) => {
                 background: 'rgba(255,255,255,0.04)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 4,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 10,
                 outline: 'none'
               }}

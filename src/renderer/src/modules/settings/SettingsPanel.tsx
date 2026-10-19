@@ -3,6 +3,15 @@ import toast from 'react-hot-toast'
 import { useUIStore } from '../../stores/ui.store'
 import { ipc } from '../../lib/ipc'
 import { HexColorPicker } from 'react-colorful'
+import { PanelLoadingFallback } from '../../components/shared/PanelLoadingFallback'
+
+// The Workspace tab is a premium-widget showcase wired to demo data, entirely
+// separate from the rest of Settings' real state (see SettingsWorkspaceTab.tsx
+// for why it was safe to extract wholesale). Split into its own chunk so it
+// only downloads when that specific tab is opened, not whenever Settings is.
+const SettingsWorkspaceTab = React.lazy(() =>
+  import('./SettingsWorkspaceTab').then((m) => ({ default: m.SettingsWorkspaceTab }))
+)
 import {
   Palette,
   Database,
@@ -51,27 +60,6 @@ import {
   DependencyViewer
 } from '../professional/SystemMonitors'
 
-import { SpotlightSearch } from '../premium/SpotlightSearch'
-import { ActivityCenter } from '../premium/ActivityCenter'
-import { QuickActions } from '../premium/QuickActions'
-import { FloatingDock } from '../premium/FloatingDock'
-import { SnapLayouts } from '../premium/SnapLayouts'
-import { SidePanels } from '../premium/SidePanels'
-import { CustomWorkspace } from '../premium/CustomWorkspace'
-import { DashboardBuilder } from '../premium/DashboardBuilder'
-import { WindowSync } from '../premium/WindowSync'
-import { Recommendations } from '../premium/Recommendations'
-import { RecentItems } from '../premium/RecentItems'
-import { ArcSidebar } from '../premium/ArcSidebar'
-import { ActivityBar } from '../premium/ActivityBar'
-import { AIReadyHooks } from '../premium/AIReadyHooks'
-import { KeyboardFirstUI } from '../premium/KeyboardFirstUI'
-import { StartupWorkflows } from '../premium/StartupWorkflows'
-import { WorkspaceSwitcher } from '../premium/WorkspaceSwitcher'
-import { QuickLook } from '../premium/QuickLook'
-import { SlashCommands } from '../premium/SlashCommands'
-import { GlobalCommandPalette } from '../../components/shared/GlobalCommandPalette'
-
 const RULES = [
   { id: 'website-missing', desc: 'No website detected', tag: 'No Website', priority: 'C' },
   { id: 'website-present', desc: 'Has a website', tag: 'Has Website', priority: 'B' },
@@ -96,20 +84,23 @@ interface Theme {
   cssVars: Record<string, string>
 }
 
+/* eslint-disable no-restricted-syntax -- fixed set of named theme presets; each preset's whole
+   point is to define its own literal, non-accent-derived palette (preview swatches + the actual
+   CSS var values it writes when applied), so these can't collapse onto a single --arix-* token */
 const THEMES: Theme[] = [
   {
     id: 'dark',
     name: 'Deep Cosmos (Default)',
     description: 'Deep dark purple gradient — immersive and easy on the eyes',
     preview: {
-      bg: '#0d0a1b',
+      bg: 'var(--arix-bg-2)',
       accent: '#6366f1',
       surface: 'rgba(26,22,56,0.6)',
       text: '#ffffff',
       border: 'rgba(255,255,255,0.08)'
     },
     cssVars: {
-      '--arix-bg': '#0d0a1b',
+      '--arix-bg': 'var(--arix-bg-2)',
       '--arix-accent': '#6366f1',
       '--arix-bg-surface': 'rgba(26,22,56,0.4)',
       '--arix-text-primary': '#ffffff',
@@ -207,14 +198,14 @@ const THEMES: Theme[] = [
     description: 'Clean white interface for bright environments',
     preview: {
       bg: '#ffffff',
-      accent: '#3b82f6',
+      accent: 'var(--arix-info)',
       surface: '#f5f5f7',
       text: '#1a1a1a',
       border: 'rgba(0,0,0,0.04)'
     },
     cssVars: {
       '--arix-bg': '#ffffff',
-      '--arix-accent': '#3b82f6',
+      '--arix-accent': 'var(--arix-info)',
       '--arix-bg-surface': '#f5f5f7',
       '--arix-bg-elevated': '#ffffff',
       '--arix-text-primary': '#1a1a1a',
@@ -223,6 +214,7 @@ const THEMES: Theme[] = [
     }
   }
 ]
+/* eslint-enable no-restricted-syntax */
 
 export const SettingsPanel: React.FC = () => {
   const { setThemeMode, accentColor, setAccentColor, fontSize, setFontSize, setActiveModule } =
@@ -239,6 +231,7 @@ export const SettingsPanel: React.FC = () => {
     | 'system'
     | 'workspace'
   >('appearance')
+  const noop = () => {}
   const [activeThemeId, setActiveThemeId] = useState(() => {
     return localStorage.getItem('arix-theme-id') || 'dark'
   })
@@ -246,193 +239,6 @@ export const SettingsPanel: React.FC = () => {
   const [reducedMotion, setReducedMotion] = useState(false)
 
   // Workspace / premium module wiring state
-  const [spotlightOpen, setSpotlightOpen] = useState(false)
-  const [snapOpen, setSnapOpen] = useState(false)
-  const [slashOpen, setSlashOpen] = useState(false)
-  const [quickLookOpen, setQuickLookOpen] = useState(false)
-  const [premiumPaletteOpen, setPremiumPaletteOpen] = useState(false)
-
-  const noop = () => {}
-
-  const demoQuickActions = [
-    {
-      id: '1',
-      title: 'New Lead',
-      description: 'Create a new lead entry',
-      shortcut: '⌘N',
-      onExecute: noop
-    },
-    {
-      id: '2',
-      title: 'Run Scraper',
-      description: 'Execute a crawl job',
-      shortcut: '⌘R',
-      onExecute: noop
-    },
-    {
-      id: '3',
-      title: 'Export Data',
-      description: 'Export table to CSV',
-      shortcut: '⌘E',
-      onExecute: noop
-    }
-  ]
-  const demoActivityEvents = [
-    {
-      id: '1',
-      type: 'notification' as const,
-      title: 'Crawl complete',
-      description: 'Finished 42 pages',
-      timestamp: new Date()
-    },
-    {
-      id: '2',
-      type: 'error' as const,
-      title: 'IMAP timeout',
-      description: 'Retry scheduled',
-      timestamp: new Date(),
-      read: false
-    }
-  ] as any
-  const demoDockItems = [
-    { id: '1', label: 'Dashboard', onClick: () => setActiveModule('home') },
-    { id: '2', label: 'Browser', onClick: () => setActiveModule('browser') },
-    { id: '3', label: 'Leads', onClick: () => setActiveModule('leads') }
-  ]
-  const demoSidebarItems = [
-    { id: 'dashboard', label: 'Dashboard', onClick: () => setActiveModule('home') },
-    { id: 'browser', label: 'Browser', onClick: () => setActiveModule('browser') },
-    { id: 'leads', label: 'Leads', onClick: () => setActiveModule('leads') }
-  ]
-  const demoActivityBarItems = [
-    {
-      id: 'home',
-      title: 'Dashboard',
-      icon: <Palette size={12} />,
-      active: activeTab === 'appearance',
-      onClick: () => setActiveTab('appearance')
-    },
-    {
-      id: 'rules',
-      title: 'Rules',
-      icon: <ShieldAlert size={12} />,
-      onClick: () => setActiveTab('rules')
-    },
-    {
-      id: 'db',
-      title: 'Database',
-      icon: <Database size={12} />,
-      onClick: () => setActiveTab('database')
-    }
-  ] as any
-  const demoRecommendations = [
-    {
-      id: '1',
-      title: 'Add Phone Enrichment',
-      description: 'Enrich 12 leads missing phone numbers',
-      score: 92,
-      reason: 'High impact'
-    },
-    {
-      id: '2',
-      title: 'Start Warm-up',
-      description: 'Begin domain warm-up sequence',
-      score: 76,
-      reason: 'Recommended'
-    }
-  ]
-  const demoRecentItems = [
-    {
-      id: '1',
-      title: 'Dashboard View',
-      subtitle: 'Home module',
-      timestamp: new Date(),
-      type: 'command' as const
-    },
-    { id: '2', title: 'leads.csv', subtitle: 'File', timestamp: new Date(), type: 'file' as const }
-  ]
-  const demoAIHooks = [
-    {
-      id: '1',
-      label: 'Enrich Selected Lead',
-      description: 'Run AI enrichment',
-      status: 'ready' as const,
-      onExecute: noop
-    },
-    {
-      id: '2',
-      label: 'Write Campaign Copy',
-      description: 'Generate email copy',
-      status: 'idle' as const,
-      onExecute: noop
-    }
-  ]
-  const demoWindows = [
-    {
-      id: 'main',
-      title: 'Arix',
-      size: { width: 1280, height: 800 },
-      position: { x: 100, y: 100 },
-      focused: true,
-      syncing: false
-    },
-    {
-      id: 'browser',
-      title: 'Browser Window',
-      size: { width: 800, height: 600 },
-      position: { x: 400, y: 200 },
-      focused: false,
-      syncing: false
-    }
-  ]
-  const demoSidePanels = []
-  const demoCustomLayouts = [
-    {
-      id: '1',
-      name: 'Focus',
-      panels: [{ type: 'browser', position: 'right', width: 400 }],
-      theme: 'dark'
-    },
-    {
-      id: '2',
-      name: 'CRM',
-      panels: [{ type: 'leads', position: 'left', width: 320 }],
-      theme: 'dark'
-    }
-  ] as any
-  const demoDashboardWidgets = [
-    { id: '1', type: 'chart' as const, title: 'Revenue', x: 0, y: 0, w: 4, h: 2 },
-    { id: '2', type: 'stats' as const, title: 'Leads', x: 4, y: 0, w: 2, h: 2 }
-  ]
-  const demoWorkspaces = [
-    { id: '1', name: 'Default', color: '#3b82f6' },
-    { id: '2', name: 'Sales', color: '#22c55e' },
-    { id: '3', name: 'Data', color: '#a855f7' }
-  ]
-  const demoWorkflows = [
-    {
-      id: '1',
-      name: 'Daily Crawl',
-      enabled: true,
-      steps: [{ id: 's1', label: 'Start Crawler', type: 'trigger' as const }]
-    },
-    {
-      id: '2',
-      name: 'Lead Enrich',
-      enabled: false,
-      steps: [{ id: 's1', label: 'Enrich', type: 'action' as const }]
-    }
-  ]
-  const demoSlashCommands = [
-    { id: '1', label: '/lead', description: 'Create new lead', onSelect: noop },
-    { id: '2', label: '/campaign', description: 'New campaign', onSelect: noop },
-    { id: '3', label: '/scrape', description: 'Run scraper', onSelect: noop }
-  ]
-  const demoPaletteCommands = [
-    { id: '1', label: 'Open Settings', shortcut: '⌘,', action: () => setActiveTab('appearance') },
-    { id: '2', label: 'Toggle Sidebar', shortcut: '⌘B', action: noop },
-    { id: '3', label: 'Focus Search', shortcut: '⌘K', action: noop }
-  ]
 
   // Dynamic Scoring Rules State
   const [scoringRules, setScoringRules] = useState<any[]>([])
@@ -591,6 +397,40 @@ export const SettingsPanel: React.FC = () => {
     }
   }, [activeTab])
 
+  useEffect(() => {
+    const saveBtn = document.getElementById('custom-theme-save')
+    if (!saveBtn) return
+    const handler = () => {
+      const nameInput = document.getElementById('custom-theme-name') as HTMLInputElement | null
+      const bgInput = document.getElementById('custom-theme-bg') as HTMLInputElement | null
+      const surfaceInput = document.getElementById(
+        'custom-theme-surface'
+      ) as HTMLInputElement | null
+      const accentInput = document.getElementById('custom-theme-accent') as HTMLInputElement | null
+      const name = nameInput?.value?.trim() || 'Custom Theme'
+      // eslint-disable-next-line no-restricted-syntax -- fallback seed matching the native <input type="color"> default below, which requires a literal hex string
+      const bg = bgInput?.value || '#0f0f1a'
+      // eslint-disable-next-line no-restricted-syntax -- fallback seed matching the native <input type="color"> default below, which requires a literal hex string
+      const surface = surfaceInput?.value || '#1a1a2e'
+      // eslint-disable-next-line no-restricted-syntax -- fallback seed matching the native <input type="color"> default below, which requires a literal hex string
+      const accent = accentInput?.value || '#ff003c'
+      const cssVars = {
+        '--arix-bg': bg,
+        '--arix-bg-elevated': surface,
+        '--arix-accent': accent
+      }
+      Object.entries(cssVars).forEach(([key, val]) => {
+        document.documentElement.style.setProperty(key, val)
+      })
+      const existing = JSON.parse(localStorage.getItem('arix-custom-themes') || '[]')
+      existing.push({ id: `custom-${Date.now()}`, name, cssVars, createdAt: Date.now() })
+      localStorage.setItem('arix-custom-themes', JSON.stringify(existing))
+      toast.success(`Theme "${name}" saved`)
+    }
+    saveBtn.addEventListener('click', handler)
+    return () => saveBtn.removeEventListener('click', handler)
+  }, [])
+
   const handleSaveAllSettings = async () => {
     try {
       // @ts-ignore
@@ -699,7 +539,7 @@ export const SettingsPanel: React.FC = () => {
     padding: '6px 14px',
     background: activeTab === tab ? 'var(--arix-accent)' : 'transparent',
     border: 'none',
-    color: '#fff',
+    color: 'var(--arix-text-primary)',
     borderRadius: 6,
     cursor: 'pointer',
     display: 'flex',
@@ -719,7 +559,8 @@ export const SettingsPanel: React.FC = () => {
         gap: 20,
         overflow: 'hidden',
         color: 'var(--arix-text-primary)',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
+        background:
+          'linear-gradient(to bottom, var(--arix-surface-tint) 0%, var(--arix-bg-2) 100%)',
         fontFamily: 'Inter, system-ui, sans-serif'
       }}
     >
@@ -858,7 +699,14 @@ export const SettingsPanel: React.FC = () => {
         >
           {/* Theme Cards */}
           <div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 12 }}>
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: 'var(--arix-text-primary)',
+                marginBottom: 12
+              }}
+            >
               UI Theme
             </div>
             <div
@@ -948,7 +796,13 @@ export const SettingsPanel: React.FC = () => {
                           alignItems: 'center'
                         }}
                       >
-                        <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
+                        <span
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: 'var(--arix-text-primary)'
+                          }}
+                        >
                           {theme.name}
                         </span>
                         {isActive && (
@@ -958,7 +812,7 @@ export const SettingsPanel: React.FC = () => {
                               padding: '1px 5px',
                               borderRadius: 3,
                               background: 'var(--arix-accent)',
-                              color: '#fff',
+                              color: 'var(--arix-on-accent)',
                               fontWeight: 700
                             }}
                           >
@@ -983,6 +837,152 @@ export const SettingsPanel: React.FC = () => {
             </div>
           </div>
 
+          {/* Theme Designer */}
+          <div>
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: 'var(--arix-text-primary)',
+                marginBottom: 12
+              }}
+            >
+              Theme Designer
+            </div>
+            <div
+              style={{
+                background: 'var(--arix-bg-elevated)',
+                border: '1px solid var(--arix-border)',
+                borderRadius: 12,
+                padding: 16,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 12
+              }}
+            >
+              <div style={{ display: 'flex', gap: 12 }}>
+                <div style={{ flex: 1 }}>
+                  <label
+                    style={{
+                      fontSize: 11,
+                      color: 'var(--arix-text-secondary)',
+                      display: 'block',
+                      marginBottom: 4
+                    }}
+                  >
+                    Background
+                  </label>
+                  <input
+                    type="color"
+                    id="custom-theme-bg"
+                    // eslint-disable-next-line no-restricted-syntax -- native <input type="color"> requires a literal hex seed value
+                    defaultValue="#0f0f1a"
+                    style={{
+                      width: '100%',
+                      height: 32,
+                      borderRadius: 6,
+                      border: 'none',
+                      cursor: 'pointer'
+                    }}
+                  />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label
+                    style={{
+                      fontSize: 11,
+                      color: 'var(--arix-text-secondary)',
+                      display: 'block',
+                      marginBottom: 4
+                    }}
+                  >
+                    Surface
+                  </label>
+                  <input
+                    type="color"
+                    id="custom-theme-surface"
+                    // eslint-disable-next-line no-restricted-syntax -- native <input type="color"> requires a literal hex seed value
+                    defaultValue="#1a1a2e"
+                    style={{
+                      width: '100%',
+                      height: 32,
+                      borderRadius: 6,
+                      border: 'none',
+                      cursor: 'pointer'
+                    }}
+                  />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <label
+                    style={{
+                      fontSize: 11,
+                      color: 'var(--arix-text-secondary)',
+                      display: 'block',
+                      marginBottom: 4
+                    }}
+                  >
+                    Accent
+                  </label>
+                  <input
+                    type="color"
+                    id="custom-theme-accent"
+                    // eslint-disable-next-line no-restricted-syntax -- native <input type="color"> requires a literal hex seed value
+                    defaultValue="#ff003c"
+                    style={{
+                      width: '100%',
+                      height: 32,
+                      borderRadius: 6,
+                      border: 'none',
+                      cursor: 'pointer'
+                    }}
+                  />
+                </div>
+              </div>
+              <div>
+                <label
+                  style={{
+                    fontSize: 11,
+                    color: 'var(--arix-text-secondary)',
+                    display: 'block',
+                    marginBottom: 4
+                  }}
+                >
+                  Theme Name
+                </label>
+                <input
+                  type="text"
+                  id="custom-theme-name"
+                  placeholder="My Custom Theme"
+                  style={{
+                    width: '100%',
+                    padding: '6px 10px',
+                    borderRadius: 6,
+                    border: '1px solid var(--arix-border)',
+                    background: 'var(--arix-bg)',
+                    color: 'var(--arix-text-primary)',
+                    fontSize: 12,
+                    outline: 'none'
+                  }}
+                />
+              </div>
+              <button
+                id="custom-theme-save"
+                style={{
+                  alignSelf: 'flex-end',
+                  padding: '6px 14px',
+                  borderRadius: 6,
+                  border: 'none',
+                  background: 'var(--arix-accent)',
+                  color: 'var(--arix-on-accent)',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  cursor: 'pointer'
+                }}
+              >
+                Save Custom Theme
+              </button>
+            </div>
+          </div>
+
           {/* Accent Color */}
           <div
             style={{
@@ -992,35 +992,52 @@ export const SettingsPanel: React.FC = () => {
               padding: 16
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 12 }}>
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: 'var(--arix-text-primary)',
+                marginBottom: 12
+              }}
+            >
               Accent Color
             </div>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-              {[
-                '#6366f1',
-                '#3b82f6',
-                '#8b5cf6',
-                '#ec4899',
-                '#10b981',
-                '#f59e0b',
-                '#ef4444',
-                '#00ffcc'
-              ].map((color) => (
-                <div
-                  key={color}
-                  onClick={() => setAccentColor(color)}
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: '50%',
-                    background: color,
-                    cursor: 'pointer',
-                    border: accentColor === color ? '3px solid #fff' : '2px solid transparent',
-                    transition: 'border 0.15s',
-                    boxShadow: accentColor === color ? `0 0 10px ${color}88` : 'none'
-                  }}
-                />
-              ))}
+              {
+                /* eslint-disable no-restricted-syntax -- fixed set of distinct accent swatches
+                   offered to the user to pick as their own accent hue; needs several non-accent
+                   hues side by side, not a single semantic token */
+                [
+                  '#6366f1',
+                  'var(--arix-info)',
+                  '#8b5cf6',
+                  '#ec4899',
+                  'var(--arix-success)',
+                  'var(--arix-warning)',
+                  'var(--arix-danger)',
+                  '#00ffcc'
+                ]
+                  /* eslint-enable no-restricted-syntax */
+                  .map((color) => (
+                    <div
+                      key={color}
+                      onClick={() => setAccentColor(color)}
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: '50%',
+                        background: color,
+                        cursor: 'pointer',
+                        border:
+                          accentColor === color
+                            ? '3px solid var(--arix-on-accent)'
+                            : '2px solid transparent',
+                        transition: 'border 0.15s',
+                        boxShadow: accentColor === color ? `0 0 10px ${color}88` : 'none'
+                      }}
+                    />
+                  ))
+              }
               <button
                 onClick={() => setShowColorPicker(!showColorPicker)}
                 style={{
@@ -1062,7 +1079,9 @@ export const SettingsPanel: React.FC = () => {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 12 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>Font Size</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
+                Font Size
+              </span>
               <span style={{ fontSize: 12, color: 'var(--arix-accent)', fontWeight: 700 }}>
                 {fontSize}px
               </span>
@@ -1102,7 +1121,9 @@ export const SettingsPanel: React.FC = () => {
               gap: 12
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>Motion & Animations</div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
+              Motion & Animations
+            </div>
             {[
               {
                 label: 'Enable UI Animations',
@@ -1122,7 +1143,9 @@ export const SettingsPanel: React.FC = () => {
                 style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
               >
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>{s.label}</div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                    {s.label}
+                  </div>
                   <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
                     {s.desc}
                   </div>
@@ -1146,7 +1169,7 @@ export const SettingsPanel: React.FC = () => {
                       width: 18,
                       height: 18,
                       borderRadius: '50%',
-                      background: '#fff',
+                      background: 'var(--arix-on-accent)',
                       top: 3,
                       left: s.value ? 23 : 3,
                       transition: 'left 0.2s',
@@ -1181,7 +1204,14 @@ export const SettingsPanel: React.FC = () => {
               }}
             >
               <div>
-                <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 4 }}>
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: 'var(--arix-text-primary)',
+                    marginBottom: 4
+                  }}
+                >
                   Lead Scoring Rules
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
@@ -1196,7 +1226,7 @@ export const SettingsPanel: React.FC = () => {
                   padding: '6px 12px',
                   background: 'rgba(239, 68, 68, 0.1)',
                   border: '1px solid rgba(239, 68, 68, 0.3)',
-                  color: '#ef4444',
+                  color: 'var(--arix-danger)',
                   borderRadius: 8,
                   cursor: 'pointer',
                   fontSize: 11,
@@ -1235,16 +1265,20 @@ export const SettingsPanel: React.FC = () => {
                         padding: '2px 7px',
                         borderRadius: 4,
                         background: 'rgba(255,255,255,0.06)',
-                        color: '#fff'
+                        color: 'var(--arix-text-primary)'
                       }}
                     >
                       {rule.tag}
                     </span>
                     <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
                       Type:{' '}
-                      <code style={{ color: '#fff', fontSize: 10 }}>{rule.conditionType}</code>{' '}
+                      <code style={{ color: 'var(--arix-text-primary)', fontSize: 10 }}>
+                        {rule.conditionType}
+                      </code>{' '}
                       {rule.value ? `(${rule.value})` : ''} — Weight:{' '}
-                      <strong style={{ color: '#fff' }}>+{rule.points} pts</strong>
+                      <strong style={{ color: 'var(--arix-text-primary)' }}>
+                        +{rule.points} pts
+                      </strong>
                     </span>
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -1262,10 +1296,10 @@ export const SettingsPanel: React.FC = () => {
                               : 'rgba(59,130,246,0.15)',
                         color:
                           rule.priority === 'A'
-                            ? '#ef4444'
+                            ? 'var(--arix-danger)'
                             : rule.priority === 'B'
-                              ? '#f59e0b'
-                              : '#3b82f6'
+                              ? 'var(--arix-warning)'
+                              : 'var(--arix-info)'
                       }}
                     >
                       Priority {rule.priority}
@@ -1275,7 +1309,7 @@ export const SettingsPanel: React.FC = () => {
                       style={{
                         background: 'rgba(239,68,68,0.1)',
                         border: '1px solid rgba(239,68,68,0.2)',
-                        color: '#ef4444',
+                        color: 'var(--arix-danger)',
                         cursor: 'pointer',
                         padding: '2px 8px',
                         borderRadius: 4,
@@ -1302,7 +1336,7 @@ export const SettingsPanel: React.FC = () => {
               gap: 12
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
               Add Custom Scoring Rule
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
@@ -1317,7 +1351,7 @@ export const SettingsPanel: React.FC = () => {
                     padding: 8,
                     borderRadius: 6,
                     background: 'rgba(0,0,0,0.3)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     border: '1px solid var(--arix-border)',
                     fontSize: 12
                   }}
@@ -1344,7 +1378,7 @@ export const SettingsPanel: React.FC = () => {
                     padding: 8,
                     borderRadius: 6,
                     background: 'rgba(0,0,0,0.3)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     border: '1px solid var(--arix-border)',
                     fontSize: 12
                   }}
@@ -1364,7 +1398,7 @@ export const SettingsPanel: React.FC = () => {
                     padding: 8,
                     borderRadius: 6,
                     background: 'rgba(0,0,0,0.3)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     border: '1px solid var(--arix-border)',
                     fontSize: 12
                   }}
@@ -1384,7 +1418,7 @@ export const SettingsPanel: React.FC = () => {
                         padding: 8,
                         borderRadius: 6,
                         background: 'rgba(0,0,0,0.3)',
-                        color: '#fff',
+                        color: 'var(--arix-text-primary)',
                         border: '1px solid var(--arix-border)',
                         fontSize: 12
                       }}
@@ -1407,7 +1441,7 @@ export const SettingsPanel: React.FC = () => {
                         padding: 8,
                         borderRadius: 6,
                         background: 'rgba(0,0,0,0.3)',
-                        color: '#fff',
+                        color: 'var(--arix-text-primary)',
                         border: '1px solid var(--arix-border)',
                         fontSize: 12
                       }}
@@ -1423,7 +1457,7 @@ export const SettingsPanel: React.FC = () => {
                 marginTop: 8,
                 padding: '8px 16px',
                 background: 'var(--arix-accent)',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 border: 'none',
                 borderRadius: 8,
                 cursor: 'pointer',
@@ -1454,7 +1488,7 @@ export const SettingsPanel: React.FC = () => {
               gap: 14
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
               SQLite Database Management
             </div>
             {[
@@ -1464,12 +1498,12 @@ export const SettingsPanel: React.FC = () => {
                 action: async () => {
                   try {
                     await (window as any).electron?.ipcRenderer.invoke('db:migrate')
-                    alert('Migrations applied!')
+                    toast.success('Migrations applied')
                   } catch (e: any) {
-                    alert(e.message)
+                    toast.error(e.message)
                   }
                 },
-                color: '#3b82f6'
+                color: 'var(--arix-info)'
               },
               {
                 label: 'Vacuum Database',
@@ -1486,7 +1520,7 @@ export const SettingsPanel: React.FC = () => {
                     toast.error(e.message)
                   }
                 },
-                color: '#10b981'
+                color: 'var(--arix-success)'
               },
               {
                 label: 'Backup & Export Database',
@@ -1503,7 +1537,7 @@ export const SettingsPanel: React.FC = () => {
                     toast.error(e.message)
                   }
                 },
-                color: '#a78bfa'
+                color: 'var(--arix-accent-2)'
               },
               {
                 label: 'Clear All Leads',
@@ -1512,13 +1546,13 @@ export const SettingsPanel: React.FC = () => {
                   if (confirm('Are you sure? This cannot be undone.')) {
                     try {
                       await (window as any).electron?.ipcRenderer.invoke('leads:clear')
-                      alert('All leads cleared.')
+                      toast.success('All leads cleared')
                     } catch (e: any) {
-                      alert(e.message)
+                      toast.error(e.message)
                     }
                   }
                 },
-                color: '#ef4444'
+                color: 'var(--arix-danger)'
               }
             ].map((btn) => (
               <div
@@ -1534,7 +1568,9 @@ export const SettingsPanel: React.FC = () => {
                 }}
               >
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 600, color: '#fff' }}>{btn.label}</div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                    {btn.label}
+                  </div>
                   <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
                     {btn.desc}
                   </div>
@@ -1576,7 +1612,7 @@ export const SettingsPanel: React.FC = () => {
               gap: 14
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
               Chrome Extension Loader
             </div>
             <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', lineHeight: 1.6 }}>
@@ -1592,7 +1628,7 @@ export const SettingsPanel: React.FC = () => {
                 padding: '10px 18px',
                 background: 'var(--arix-accent)',
                 border: 'none',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 borderRadius: 8,
                 cursor: 'pointer',
                 fontSize: 12,
@@ -1611,7 +1647,14 @@ export const SettingsPanel: React.FC = () => {
               padding: 20
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 8 }}>
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: 'var(--arix-text-primary)',
+                marginBottom: 8
+              }}
+            >
               Workspace Info
             </div>
             {[
@@ -1634,7 +1677,9 @@ export const SettingsPanel: React.FC = () => {
                 }}
               >
                 <span style={{ color: 'var(--arix-text-secondary)' }}>{s.label}</span>
-                <span style={{ color: '#fff', fontWeight: 600 }}>{s.value}</span>
+                <span style={{ color: 'var(--arix-text-primary)', fontWeight: 600 }}>
+                  {s.value}
+                </span>
               </div>
             ))}
           </div>
@@ -1657,7 +1702,7 @@ export const SettingsPanel: React.FC = () => {
               gap: 14
             }}
           >
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
               API Keys & Credentials
             </div>
             <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', lineHeight: 1.6 }}>
@@ -1688,7 +1733,7 @@ export const SettingsPanel: React.FC = () => {
                     padding: '8px 40px 8px 12px',
                     background: 'rgba(0,0,0,0.3)',
                     border: '1px solid var(--arix-border)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     borderRadius: 8,
                     fontSize: 12,
                     outline: 'none',
@@ -1738,7 +1783,7 @@ export const SettingsPanel: React.FC = () => {
                     padding: '8px 40px 8px 12px',
                     background: 'rgba(0,0,0,0.3)',
                     border: '1px solid var(--arix-border)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     borderRadius: 8,
                     fontSize: 12,
                     outline: 'none',
@@ -1778,7 +1823,7 @@ export const SettingsPanel: React.FC = () => {
                   borderRadius: 6,
                   background: 'rgba(59, 130, 246, 0.15)',
                   border: '1px solid rgba(59, 130, 246, 0.3)',
-                  color: '#3b82f6',
+                  color: 'var(--arix-info)',
                   fontSize: 11,
                   fontWeight: 600,
                   cursor: 'pointer'
@@ -1793,7 +1838,7 @@ export const SettingsPanel: React.FC = () => {
                   borderRadius: 6,
                   background: 'rgba(16, 185, 129, 0.15)',
                   border: '1px solid rgba(16, 185, 129, 0.3)',
-                  color: '#10b981',
+                  color: 'var(--arix-success)',
                   fontSize: 11,
                   fontWeight: 600,
                   cursor: 'pointer'
@@ -1814,7 +1859,7 @@ export const SettingsPanel: React.FC = () => {
                 marginTop: 8
               }}
             >
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--arix-text-primary)' }}>
                 Advanced Model Parameters
               </div>
 
@@ -1840,7 +1885,7 @@ export const SettingsPanel: React.FC = () => {
                     padding: 8,
                     background: 'rgba(0,0,0,0.3)',
                     border: '1px solid var(--arix-border)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     borderRadius: 8,
                     fontSize: 12,
                     outline: 'none'
@@ -1889,7 +1934,7 @@ export const SettingsPanel: React.FC = () => {
                       padding: 6,
                       background: 'rgba(0,0,0,0.3)',
                       border: '1px solid var(--arix-border)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       borderRadius: 8,
                       fontSize: 12,
                       outline: 'none'
@@ -1920,7 +1965,7 @@ export const SettingsPanel: React.FC = () => {
                     padding: 8,
                     background: 'rgba(0,0,0,0.3)',
                     border: '1px solid var(--arix-border)',
-                    color: '#fff',
+                    color: 'var(--arix-text-primary)',
                     borderRadius: 8,
                     fontSize: 12,
                     outline: 'none',
@@ -1936,7 +1981,7 @@ export const SettingsPanel: React.FC = () => {
                   marginTop: 8,
                   padding: '8px 18px',
                   background: 'var(--arix-accent)',
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   border: 'none',
                   borderRadius: 8,
                   cursor: 'pointer',
@@ -1965,7 +2010,7 @@ export const SettingsPanel: React.FC = () => {
                   padding: '7px 14px',
                   background: 'rgba(239, 68, 68, 0.15)',
                   border: '1px solid rgba(239, 68, 68, 0.3)',
-                  color: '#ef4444',
+                  color: 'var(--arix-danger)',
                   borderRadius: 8,
                   cursor: 'pointer',
                   fontSize: 11,
@@ -2006,7 +2051,7 @@ export const SettingsPanel: React.FC = () => {
                   padding: '7px 14px',
                   background: 'rgba(167, 139, 250, 0.15)',
                   border: '1px solid rgba(167, 139, 250, 0.3)',
-                  color: '#c084fc',
+                  color: 'var(--arix-accent-2)',
                   borderRadius: 8,
                   cursor: 'pointer',
                   fontSize: 11,
@@ -2021,7 +2066,7 @@ export const SettingsPanel: React.FC = () => {
                   padding: '7px 14px',
                   background: 'rgba(245, 158, 11, 0.15)',
                   border: '1px solid rgba(245, 158, 11, 0.3)',
-                  color: '#fbbf24',
+                  color: 'var(--arix-warning)',
                   borderRadius: 8,
                   cursor: 'pointer',
                   fontSize: 11,
@@ -2086,7 +2131,7 @@ export const SettingsPanel: React.FC = () => {
               style={{
                 fontSize: 13,
                 fontWeight: 700,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8
@@ -2118,14 +2163,14 @@ export const SettingsPanel: React.FC = () => {
                   width: 8,
                   height: 8,
                   borderRadius: '50%',
-                  background: appLockEnabled ? '#10b981' : '#ef4444'
+                  background: appLockEnabled ? 'var(--arix-success)' : 'var(--arix-danger)'
                 }}
               />
               <span
                 style={{
                   fontSize: 11,
                   fontWeight: 600,
-                  color: appLockEnabled ? '#10b981' : '#ef4444'
+                  color: appLockEnabled ? 'var(--arix-success)' : 'var(--arix-danger)'
                 }}
               >
                 {appLockEnabled ? 'App Lock Enabled (Active)' : 'App Lock Disabled (Unprotected)'}
@@ -2157,7 +2202,7 @@ export const SettingsPanel: React.FC = () => {
                       padding: '8px 12px',
                       background: 'rgba(0,0,0,0.3)',
                       border: '1px solid var(--arix-border)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       borderRadius: 8,
                       fontSize: 12,
                       outline: 'none'
@@ -2178,7 +2223,7 @@ export const SettingsPanel: React.FC = () => {
                       padding: '8px 12px',
                       background: 'rgba(0,0,0,0.3)',
                       border: '1px solid var(--arix-border)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       borderRadius: 8,
                       fontSize: 12,
                       outline: 'none'
@@ -2190,7 +2235,7 @@ export const SettingsPanel: React.FC = () => {
                   style={{
                     padding: '8px 16px',
                     background: 'var(--arix-accent)',
-                    color: '#fff',
+                    color: 'var(--arix-on-accent)',
                     border: 'none',
                     borderRadius: 8,
                     cursor: 'pointer',
@@ -2227,7 +2272,7 @@ export const SettingsPanel: React.FC = () => {
                       padding: '8px 12px',
                       background: 'rgba(0,0,0,0.3)',
                       border: '1px solid var(--arix-border)',
-                      color: '#fff',
+                      color: 'var(--arix-text-primary)',
                       borderRadius: 8,
                       fontSize: 12,
                       outline: 'none'
@@ -2240,7 +2285,7 @@ export const SettingsPanel: React.FC = () => {
                     padding: '8px 16px',
                     background: 'rgba(239, 68, 68, 0.2)',
                     border: '1px solid rgba(239, 68, 68, 0.4)',
-                    color: '#ef4444',
+                    color: 'var(--arix-danger)',
                     borderRadius: 8,
                     cursor: 'pointer',
                     fontSize: 11,
@@ -2585,362 +2630,9 @@ export const SettingsPanel: React.FC = () => {
 
       {/* WORKSPACE TAB — previously disconnected premium modules */}
       {activeTab === 'workspace' && (
-        <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div
-              style={{
-                background: 'var(--arix-bg-elevated)',
-                border: '1px solid var(--arix-border)',
-                borderRadius: 12,
-                padding: 12
-              }}
-            >
-              <WorkspaceSwitcher workspaces={demoWorkspaces} current="1" onSwitch={noop} />
-            </div>
-
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 240
-                }}
-              >
-                <ActivityBar items={demoActivityBarItems} />
-              </div>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 2,
-                  minWidth: 320
-                }}
-              >
-                <CustomWorkspace layouts={demoCustomLayouts} onSave={noop} onApply={noop} />
-              </div>
-            </div>
-
-            <div
-              style={{
-                background: 'var(--arix-bg-elevated)',
-                border: '1px solid var(--arix-border)',
-                borderRadius: 12,
-                padding: 12
-              }}
-            >
-              <DashboardBuilder widgets={demoDashboardWidgets} onSave={noop} />
-            </div>
-
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <WindowSync windows={demoWindows} onSync={noop} onFocus={noop} />
-              </div>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <SidePanels
-                  panels={demoSidePanels}
-                  onToggle={noop}
-                  onResize={noop}
-                  onClose={noop}
-                />
-              </div>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <SnapLayouts open={snapOpen} onSelect={noop} onClose={() => setSnapOpen(false)} />
-                <button
-                  onClick={() => setSnapOpen(!snapOpen)}
-                  style={{
-                    marginTop: 8,
-                    padding: '4px 10px',
-                    fontSize: 10,
-                    cursor: 'pointer',
-                    background: 'var(--arix-bg-surface)',
-                    border: '1px solid var(--arix-border)',
-                    borderRadius: 6,
-                    color: 'var(--arix-text-secondary)'
-                  }}
-                >
-                  {snapOpen ? 'Close' : 'Open'} Snap Layouts
-                </button>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <ActivityCenter events={demoActivityEvents} onMarkRead={noop} onClearAll={noop} />
-              </div>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <QuickActions actions={demoQuickActions} title="Quick Actions" />
-              </div>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <FloatingDock items={demoDockItems} position="bottom" />
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <Recommendations items={demoRecommendations} onAccept={noop} onDismiss={noop} />
-              </div>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <RecentItems items={demoRecentItems} onSelect={noop} maxItems={8} />
-              </div>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <AIReadyHooks actions={demoAIHooks} onActionStatusChange={noop} />
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <ArcSidebar items={demoSidebarItems} collapsed={false} onToggle={noop} />
-              </div>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <StartupWorkflows workflows={demoWorkflows} onToggle={noop} onSave={noop} />
-              </div>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <SlashCommands
-                  open={slashOpen}
-                  onClose={() => setSlashOpen(false)}
-                  commands={demoSlashCommands}
-                />
-                <button
-                  onClick={() => setSlashOpen(!slashOpen)}
-                  style={{
-                    marginTop: 8,
-                    padding: '4px 10px',
-                    fontSize: 10,
-                    cursor: 'pointer',
-                    background: 'var(--arix-bg-surface)',
-                    border: '1px solid var(--arix-border)',
-                    borderRadius: 6,
-                    color: 'var(--arix-text-secondary)'
-                  }}
-                >
-                  {slashOpen ? 'Close' : 'Open'} Slash Commands
-                </button>
-              </div>
-            </div>
-
-            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <QuickLook open={quickLookOpen} onClose={() => setQuickLookOpen(false)} />
-                <button
-                  onClick={() => setQuickLookOpen(!quickLookOpen)}
-                  style={{
-                    marginTop: 8,
-                    padding: '4px 10px',
-                    fontSize: 10,
-                    cursor: 'pointer',
-                    background: 'var(--arix-bg-surface)',
-                    border: '1px solid var(--arix-border)',
-                    borderRadius: 6,
-                    color: 'var(--arix-text-secondary)'
-                  }}
-                >
-                  {quickLookOpen ? 'Close' : 'Open'} Quick Look
-                </button>
-              </div>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <SpotlightSearch open={spotlightOpen} onClose={() => setSpotlightOpen(false)} />
-                <button
-                  onClick={() => setSpotlightOpen(!spotlightOpen)}
-                  style={{
-                    marginTop: 8,
-                    padding: '4px 10px',
-                    fontSize: 10,
-                    cursor: 'pointer',
-                    background: 'var(--arix-bg-surface)',
-                    border: '1px solid var(--arix-border)',
-                    borderRadius: 6,
-                    color: 'var(--arix-text-secondary)'
-                  }}
-                >
-                  {spotlightOpen ? 'Close' : 'Open'} Spotlight
-                </button>
-              </div>
-              <div
-                style={{
-                  background: 'var(--arix-bg-elevated)',
-                  border: '1px solid var(--arix-border)',
-                  borderRadius: 12,
-                  padding: 12,
-                  flex: 1,
-                  minWidth: 200
-                }}
-              >
-                <GlobalCommandPalette
-                  open={premiumPaletteOpen}
-                  onClose={() => setPremiumPaletteOpen(false)}
-                  commands={demoPaletteCommands}
-                />
-                <button
-                  onClick={() => setPremiumPaletteOpen(!premiumPaletteOpen)}
-                  style={{
-                    marginTop: 8,
-                    padding: '4px 10px',
-                    fontSize: 10,
-                    cursor: 'pointer',
-                    background: 'var(--arix-bg-surface)',
-                    border: '1px solid var(--arix-border)',
-                    borderRadius: 6,
-                    color: 'var(--arix-text-secondary)'
-                  }}
-                >
-                  {premiumPaletteOpen ? 'Close' : 'Open'} Premium Palette
-                </button>
-              </div>
-            </div>
-
-            <div
-              style={{
-                background: 'var(--arix-bg-elevated)',
-                border: '1px solid var(--arix-border)',
-                borderRadius: 12,
-                padding: 12
-              }}
-            >
-              <KeyboardFirstUI
-                shortcuts={[
-                  { key: '⌘K', label: 'Search', action: noop },
-                  { key: '⌘P', label: 'Quick Open', action: noop },
-                  { key: '⌘B', label: 'Toggle Sidebar', action: noop }
-                ]}
-              >
-                <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
-                  Keyboard-first navigation wrapper connected
-                </span>
-              </KeyboardFirstUI>
-            </div>
-          </div>
-        </div>
+        <React.Suspense fallback={<PanelLoadingFallback />}>
+          <SettingsWorkspaceTab activeTab={activeTab} setActiveTab={setActiveTab} />
+        </React.Suspense>
       )}
     </div>
   )

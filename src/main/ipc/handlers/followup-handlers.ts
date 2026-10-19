@@ -44,7 +44,7 @@ export function setupFollowupHandlers(container: any, db: any) {
   ipcMain.handle('followup:getRules', async () => {
     try {
       const { getFollowUpRules } = await import('../../services/follow-up-suggestions')
-      const rules = getFollowUpRules()
+      const rules = await getFollowUpRules()
       return { success: true, rules }
     } catch (err: any) {
       return { success: false, error: err.message }

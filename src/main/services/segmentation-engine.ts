@@ -383,6 +383,7 @@ export async function getDefaultSegments(): Promise<Segment[]> {
       },
       autoUpdate: true,
       refreshInterval: 3600000,
+      // eslint-disable-next-line no-restricted-syntax -- fixed per-segment identity color, not a semantic status
       color: '#ff6b6b'
     }),
     createSegment({
@@ -399,6 +400,7 @@ export async function getDefaultSegments(): Promise<Segment[]> {
       },
       autoUpdate: true,
       refreshInterval: 86400000,
+      // eslint-disable-next-line no-restricted-syntax -- fixed per-segment identity color, not a semantic status
       color: '#74b9ff'
     }),
     createSegment({
@@ -415,6 +417,7 @@ export async function getDefaultSegments(): Promise<Segment[]> {
       },
       autoUpdate: true,
       refreshInterval: 86400000,
+      // eslint-disable-next-line no-restricted-syntax -- fixed per-segment identity color, not a semantic status
       color: '#00b894'
     }),
     createSegment({
@@ -431,6 +434,7 @@ export async function getDefaultSegments(): Promise<Segment[]> {
       },
       autoUpdate: true,
       refreshInterval: 43200000,
+      // eslint-disable-next-line no-restricted-syntax -- fixed per-segment identity color, not a semantic status
       color: '#fdcb6e'
     }),
     createSegment({
@@ -444,6 +448,7 @@ export async function getDefaultSegments(): Promise<Segment[]> {
       },
       autoUpdate: true,
       refreshInterval: 86400000,
+      // eslint-disable-next-line no-restricted-syntax -- fixed per-segment identity color, not a semantic status
       color: '#00b894'
     })
   ]
@@ -490,6 +495,7 @@ function calculateMatchScore(lead: any, rule: SegmentRule): number {
 }
 
 function getRandomColor(): string {
+  /* eslint-disable no-restricted-syntax -- fixed multi-hue palette, needs distinct non-accent hues */
   const colors = [
     '#ff6b6b',
     '#4ecdc4',
@@ -502,5 +508,6 @@ function getRandomColor(): string {
     '#e17055',
     '#74b9ff'
   ]
+  /* eslint-enable no-restricted-syntax */
   return colors[Math.floor(Math.random() * colors.length)]
 }

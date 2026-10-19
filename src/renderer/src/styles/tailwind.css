@@ -1,3 +1,64 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss';
+
+/* =========================================================================
+   Arix — Tailwind v4 theme
+   Maps Tailwind's utility layer onto the live tokens.css custom properties
+   (imported separately, in App.tsx) instead of hardcoding hex values here.
+   tokens.css is the single source of truth — --arix-accent is a runtime-
+   mutable @property driven by the OS accent color / user theme choice, so
+   every value below is a var() reference. That keeps bg-arix-accent,
+   text-arix-secondary, etc. correct across theme switches and accent
+   changes without a second palette to keep in sync.
+   ========================================================================= */
+@theme {
+  /* Arix brand tokens */
+  --color-arix-bg: var(--arix-bg);
+  --color-arix-bg-2: var(--arix-bg-2);
+  --color-arix-surface: var(--arix-surface-solid);
+  --color-arix-elevated: var(--arix-elevated-solid);
+  --color-arix-hover: var(--arix-hover);
+  --color-arix-hover-strong: var(--arix-hover-strong);
+  --color-arix-border: var(--arix-border);
+  --color-arix-border-strong: var(--arix-border-strong);
+  --color-arix-accent: var(--arix-accent);
+  --color-arix-accent-2: var(--arix-accent-2);
+  --color-arix-accent-soft: var(--arix-accent-soft);
+  --color-arix-on-accent: var(--arix-on-accent);
+  --color-arix-text-primary: var(--arix-text-primary);
+  --color-arix-text-secondary: var(--arix-text-secondary);
+  --color-arix-text-tertiary: var(--arix-text-tertiary);
+  --color-arix-danger: var(--arix-danger);
+  --color-arix-success: var(--arix-success);
+  --color-arix-warning: var(--arix-warning);
+  --color-arix-info: var(--arix-info);
+
+  /* Semantic tokens used by components/ui/* (shadcn-style) */
+  --color-primary: var(--arix-accent);
+  --color-primary-foreground: var(--arix-on-accent);
+  --color-accent: var(--arix-accent);
+  --color-accent-foreground: var(--arix-on-accent);
+  --color-background: var(--arix-bg);
+  --color-foreground: var(--arix-text-primary);
+  --color-card: var(--arix-surface-solid);
+  --color-card-foreground: var(--arix-text-primary);
+  --color-muted: var(--arix-text-secondary);
+  --color-muted-foreground: var(--arix-text-tertiary);
+  --color-border: var(--arix-border);
+  --color-input: var(--arix-border-strong);
+  --color-ring: var(--arix-accent);
+  --color-destructive: var(--arix-danger);
+  --color-destructive-foreground: var(--arix-on-accent);
+
+  /* Align default blue ramp to the live accent so any remaining
+     bg-blue-600-style classes in older modules stay on-palette and track
+     theme/accent changes instead of freezing to a hardcoded blue. */
+  --color-blue-500: var(--arix-accent-2);
+  --color-blue-600: var(--arix-accent);
+  --color-blue-700: color-mix(in srgb, var(--arix-accent) 85%, black);
+
+  /* Radius scale */
+  --radius-sm: var(--arix-radius-sm);
+  --radius-md: var(--arix-radius);
+  --radius-lg: var(--arix-radius-lg);
+  --radius-xl: var(--arix-radius-xl);
+}

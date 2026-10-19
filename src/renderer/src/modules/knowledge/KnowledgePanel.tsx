@@ -323,7 +323,7 @@ export const KnowledgePanel: React.FC = () => {
                 style={{
                   background: 'transparent',
                   border: 'none',
-                  color: '#ef4444',
+                  color: 'var(--arix-danger)',
                   cursor: 'pointer',
                   padding: 2
                 }}

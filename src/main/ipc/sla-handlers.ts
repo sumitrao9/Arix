@@ -17,7 +17,8 @@ import {
   initializeDefaultTemplates,
   cancelAllTimersForLead,
   triggerOnStatusChange,
-  getSLAEscalations
+  getSLAEscalations,
+  resolveEscalation
 } from '../services/sla-manager'
 
 export function setupSLAHandlers() {
@@ -32,7 +33,9 @@ export function setupSLAHandlers() {
     'sla:initDefaults',
     'sla:cancelTimers',
     'sla:triggerStatus',
-    'sla:getEscalations'
+    'sla:getEscalations',
+    'sla:resolveEscalation',
+    'sla:getTimers'
   ]
 
   for (const ch of ALL_CHANNELS) {
@@ -89,6 +92,19 @@ export function setupSLAHandlers() {
     }
   })
 
+  // checkSLAs() only returns run counts (checked/breached/escalated), not the
+  // timer list -- nothing ever exposed getActiveTimers() to the renderer, so
+  // the panel's "timers" state silently held the sla:check summary object
+  // instead of an array.
+  ipcMain.handle('sla:getTimers', async () => {
+    try {
+      const timers = getActiveTimers()
+      return { success: true, timers }
+    } catch (err: any) {
+      return { success: false, error: err.message, timers: [] }
+    }
+  })
+
   ipcMain.handle('sla:escalate', async (_, { timerId, action, target }) => {
     try {
       const success = await escalateTimer(timerId, action, target)
@@ -134,10 +150,20 @@ export function setupSLAHandlers() {
     }
   })
 
-  ipcMain.handle('sla:getEscalations', async (_, { leadId }) => {
+  ipcMain.handle('sla:getEscalations', async (_, { leadId } = {}) => {
     try {
-      const escalations = getSLAEscalations(leadId)
+      const escalations = await getSLAEscalations(leadId)
       return { success: true, escalations }
+    } catch (err: any) {
+      return { success: false, error: err.message }
+    }
+  })
+
+  ipcMain.handle('sla:resolveEscalation', async (_, { escalationId }) => {
+    try {
+      const resolved = await resolveEscalation(escalationId)
+      if (!resolved) return { success: false, error: 'Escalation not found' }
+      return { success: true }
     } catch (err: any) {
       return { success: false, error: err.message }
     }

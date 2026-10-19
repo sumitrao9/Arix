@@ -55,7 +55,7 @@ export const PerformanceDashboard: React.FC = () => {
     }
 
     drawLine(cpuHistory, 'var(--arix-accent)')
-    drawLine(memHistory, '#a09cbb')
+    drawLine(memHistory, 'var(--arix-text-secondary)')
   }, [cpuHistory, memHistory])
 
   return (
@@ -85,24 +85,32 @@ export const PerformanceDashboard: React.FC = () => {
           <div style={{ fontSize: 11, color: 'var(--arix-text-secondary)', marginBottom: 4 }}>
             Memory
           </div>
-          <div style={{ fontSize: 24, fontWeight: 800, color: '#a09cbb' }}>{mem.toFixed(1)}%</div>
+          <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--arix-text-secondary)' }}>
+            {mem.toFixed(1)}%
+          </div>
           <canvas ref={canvasRef} style={{ width: '100%', height: 80, marginTop: 8 }} />
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
-        {[
-          { label: 'Network', value: '↓ 2.4 MB/s', color: '#10b981' },
-          { label: 'Storage', value: '45% used', color: '#f59e0b' },
-          { label: 'Threads', value: '12 active', color: '#3b82f6' },
-          { label: 'Uptime', value: '2h 14m', color: '#ec4899' }
-        ].map((m) => (
-          <div key={m.label} className="arix-card" style={{ padding: 10, textAlign: 'center' }}>
-            <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginBottom: 2 }}>
-              {m.label}
-            </div>
-            <div style={{ fontSize: 11, fontWeight: 700, color: m.color }}>{m.value}</div>
-          </div>
-        ))}
+        {
+          /* eslint-disable no-restricted-syntax -- fixed set of decorative per-stat badge hues
+             (not status/semantic indicators), needs several distinct non-accent colors at once */
+          [
+            { label: 'Network', value: '↓ 2.4 MB/s', color: '#10b981' },
+            { label: 'Storage', value: '45% used', color: '#f59e0b' },
+            { label: 'Threads', value: '12 active', color: '#3b82f6' },
+            { label: 'Uptime', value: '2h 14m', color: '#ec4899' }
+          ]
+            /* eslint-enable no-restricted-syntax */
+            .map((m) => (
+              <div key={m.label} className="arix-card" style={{ padding: 10, textAlign: 'center' }}>
+                <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginBottom: 2 }}>
+                  {m.label}
+                </div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: m.color }}>{m.value}</div>
+              </div>
+            ))
+        }
       </div>
     </div>
   )

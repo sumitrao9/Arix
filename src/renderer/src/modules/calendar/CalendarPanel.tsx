@@ -163,7 +163,7 @@ export const CalendarPanel: React.FC = () => {
               background: 'rgba(255,255,255,0.04)',
               border: '1px solid var(--arix-border)',
               borderRadius: 6,
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               fontSize: 12,
               outline: 'none'
             }}
@@ -186,7 +186,7 @@ export const CalendarPanel: React.FC = () => {
                 background: 'rgba(255,255,255,0.04)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 6,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 12,
                 outline: 'none'
               }}
@@ -202,7 +202,7 @@ export const CalendarPanel: React.FC = () => {
                 background: 'rgba(255,255,255,0.04)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 6,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 12,
                 outline: 'none'
               }}
@@ -220,7 +220,7 @@ export const CalendarPanel: React.FC = () => {
                 background: 'rgba(255,255,255,0.04)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 6,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 12,
                 outline: 'none'
               }}
@@ -238,7 +238,7 @@ export const CalendarPanel: React.FC = () => {
             style={{
               padding: '8px 12px',
               background: 'var(--arix-accent)',
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               border: 'none',
               borderRadius: 6,
               cursor: 'pointer',
@@ -295,7 +295,7 @@ export const CalendarPanel: React.FC = () => {
                   style={{
                     background: 'transparent',
                     border: 'none',
-                    color: '#ef4444',
+                    color: 'var(--arix-danger)',
                     cursor: 'pointer',
                     padding: 2
                   }}
@@ -348,7 +348,7 @@ export const CalendarPanel: React.FC = () => {
                 background: 'rgba(255,255,255,0.04)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 6,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 12,
                 outline: 'none'
               }}
@@ -362,7 +362,7 @@ export const CalendarPanel: React.FC = () => {
                 background: 'rgba(255,255,255,0.04)',
                 border: '1px solid var(--arix-border)',
                 borderRadius: 6,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 fontSize: 12,
                 outline: 'none'
               }}
@@ -378,7 +378,7 @@ export const CalendarPanel: React.FC = () => {
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 6,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 12,
                   outline: 'none'
                 }}
@@ -393,7 +393,7 @@ export const CalendarPanel: React.FC = () => {
                   background: 'rgba(255,255,255,0.04)',
                   border: '1px solid var(--arix-border)',
                   borderRadius: 6,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 12,
                   outline: 'none'
                 }}
@@ -404,7 +404,7 @@ export const CalendarPanel: React.FC = () => {
               style={{
                 padding: '8px 12px',
                 background: 'var(--arix-accent)',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 border: 'none',
                 borderRadius: 6,
                 cursor: 'pointer',
@@ -472,10 +472,10 @@ export const CalendarPanel: React.FC = () => {
                             : 'rgba(245,158,11,0.15)',
                       color:
                         booking.status === 'confirmed'
-                          ? '#22c55e'
+                          ? 'var(--arix-success)'
                           : booking.status === 'cancelled'
-                            ? '#ef4444'
-                            : '#f59e0b'
+                            ? 'var(--arix-danger)'
+                            : 'var(--arix-warning)'
                     }}
                   >
                     {booking.status}
@@ -486,7 +486,7 @@ export const CalendarPanel: React.FC = () => {
                       style={{
                         background: 'transparent',
                         border: 'none',
-                        color: '#ef4444',
+                        color: 'var(--arix-danger)',
                         cursor: 'pointer',
                         padding: 2
                       }}

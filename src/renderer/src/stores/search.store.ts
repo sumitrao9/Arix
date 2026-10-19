@@ -127,7 +127,7 @@ interface SearchState {
   omniboxOpen: boolean
   quickOpenOpen: boolean
   setQuery: (q: string) => void
-  search: () => void
+  search: () => Promise<void>
   setSelectedIndex: (i: number) => void
   setShowResults: (b: boolean) => void
   toggleTypeFilter: (t: SearchableType) => void
@@ -197,13 +197,53 @@ export const useGlobalSearchStore = create<SearchState>((set, get) => ({
         : [...state.typeFilters, t]
     })),
 
-  search: () => {
+  search: async () => {
     const { query, typeFilters } = get()
+    if (!query.trim()) {
+      set({ isLoading: false, results: [] })
+      return
+    }
     set({ isLoading: true, results: [] })
-    setTimeout(() => {
-      const results: SearchResult[] = []
-      set({ isLoading: false, results })
-    }, 150)
+    try {
+      // Map frontend SearchableType to backend entity type
+      const typeMap: Record<string, string> = {
+        leads: 'lead',
+        emails: 'message',
+        templates: 'note',
+        files: 'note',
+        notes: 'note'
+      }
+      const entityTypes = typeFilters.map((t) => typeMap[t] || t).filter(Boolean)
+
+      // @ts-ignore
+      const response = await window.electron?.ipcRenderer.invoke('search:fullText', {
+        query,
+        options: { entityTypes, limit: 50 }
+      })
+
+      if (response?.success) {
+        const results: SearchResult[] = response.results.map((r: any) => ({
+          id: r.id,
+          type: (r.type === 'lead'
+            ? 'leads'
+            : r.type === 'message'
+              ? 'emails'
+              : 'notes') as SearchableType,
+          title: r.title,
+          subtitle: r.subtitle,
+          path: r.data?.path || r.data?.website || '',
+          preview: r.matchHighlights?.[0] || r.data?.preview || r.subtitle || '',
+          score: r.score
+        }))
+        set({ isLoading: false, results })
+        get().addSearchHistory(query, results.length)
+      } else {
+        set({ isLoading: false, results: [] })
+      }
+    } catch (e) {
+      console.error('Search failed:', e)
+      set({ isLoading: false, results: [] })
+    }
   },
 
   loadSavedSearches: () => {

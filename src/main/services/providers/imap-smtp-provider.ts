@@ -18,13 +18,8 @@ import {
 } from './provider-base'
 
 interface ImapSmtpCreds {
-  email: string
-  password?: string
+  appPassword?: string
   accessToken?: string
-  imapHost?: string
-  imapPort?: number
-  smtpHost?: string
-  smtpPort?: number
 }
 
 export class ImapSmtpProvider extends ProviderBase {
@@ -81,7 +76,10 @@ export class ImapSmtpProvider extends ProviderBase {
   }
 
   private _smtpConfig() {
-    const { email, password, smtpHost, smtpPort } = this.creds
+    const email = this.account?.email
+    const password = this.creds.appPassword
+    const smtpHost = this.account?.smtpHost
+    const smtpPort = this.account?.smtpPort
     if (!smtpHost && this.account && this.account.provider === 'gmail') {
       return { service: 'gmail', auth: { user: email, pass: password } }
     }
@@ -125,7 +123,7 @@ export class ImapSmtpProvider extends ProviderBase {
       return { ok: false, error: 'to and body are required, and subject unless replying in-thread' }
     }
     const transport = this._transport()
-    const fromAddr = (transport.options.auth && transport.options.auth.user) || this.creds.email
+    const fromAddr = (transport.options.auth && transport.options.auth.user) || this.account?.email
     const mail: any = {
       from: fromName ? `"${fromName}" <${fromAddr}>` : fromAddr,
       to,
@@ -145,9 +143,11 @@ export class ImapSmtpProvider extends ProviderBase {
   }
 
   private _imapConfig(): any {
-    const { email, password, accessToken, imapHost, imapPort } = this.creds
-    let host = imapHost
-    const port = imapPort || DEFAULT_IMAP_PORT
+    const email = this.account?.email
+    const password = this.creds.appPassword
+    const accessToken = this.creds.accessToken
+    let host = this.account?.imapHost
+    const port = this.account?.imapPort || DEFAULT_IMAP_PORT
     if (!host) {
       if (this.account && this.account.provider === 'gmail') host = 'imap.gmail.com'
       else if (this.account && this.account.provider === 'outlook') host = 'outlook.office365.com'
@@ -225,7 +225,7 @@ export class ImapSmtpProvider extends ProviderBase {
           const toEnvelope = msg.envelope && msg.envelope.to && msg.envelope.to[0]
           messages.push({
             fromAddr,
-            toAddr: (toEnvelope && toEnvelope.address) || this.creds.email || '',
+            toAddr: (toEnvelope && toEnvelope.address) || this.account?.email || '',
             subject: (msg.envelope && msg.envelope.subject) || '',
             bodyText,
             bodyHtml,

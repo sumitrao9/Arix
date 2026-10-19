@@ -56,7 +56,15 @@ export const leads = sqliteTable(
     screenshotPath: text('screenshot_path'),
     campaignId: text('campaign_id'),
     templateId: text('template_id'),
-    linkedinUrl: text('linkedin_url')
+    linkedinUrl: text('linkedin_url'),
+    territory: text('territory'),
+    doNotContact: integer('do_not_contact', { mode: 'boolean' }).default(false),
+    nextFollowUpAt: integer('next_follow_up_at'),
+    engagementScore: integer('engagement_score'),
+    nurturingScore: integer('nurturing_score'),
+    forecastValue: integer('forecast_value'),
+    winLossReason: text('win_loss_reason'),
+    referralSource: text('referral_source')
   },
   (table) => {
     return {
@@ -817,13 +825,227 @@ export const crmSyncQueue = sqliteTable('crm_sync_queue', {
 })
 
 export const suppressionList = sqliteTable('suppression_list', {
-  id: text().primaryKey().notNull(),
+  id: text('id').primaryKey().notNull(),
   email: text('email'),
   phone: text('phone'),
   domain: text('domain'),
-  reason: text().notNull(),
+  reason: text('reason').notNull(),
   createdAt: integer('created_at').notNull(),
   expiresAt: integer('expires_at'),
-  notes: text(),
+  notes: text('notes'),
   addedBy: text('added_by')
+})
+
+export const tasks = sqliteTable('tasks', {
+  id: text('id').primaryKey().notNull(),
+  title: text('title').notNull(),
+  description: text('description'),
+  status: text('status').notNull().default('open'),
+  priority: text('priority').notNull().default('medium'),
+  assignee: text('assignee'),
+  leadId: text('lead_id'),
+  projectId: text('project_id'),
+  dueDate: integer('due_date'),
+  completedAt: integer('completed_at'),
+  tags: text('tags'), // JSON stringified array
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const milestones = sqliteTable('milestones', {
+  id: text('id').primaryKey().notNull(),
+  title: text('title').notNull(),
+  description: text('description'),
+  projectId: text('project_id'),
+  status: text('status').notNull().default('planned'),
+  startDate: integer('start_date'),
+  dueDate: integer('due_date'),
+  completedAt: integer('completed_at'),
+  tags: text('tags'), // JSON stringified array
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const timeEntries = sqliteTable('time_entries', {
+  id: text('id').primaryKey().notNull(),
+  taskId: text('task_id'),
+  milestoneId: text('milestone_id'),
+  leadId: text('lead_id'),
+  projectId: text('project_id'),
+  assignee: text('assignee'),
+  description: text('description'),
+  startTime: integer('start_time').notNull(),
+  endTime: integer('end_time'),
+  durationMinutes: integer('duration_minutes'),
+  billable: integer('billable', { mode: 'boolean' }).default(true),
+  tags: text('tags'), // JSON stringified array
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const projectTemplates = sqliteTable('project_templates', {
+  id: text('id').primaryKey().notNull(),
+  name: text('name').notNull(),
+  description: text('description'),
+  category: text('category'),
+  checklist: text('checklist'), // JSON stringified array of {id, label, required}
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const kickoffChecklists = sqliteTable('kickoff_checklists', {
+  id: text('id').primaryKey().notNull(),
+  templateId: text('template_id'),
+  projectId: text('project_id'),
+  items: text('items'), // JSON stringified array of {id, label, checked, required}
+  completedAt: integer('completed_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const clientPortals = sqliteTable('client_portals', {
+  id: text('id').primaryKey().notNull(),
+  leadId: text('lead_id'),
+  clientName: text('client_name').notNull(),
+  projectId: text('project_id'),
+  status: text('status').notNull().default('active'),
+  milestones: text('milestones'), // JSON stringified array
+  deliverables: text('deliverables'), // JSON stringified array of {id, name, status, url}
+  sharedToken: text('shared_token'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const testCases = sqliteTable('test_cases', {
+  id: text('id').primaryKey().notNull(),
+  title: text('title').notNull(),
+  description: text('description'),
+  module: text('module'),
+  priority: text('priority').notNull().default('medium'),
+  status: text('status').notNull().default('draft'), // draft|active|deprecated
+  steps: text('steps'), // JSON stringified array of strings
+  expectedResult: text('expected_result'),
+  qualityGate: text('quality_gate'), // JSON stringified {blockDeploy, minPassRate}
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const cicdPipelines = sqliteTable('cicd_pipelines', {
+  id: text('id').primaryKey().notNull(),
+  name: text('name').notNull(),
+  repo: text('repo'),
+  branch: text('branch').notNull().default('main'),
+  stages: text('stages'), // JSON stringified array of {id, name, status}
+  lastRun: integer('last_run'),
+  lastStatus: text('last_status'),
+  environment: text('environment').notNull().default('staging'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const riskRegisters = sqliteTable('risk_registers', {
+  id: text('id').primaryKey().notNull(),
+  title: text('title').notNull(),
+  description: text('description'),
+  category: text('category'),
+  likelihood: text('likelihood').notNull().default('medium'), // low|medium|high
+  impact: text('impact').notNull().default('medium'), // low|medium|high
+  score: integer('score').notNull().default(0),
+  mitigation: text('mitigation'),
+  owner: text('owner'),
+  status: text('status').notNull().default('open'), // open|mitigated|closed
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const dependencyMappers = sqliteTable('dependency_mappers', {
+  id: text('id').primaryKey().notNull(),
+  fromNode: text('from_node').notNull(),
+  toNode: text('to_node').notNull(),
+  type: text('type').notNull().default('depends_on'),
+  label: text('label'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const roles = sqliteTable('roles', {
+  id: text('id').primaryKey().notNull(),
+  name: text('name').notNull(),
+  description: text('description'),
+  permissions: text('permissions'), // JSON stringified array of permission keys
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const permissions = sqliteTable('permissions', {
+  id: text('id').primaryKey().notNull(),
+  key: text('key').notNull().unique(),
+  label: text('label').notNull(),
+  module: text('module'),
+  description: text('description'),
+  createdAt: integer('created_at').notNull()
+})
+
+export const userRoles = sqliteTable('user_roles', {
+  id: text('id').primaryKey().notNull(),
+  userId: text('user_id').notNull(),
+  roleId: text('role_id').notNull(),
+  createdAt: integer('created_at').notNull()
+})
+
+export const vendors = sqliteTable('vendors', {
+  id: text('id').primaryKey().notNull(),
+  name: text('name').notNull(),
+  type: text('type').notNull(),
+  contactEmail: text('contact_email'),
+  contactPhone: text('contact_phone'),
+  website: text('website'),
+  status: text('status').notNull().default('active'),
+  slaHours: integer('sla_hours'),
+  notes: text('notes'),
+  tags: text('tags'), // JSON stringified array
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const tickets = sqliteTable('tickets', {
+  id: text('id').primaryKey().notNull(),
+  title: text('title').notNull(),
+  description: text('description'),
+  status: text('status').notNull().default('open'), // open|in_progress|resolved|closed
+  priority: text('priority').notNull().default('medium'), // low|medium|high|urgent
+  assignee: text('assignee'),
+  leadId: text('lead_id'),
+  tags: text('tags'), // JSON stringified array
+  resolvedAt: integer('resolved_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const changeRequests = sqliteTable('change_requests', {
+  id: text('id').primaryKey().notNull(),
+  title: text('title').notNull(),
+  description: text('description'),
+  status: text('status').notNull().default('pending'), // pending|approved|rejected|implemented
+  priority: text('priority').notNull().default('medium'),
+  requester: text('requester'),
+  approver: text('approver'),
+  projectId: text('project_id'),
+  impact: text('impact'),
+  approvedAt: integer('approved_at'),
+  implementedAt: integer('implemented_at'),
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
+})
+
+export const renewalPipelines = sqliteTable('renewal_pipelines', {
+  id: text('id').primaryKey().notNull(),
+  leadId: text('lead_id').notNull(),
+  contractEndDate: integer('contract_end_date'),
+  renewalProbability: integer('renewal_probability'),
+  expansionOpportunity: text('expansion_opportunity'),
+  notes: text('notes'),
+  status: text('status').notNull().default('upcoming'), // upcoming|at_risk|renewed|churned
+  createdAt: integer('created_at').notNull(),
+  updatedAt: integer('updated_at').notNull()
 })

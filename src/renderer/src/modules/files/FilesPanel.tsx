@@ -39,7 +39,8 @@ export const FilesPanel: React.FC = () => {
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
+        background:
+          'linear-gradient(to bottom, var(--arix-surface-tint) 0%, var(--arix-bg-2) 100%)',
         color: 'var(--arix-text-primary)',
         fontFamily: 'Inter, system-ui, sans-serif'
       }}

@@ -34,9 +34,9 @@ export const AIReadyHooks: React.FC<AIReadyHooksProps> = ({ actions, onActionSta
   )
 
   const statusColor = (status: AIActionHook['status']) => {
-    if (status === 'loading') return '#f59e0b'
-    if (status === 'ready') return '#22c55e'
-    if (status === 'error') return '#ef4444'
+    if (status === 'loading') return 'var(--arix-warning)'
+    if (status === 'ready') return 'var(--arix-success)'
+    if (status === 'error') return 'var(--arix-danger)'
     return 'var(--arix-text-secondary)'
   }
 

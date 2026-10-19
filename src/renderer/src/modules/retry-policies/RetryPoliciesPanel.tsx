@@ -41,9 +41,9 @@ const BACKOFF_LABELS: Record<string, string> = {
 }
 
 const STATUS_COLORS: Record<string, { bg: string; color: string }> = {
-  active: { bg: 'rgba(34, 197, 94, 0.1)', color: '#22c55e' },
-  paused: { bg: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b' },
-  error: { bg: 'rgba(239, 68, 68, 0.1)', color: '#ef4444' }
+  active: { bg: 'rgba(34, 197, 94, 0.1)', color: 'var(--arix-success)' },
+  paused: { bg: 'rgba(245, 158, 11, 0.1)', color: 'var(--arix-warning)' },
+  error: { bg: 'rgba(239, 68, 68, 0.1)', color: 'var(--arix-danger)' }
 }
 
 const RetryPoliciesPanel: React.FC = () => {
@@ -187,9 +187,16 @@ const RetryPoliciesPanel: React.FC = () => {
           background: 'var(--arix-bg)'
         }}
       >
-        <XCircle size={48} color="#ef4444" />
+        <XCircle size={48} color="var(--arix-danger)" />
         <div style={{ textAlign: 'center' }}>
-          <h3 style={{ margin: '0 0 8px 0', fontSize: 16, fontWeight: 600, color: '#fff' }}>
+          <h3
+            style={{
+              margin: '0 0 8px 0',
+              fontSize: 16,
+              fontWeight: 600,
+              color: 'var(--arix-text-primary)'
+            }}
+          >
             Connection Error
           </h3>
           <p
@@ -204,7 +211,7 @@ const RetryPoliciesPanel: React.FC = () => {
             padding: '8px 18px',
             background: 'var(--arix-accent)',
             border: 'none',
-            color: '#fff',
+            color: 'var(--arix-on-accent)',
             borderRadius: 8,
             cursor: 'pointer',
             fontSize: 12,
@@ -279,7 +286,7 @@ const RetryPoliciesPanel: React.FC = () => {
               padding: '8px 14px',
               background: 'rgba(30, 26, 47, 0.6)',
               border: '1px solid rgba(255,255,255,0.08)',
-              color: '#fff',
+              color: 'var(--arix-text-primary)',
               borderRadius: 8,
               cursor: isRefreshing ? 'not-allowed' : 'pointer',
               fontSize: 12,
@@ -303,7 +310,7 @@ const RetryPoliciesPanel: React.FC = () => {
               padding: '8px 16px',
               background: 'var(--arix-accent)',
               border: 'none',
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               borderRadius: 8,
               cursor: 'pointer',
               fontSize: 12,
@@ -349,7 +356,7 @@ const RetryPoliciesPanel: React.FC = () => {
                 style={{
                   fontSize: 28,
                   fontWeight: 800,
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   marginTop: 4,
                   lineHeight: 1
                 }}
@@ -369,7 +376,7 @@ const RetryPoliciesPanel: React.FC = () => {
                 justifyContent: 'center'
               }}
             >
-              <Shield size={20} color="#6366f1" />
+              <Shield size={20} color="var(--arix-accent)" />
             </div>
           </div>
         </PanelCard>
@@ -398,7 +405,7 @@ const RetryPoliciesPanel: React.FC = () => {
                 style={{
                   fontSize: 28,
                   fontWeight: 800,
-                  color: '#22c55e',
+                  color: 'var(--arix-success)',
                   marginTop: 4,
                   lineHeight: 1
                 }}
@@ -418,7 +425,7 @@ const RetryPoliciesPanel: React.FC = () => {
                 justifyContent: 'center'
               }}
             >
-              <CheckCircle size={20} color="#22c55e" />
+              <CheckCircle size={20} color="var(--arix-success)" />
             </div>
           </div>
         </PanelCard>
@@ -447,7 +454,7 @@ const RetryPoliciesPanel: React.FC = () => {
                 style={{
                   fontSize: 28,
                   fontWeight: 800,
-                  color: '#f59e0b',
+                  color: 'var(--arix-warning)',
                   marginTop: 4,
                   lineHeight: 1
                 }}
@@ -467,7 +474,7 @@ const RetryPoliciesPanel: React.FC = () => {
                 justifyContent: 'center'
               }}
             >
-              <RefreshCw size={20} color="#f59e0b" />
+              <RefreshCw size={20} color="var(--arix-warning)" />
             </div>
           </div>
         </PanelCard>
@@ -556,7 +563,7 @@ const RetryPoliciesPanel: React.FC = () => {
                           style={{
                             fontSize: 13,
                             fontWeight: 600,
-                            color: '#fff',
+                            color: 'var(--arix-text-primary)',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap'
@@ -588,25 +595,25 @@ const RetryPoliciesPanel: React.FC = () => {
                       >
                         <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
                           Max Retries:{' '}
-                          <span style={{ color: '#e2e0ed', fontWeight: 500 }}>
+                          <span style={{ color: 'var(--arix-text-primary)', fontWeight: 500 }}>
                             {policy.maxRetries}
                           </span>
                         </span>
                         <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
                           Base Delay:{' '}
-                          <span style={{ color: '#e2e0ed', fontWeight: 500 }}>
+                          <span style={{ color: 'var(--arix-text-primary)', fontWeight: 500 }}>
                             {policy.baseDelay}ms
                           </span>
                         </span>
                         <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
                           Max Delay:{' '}
-                          <span style={{ color: '#e2e0ed', fontWeight: 500 }}>
+                          <span style={{ color: 'var(--arix-text-primary)', fontWeight: 500 }}>
                             {policy.maxDelay}ms
                           </span>
                         </span>
                         <span style={{ fontSize: 11, color: 'var(--arix-text-secondary)' }}>
                           Backoff:{' '}
-                          <span style={{ color: '#e2e0ed', fontWeight: 500 }}>
+                          <span style={{ color: 'var(--arix-text-primary)', fontWeight: 500 }}>
                             {BACKOFF_LABELS[policy.backoffStrategy] || policy.backoffStrategy}
                           </span>
                         </span>
@@ -631,7 +638,9 @@ const RetryPoliciesPanel: React.FC = () => {
                         gap: 6,
                         fontSize: 10,
                         fontWeight: 500,
-                        color: policy.circuitBreakerEnabled ? '#22c55e' : '#6b7280'
+                        color: policy.circuitBreakerEnabled
+                          ? 'var(--arix-success)'
+                          : 'var(--arix-text-tertiary)'
                       }}
                     >
                       <Shield size={12} />
@@ -663,7 +672,7 @@ const RetryPoliciesPanel: React.FC = () => {
                         padding: '6px 10px',
                         background: 'rgba(255,255,255,0.06)',
                         border: '1px solid rgba(255,255,255,0.08)',
-                        color: '#fff',
+                        color: 'var(--arix-text-primary)',
                         borderRadius: 6,
                         cursor: 'pointer',
                         fontSize: 10,
@@ -685,7 +694,7 @@ const RetryPoliciesPanel: React.FC = () => {
                         padding: '6px 10px',
                         background: 'rgba(239, 68, 68, 0.1)',
                         border: '1px solid rgba(239, 68, 68, 0.2)',
-                        color: '#ef4444',
+                        color: 'var(--arix-danger)',
                         borderRadius: 6,
                         cursor: 'pointer',
                         fontSize: 10,

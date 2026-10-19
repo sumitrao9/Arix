@@ -31,51 +31,371 @@ import {
   LinkIcon,
   BeakerIcon,
   ArrowPathIcon,
-  ArrowsRightLeftIcon
+  ArrowsRightLeftIcon,
+  UserGroupIcon,
+  CheckCircleIcon,
+  FlagIcon,
+  ClipboardDocumentCheckIcon,
+  DocumentDuplicateIcon,
+  UserCircleIcon,
+  CheckBadgeIcon,
+  XCircleIcon,
+  ShieldExclamationIcon,
+  ArrowDownIcon,
+  PlayIcon,
+  BuildingOfficeIcon,
+  TicketIcon,
+  ClipboardDocumentListIcon,
+  ArrowTrendingUpIcon,
+  GiftIcon,
+  KeyIcon,
+  SunIcon,
+  BellIcon,
+  FireIcon,
+  ArrowUpTrayIcon,
+  ListBulletIcon,
+  CubeIcon,
+  VideoCameraIcon,
+  CalendarDaysIcon,
+  RectangleGroupIcon,
+  EyeIcon,
+  ScaleIcon,
+  CpuChipIcon
 } from '@heroicons/react/24/solid'
 import { ModuleName } from '../../../shared/types'
+import { ErrorBoundary } from '../components/shared/ErrorBoundary'
+import { PanelLoadingFallback } from '../components/shared/PanelLoadingFallback'
 
 // ─── Panel Components ────────────────────────────────────────────────────────
 
-import { DashboardPanel } from '../modules/dashboard/DashboardPanel'
-import { BrowserPanel } from '../modules/browser/BrowserPanel'
-import { SettingsPanel } from '../modules/settings/SettingsPanel'
-import { FilesPanel } from '../modules/files/FilesPanel'
-import { NotesPanel } from '../modules/notes/NotesPanel'
-import { TerminalView } from '../components/TerminalView'
-import { EditorView } from '../components/EditorView'
-import { WhiteboardView } from '../components/WhiteboardView'
+const DashboardPanel = React.lazy(() =>
+  import('../modules/dashboard/DashboardPanel').then((m) => ({ default: m.DashboardPanel }))
+)
+const HomePanel = React.lazy(() =>
+  import('../modules/home/HomePanel').then((m) => ({ default: m.HomePanel }))
+)
+const SettingsPanel = React.lazy(() =>
+  import('../modules/settings/SettingsPanel').then((m) => ({ default: m.SettingsPanel }))
+)
+const FilesPanel = React.lazy(() =>
+  import('../modules/files/FilesPanel').then((m) => ({ default: m.FilesPanel }))
+)
+const NotesPanel = React.lazy(() =>
+  import('../modules/notes/NotesPanel').then((m) => ({ default: m.NotesPanel }))
+)
+const TerminalView = React.lazy(() =>
+  import('../components/TerminalView').then((m) => ({ default: m.TerminalView }))
+)
+const EditorView = React.lazy(() =>
+  import('../components/EditorView').then((m) => ({ default: m.EditorView }))
+)
+const WhiteboardView = React.lazy(() =>
+  import('../components/WhiteboardView').then((m) => ({ default: m.WhiteboardView }))
+)
 import { LiveWorkers, BackgroundJobs } from '../modules/dashboard/Widgets'
-import { AutomationsPanel } from '../modules/automations/AutomationsPanel'
-import { LeadsPanel } from '../modules/leads/LeadsPanel'
-import { DiscoveryPanel } from '../modules/discovery/DiscoveryPanel'
-import { EnrichmentPanel } from '../modules/enrichment/EnrichmentPanel'
-import { CampaignsPanel } from '../modules/campaigns/CampaignsPanel'
-import { DedupePanel } from '../modules/dedupe/DedupePanel'
-import { JobsPanel } from '../modules/jobs/JobsPanel'
-import { ReportsPanel } from '../modules/reports/ReportsPanel'
-import { EmailAccountsPanel } from '../modules/email-accounts/EmailAccountsPanel'
-import { AssetManagerPanel } from '../modules/assets/AssetManagerPanel'
-import { PluginMarketplacePanel } from '../modules/plugins/PluginMarketplacePanel'
-import { GitPanel } from '../modules/git/GitPanel'
-import { CampaignsAnalyticsPanel } from '../modules/campaigns-analytics/CampaignsAnalyticsPanel'
-import { CalendarPanel } from '../modules/calendar/CalendarPanel'
-import { KnowledgePanel } from '../modules/knowledge/KnowledgePanel'
-import { QuotesPanel } from '../modules/quotes/QuotesPanel'
-import { DeliverabilityPanel } from '../modules/deliverability/DeliverabilityPanel'
-import { TerritoriesPanel } from '../modules/territories/TerritoriesPanel'
-import { LocalizationPanel } from '../modules/localization/LocalizationPanel'
-import { SocialPanel } from '../modules/social/SocialPanel'
-import { ContractsPanel } from '../modules/contracts/ContractsPanel'
-import { CallsPanel } from '../modules/calls/CallsPanel'
-import { ABCampaignsPanel } from '../modules/ab-campaigns/ABCampaignsPanel'
-import { CRMSyncPanel } from '../modules/crm-sync/CRMSyncPanel'
-import { EmailTrackingPanel } from '../modules/email-tracking/EmailTrackingPanel'
-import { ExternalWebhooksPanel } from '../modules/external-webhooks/ExternalWebhooksPanel'
-import { LeadRoutingPanel } from '../modules/lead-routing/LeadRoutingPanel'
-import { RetryPoliciesPanel } from '../modules/retry-policies/RetryPoliciesPanel'
-import { SLAPanel } from '../modules/sla-timers/SLAPanel'
-import { SlackNotificationsPanel } from '../modules/slack-notifications/SlackNotificationsPanel'
+const AutomationsPanel = React.lazy(() =>
+  import('../modules/automations/AutomationsPanel').then((m) => ({ default: m.AutomationsPanel }))
+)
+const LeadsPanel = React.lazy(() =>
+  import('../modules/leads/LeadsPanel').then((m) => ({ default: m.LeadsPanel }))
+)
+const DiscoveryPanel = React.lazy(() =>
+  import('../modules/discovery/DiscoveryPanel').then((m) => ({ default: m.DiscoveryPanel }))
+)
+const EnrichmentPanel = React.lazy(() =>
+  import('../modules/enrichment/EnrichmentPanel').then((m) => ({ default: m.EnrichmentPanel }))
+)
+const CampaignsPanel = React.lazy(() =>
+  import('../modules/campaigns/CampaignsPanel').then((m) => ({ default: m.CampaignsPanel }))
+)
+const DedupePanel = React.lazy(() =>
+  import('../modules/dedupe/DedupePanel').then((m) => ({ default: m.DedupePanel }))
+)
+const JobsPanel = React.lazy(() =>
+  import('../modules/jobs/JobsPanel').then((m) => ({ default: m.JobsPanel }))
+)
+const ReportsPanel = React.lazy(() =>
+  import('../modules/reports/ReportsPanel').then((m) => ({ default: m.ReportsPanel }))
+)
+const EmailAccountsPanel = React.lazy(() =>
+  import('../modules/email-accounts/EmailAccountsPanel').then((m) => ({
+    default: m.EmailAccountsPanel
+  }))
+)
+const AssetManagerPanel = React.lazy(() =>
+  import('../modules/assets/AssetManagerPanel').then((m) => ({ default: m.AssetManagerPanel }))
+)
+const PluginMarketplacePanel = React.lazy(() =>
+  import('../modules/plugins/PluginMarketplacePanel').then((m) => ({
+    default: m.PluginMarketplacePanel
+  }))
+)
+const GitPanel = React.lazy(() =>
+  import('../modules/git/GitPanel').then((m) => ({ default: m.GitPanel }))
+)
+const CampaignsAnalyticsPanel = React.lazy(() =>
+  import('../modules/campaigns-analytics/CampaignsAnalyticsPanel').then((m) => ({
+    default: m.CampaignsAnalyticsPanel
+  }))
+)
+const CalendarPanel = React.lazy(() =>
+  import('../modules/calendar/CalendarPanel').then((m) => ({ default: m.CalendarPanel }))
+)
+const SchedulePanel = React.lazy(() =>
+  import('../modules/schedule/SchedulePanel').then((m) => ({ default: m.SchedulePanel }))
+)
+const WorkbenchPanel = React.lazy(() =>
+  import('../modules/workbench/WorkbenchPanel').then((m) => ({ default: m.WorkbenchPanel }))
+)
+const AutomationHubPanel = React.lazy(() =>
+  import('../modules/automation-hub/AutomationHubPanel').then((m) => ({
+    default: m.AutomationHubPanel
+  }))
+)
+const ProjectsHubPanel = React.lazy(() =>
+  import('../modules/projects-hub/ProjectsHubPanel').then((m) => ({ default: m.ProjectsHubPanel }))
+)
+const ChannelsPanel = React.lazy(() =>
+  import('../modules/channels/ChannelsPanel').then((m) => ({ default: m.ChannelsPanel }))
+)
+const AttentionPanel = React.lazy(() =>
+  import('../modules/attention/AttentionPanel').then((m) => ({ default: m.AttentionPanel }))
+)
+const WorkPanel = React.lazy(() =>
+  import('../modules/work/WorkPanel').then((m) => ({ default: m.WorkPanel }))
+)
+const DataOperationsPanel = React.lazy(() =>
+  import('../modules/data-ops/DataOperationsPanel').then((m) => ({
+    default: m.DataOperationsPanel
+  }))
+)
+const OutreachPerformancePanel = React.lazy(() =>
+  import('../modules/outreach-performance/OutreachPerformancePanel').then((m) => ({
+    default: m.OutreachPerformancePanel
+  }))
+)
+const KnowledgePanel = React.lazy(() =>
+  import('../modules/knowledge/KnowledgePanel').then((m) => ({ default: m.KnowledgePanel }))
+)
+const QuotesPanel = React.lazy(() =>
+  import('../modules/quotes/QuotesPanel').then((m) => ({ default: m.QuotesPanel }))
+)
+const DeliverabilityPanel = React.lazy(() =>
+  import('../modules/deliverability/DeliverabilityPanel').then((m) => ({
+    default: m.DeliverabilityPanel
+  }))
+)
+const TerritoriesPanel = React.lazy(() =>
+  import('../modules/territories/TerritoriesPanel').then((m) => ({ default: m.TerritoriesPanel }))
+)
+const LocalizationPanel = React.lazy(() =>
+  import('../modules/localization/LocalizationPanel').then((m) => ({
+    default: m.LocalizationPanel
+  }))
+)
+const SocialPanel = React.lazy(() =>
+  import('../modules/social/SocialPanel').then((m) => ({ default: m.SocialPanel }))
+)
+const ContractsPanel = React.lazy(() =>
+  import('../modules/contracts/ContractsPanel').then((m) => ({ default: m.ContractsPanel }))
+)
+const CallsPanel = React.lazy(() =>
+  import('../modules/calls/CallsPanel').then((m) => ({ default: m.CallsPanel }))
+)
+const ABCampaignsPanel = React.lazy(() =>
+  import('../modules/ab-campaigns/ABCampaignsPanel').then((m) => ({ default: m.ABCampaignsPanel }))
+)
+const CRMSyncPanel = React.lazy(() =>
+  import('../modules/crm-sync/CRMSyncPanel').then((m) => ({ default: m.CRMSyncPanel }))
+)
+const EmailTrackingPanel = React.lazy(() =>
+  import('../modules/email-tracking/EmailTrackingPanel').then((m) => ({
+    default: m.EmailTrackingPanel
+  }))
+)
+const ExternalWebhooksPanel = React.lazy(() =>
+  import('../modules/external-webhooks/ExternalWebhooksPanel').then((m) => ({
+    default: m.ExternalWebhooksPanel
+  }))
+)
+const LeadRoutingPanel = React.lazy(() =>
+  import('../modules/lead-routing/LeadRoutingPanel').then((m) => ({ default: m.LeadRoutingPanel }))
+)
+const RetryPoliciesPanel = React.lazy(() =>
+  import('../modules/retry-policies/RetryPoliciesPanel').then((m) => ({
+    default: m.RetryPoliciesPanel
+  }))
+)
+const SLAPanel = React.lazy(() =>
+  import('../modules/sla-timers/SLAPanel').then((m) => ({ default: m.SLAPanel }))
+)
+const SlackNotificationsPanel = React.lazy(() =>
+  import('../modules/slack-notifications/SlackNotificationsPanel').then((m) => ({
+    default: m.SlackNotificationsPanel
+  }))
+)
+const PipelinePanel = React.lazy(() =>
+  import('../modules/pipeline/PipelinePanel').then((m) => ({ default: m.PipelinePanel }))
+)
+const InvoicingPanel = React.lazy(() =>
+  import('../modules/invoicing/InvoicingPanel').then((m) => ({ default: m.InvoicingPanel }))
+)
+const Client360Panel = React.lazy(() =>
+  import('../modules/client360/Client360Panel').then((m) => ({ default: m.Client360Panel }))
+)
+const TaskPanel = React.lazy(() =>
+  import('../modules/tasks/TaskPanel').then((m) => ({ default: m.TaskPanel }))
+)
+const MilestonePanel = React.lazy(() =>
+  import('../modules/milestones/MilestonePanel').then((m) => ({ default: m.MilestonePanel }))
+)
+const TimeTrackingPanel = React.lazy(() =>
+  import('../modules/time-tracking/TimeTrackingPanel').then((m) => ({
+    default: m.TimeTrackingPanel
+  }))
+)
+const ProjectTemplatesPanel = React.lazy(() =>
+  import('../modules/project-templates/ProjectTemplatesPanel').then((m) => ({
+    default: m.ProjectTemplatesPanel
+  }))
+)
+const ClientPortalPanel = React.lazy(() =>
+  import('../modules/client-portal/ClientPortalPanel').then((m) => ({
+    default: m.ClientPortalPanel
+  }))
+)
+const QAPanel = React.lazy(() =>
+  import('../modules/qa/QAPanel').then((m) => ({ default: m.QAPanel }))
+)
+const CICDPanel = React.lazy(() =>
+  import('../modules/cicd/CICDPanel').then((m) => ({ default: m.CICDPanel }))
+)
+const RiskPanel = React.lazy(() =>
+  import('../modules/risk/RiskPanel').then((m) => ({ default: m.RiskPanel }))
+)
+const RBACPanel = React.lazy(() =>
+  import('../modules/rbac/RBACPanel').then((m) => ({ default: m.RBACPanel }))
+)
+const VendorsPanel = React.lazy(() =>
+  import('../modules/vendors/VendorsPanel').then((m) => ({ default: m.VendorsPanel }))
+)
+const TicketsPanel = React.lazy(() =>
+  import('../modules/tickets/TicketsPanel').then((m) => ({ default: m.TicketsPanel }))
+)
+const ChangeRequestsPanel = React.lazy(() =>
+  import('../modules/change-requests/ChangeRequestsPanel').then((m) => ({
+    default: m.ChangeRequestsPanel
+  }))
+)
+const ReferralsPanel = React.lazy(() =>
+  import('../modules/referrals/ReferralsPanel').then((m) => ({ default: m.ReferralsPanel }))
+)
+const SystemPanel = React.lazy(() =>
+  import('../modules/system/SystemPanel').then((m) => ({ default: m.SystemPanel }))
+)
+const RenewalPanel = React.lazy(() =>
+  import('../modules/renewals/RenewalPanel').then((m) => ({ default: m.RenewalPanel }))
+)
+const BrowserPanel = React.lazy(() =>
+  import('../modules/browser/BrowserPanel').then((m) => ({ default: m.BrowserPanel }))
+)
+const ActivityTimelinePanel = React.lazy(() =>
+  import('../modules/activity/ActivityTimelinePanel').then((m) => ({
+    default: m.ActivityTimelinePanel
+  }))
+)
+const ExecutiveBriefPanel = React.lazy(() =>
+  import('../modules/brief/ExecutiveBriefPanel').then((m) => ({ default: m.ExecutiveBriefPanel }))
+)
+const NotificationsPanel = React.lazy(() =>
+  import('../modules/notifications/NotificationsPanel').then((m) => ({
+    default: m.NotificationsPanel
+  }))
+)
+const LeadIntelligencePanel = React.lazy(() =>
+  import('../modules/lead-intelligence/LeadIntelligencePanel').then((m) => ({
+    default: m.LeadIntelligencePanel
+  }))
+)
+const BulkOperationsPanel = React.lazy(() =>
+  import('../modules/bulk-operations/BulkOperationsPanel').then((m) => ({
+    default: m.BulkOperationsPanel
+  }))
+)
+const CustomFieldsPanel = React.lazy(() =>
+  import('../modules/custom-fields/CustomFieldsPanel').then((m) => ({
+    default: m.CustomFieldsPanel
+  }))
+)
+const IntegrationMarketplacePanel = React.lazy(() =>
+  import('../modules/integration-marketplace/IntegrationMarketplacePanel').then((m) => ({
+    default: m.IntegrationMarketplacePanel
+  }))
+)
+const MeetingNotesPanel = React.lazy(() =>
+  import('../modules/meetings/MeetingNotesPanel').then((m) => ({ default: m.MeetingNotesPanel }))
+)
+const BookingPanel = React.lazy(() =>
+  import('../modules/booking/BookingPanel').then((m) => ({ default: m.BookingPanel }))
+)
+const SegmentsPanel = React.lazy(() =>
+  import('../modules/segments/SegmentsPanel').then((m) => ({ default: m.SegmentsPanel }))
+)
+const CompetitorIntelligencePanel = React.lazy(() =>
+  import('../modules/competitor-intelligence/CompetitorIntelligencePanel').then((m) => ({
+    default: m.CompetitorIntelligencePanel
+  }))
+)
+const ProposalBuilderPanel = React.lazy(() =>
+  import('../modules/proposals/ProposalBuilderPanel').then((m) => ({
+    default: m.ProposalBuilderPanel
+  }))
+)
+const RevenueForecastingPanel = React.lazy(() =>
+  import('../modules/revenue-forecasting/RevenueForecastingPanel').then((m) => ({
+    default: m.RevenueForecastingPanel
+  }))
+)
+const CompliancePanel = React.lazy(() =>
+  import('../modules/compliance/CompliancePanel').then((m) => ({ default: m.CompliancePanel }))
+)
+const MemoryPanel = React.lazy(() =>
+  import('../modules/memory/MemoryPanel').then((m) => ({ default: m.MemoryPanel }))
+)
+const AutomationConfigPanel = React.lazy(() =>
+  import('../modules/automation-config/AutomationConfigPanel').then((m) => ({
+    default: m.AutomationConfigPanel
+  }))
+)
+const IntegrationsHubPanel = React.lazy(() =>
+  import('../modules/integrations-hub/IntegrationsHubPanel').then((m) => ({
+    default: m.IntegrationsHubPanel
+  }))
+)
+const EngineeringOpsPanel = React.lazy(() =>
+  import('../modules/engineering-ops/EngineeringOpsPanel').then((m) => ({
+    default: m.EngineeringOpsPanel
+  }))
+)
+const LeadAssignmentPanel = React.lazy(() =>
+  import('../modules/lead-assignment/LeadAssignmentPanel').then((m) => ({
+    default: m.LeadAssignmentPanel
+  }))
+)
+const RevenueOpsPanel = React.lazy(() =>
+  import('../modules/revenue-ops/RevenueOpsPanel').then((m) => ({ default: m.RevenueOpsPanel }))
+)
+const DealsPaperworkPanel = React.lazy(() =>
+  import('../modules/deals-paperwork/DealsPaperworkPanel').then((m) => ({
+    default: m.DealsPaperworkPanel
+  }))
+)
+const RequestsPanel = React.lazy(() =>
+  import('../modules/requests/RequestsPanel').then((m) => ({ default: m.RequestsPanel }))
+)
+const DocsPanel = React.lazy(() =>
+  import('../modules/docs/DocsPanel').then((m) => ({ default: m.DocsPanel }))
+)
 
 // ─── Custom Icon ─────────────────────────────────────────────────────────────
 
@@ -94,6 +414,21 @@ const GitMergeIcon: React.FC<React.ComponentProps<'svg'>> = (props) => (
 
 export type ModuleLayer = 'primary' | 'developer'
 
+/**
+ * Which shell region a module's content should render into.
+ * 'center' (default) — full workspace, opens as a dock tab.
+ * 'right' — compact utility/monitor content, opens in the inspector rail instead
+ * of eating a center dock tab. Only appropriate for small, low-interaction views
+ * (status lists, config toggles, timelines) — not full CRUD workspaces.
+ *
+ * 'bottom' — ambient/status content (logs, queues, alerts) that belongs in the
+ * console strip alongside Activity/Terminal, same size constraints as 'right'.
+ *
+ * 'top' — a full workspace that doesn't need a permanent sidebar row. Launched
+ * from the quick-access bar instead; still opens as a real center dock tab.
+ */
+export type ModuleRegion = 'center' | 'right' | 'bottom' | 'top'
+
 export interface ModuleDescriptor {
   id: ModuleName
   label: string
@@ -105,6 +440,7 @@ export interface ModuleDescriptor {
   ipcPrefix: string
   visibleInSidebar: boolean
   aliasOf: ModuleName | null
+  region?: ModuleRegion
 }
 
 export interface SidebarItem {
@@ -138,11 +474,11 @@ export const MODULES: ModuleDescriptor[] = [
   // ── Domain: Clients ──────────────────────────────────────────────────────
   {
     id: 'home',
-    label: 'Dashboard',
+    label: 'Home',
     icon: HomeIcon,
     group: 'clients',
     layer: 'primary',
-    panel: DashboardPanel,
+    panel: HomePanel,
     dockName: 'defaultPanel',
     ipcPrefix: 'home',
     visibleInSidebar: true,
@@ -170,20 +506,49 @@ export const MODULES: ModuleDescriptor[] = [
     dockName: 'emailAccountsPanel',
     ipcPrefix: 'email-accounts',
     visibleInSidebar: true,
-    aliasOf: null
+    aliasOf: null,
+    region: 'top'
   },
   {
+    id: 'schedule',
+    label: 'Schedule',
+    icon: CalendarDaysIcon,
+    group: 'clients',
+    layer: 'primary',
+    panel: SchedulePanel,
+    dockName: 'schedulePanel',
+    ipcPrefix: 'booking',
+    visibleInSidebar: true,
+    aliasOf: null
+  },
+  // Calendar, Meetings and Booking are merged into Schedule above. They stay
+  // registered so existing dock layouts and deep links keep resolving, but
+  // they no longer occupy their own sidebar entries.
+  {
     id: 'calendar',
-    label: 'Calendar',
+    label: 'Calendar (availability)',
     icon: CalendarIcon,
     group: 'clients',
     layer: 'primary',
     panel: CalendarPanel,
     dockName: 'calendarPanel',
     ipcPrefix: 'calendar',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'channels',
+    label: 'Channels',
+    icon: PhoneIcon,
+    group: 'clients',
+    layer: 'primary',
+    panel: ChannelsPanel,
+    dockName: 'channelsPanel',
+    ipcPrefix: 'calls',
     visibleInSidebar: true,
     aliasOf: null
   },
+  // Calls and Social are tabs inside Channels above.
   {
     id: 'calls',
     label: 'Calls',
@@ -193,7 +558,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: CallsPanel,
     dockName: 'callsPanel',
     ipcPrefix: 'calls',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -205,7 +570,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: SocialPanel,
     dockName: 'socialPanel',
     ipcPrefix: 'social',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -217,6 +582,18 @@ export const MODULES: ModuleDescriptor[] = [
     panel: TerritoriesPanel,
     dockName: 'territoriesPanel',
     ipcPrefix: 'territories',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'client360',
+    label: 'Client 360°',
+    icon: UserGroupIcon,
+    group: 'clients',
+    layer: 'primary',
+    panel: Client360Panel,
+    dockName: 'client360Panel',
+    ipcPrefix: 'client360',
     visibleInSidebar: true,
     aliasOf: null
   },
@@ -235,6 +612,21 @@ export const MODULES: ModuleDescriptor[] = [
     aliasOf: null
   },
   {
+    id: 'outreach-performance',
+    label: 'Performance',
+    icon: ChartBarIcon,
+    group: 'outreach',
+    layer: 'primary',
+    panel: OutreachPerformancePanel,
+    dockName: 'outreachPerformancePanel',
+    ipcPrefix: 'tracking',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'top'
+  },
+  // Email Tracking, Campaign Analytics and Deliverability are merged into
+  // Performance above. Kept registered so saved layouts still resolve.
+  {
     id: 'email-tracking',
     label: 'Email Tracking',
     icon: ChartBarIcon,
@@ -243,7 +635,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: EmailTrackingPanel,
     dockName: 'emailTrackingPanel',
     ipcPrefix: 'email-tracking',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -256,7 +648,8 @@ export const MODULES: ModuleDescriptor[] = [
     dockName: 'abCampaignsPanel',
     ipcPrefix: 'ab-campaigns',
     visibleInSidebar: true,
-    aliasOf: null
+    aliasOf: null,
+    region: 'top'
   },
   {
     id: 'deliverability',
@@ -267,7 +660,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: DeliverabilityPanel,
     dockName: 'deliverabilityPanel',
     ipcPrefix: 'deliverability',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -279,11 +672,25 @@ export const MODULES: ModuleDescriptor[] = [
     panel: CampaignsAnalyticsPanel,
     dockName: 'campaignsAnalyticsPanel',
     ipcPrefix: 'campaigns-analytics',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
 
   // ── Domain: Automation ──────────────────────────────────────────────────
+  {
+    id: 'automation-hub',
+    label: 'Automation',
+    icon: BoltIcon,
+    group: 'automation',
+    layer: 'primary',
+    panel: AutomationHubPanel,
+    dockName: 'automationHubPanel',
+    ipcPrefix: 'automation',
+    visibleInSidebar: true,
+    aliasOf: null
+  },
+  // Workflows, Queue and Policies are tabs inside Automation above. Kept
+  // registered so saved layouts and deep links still resolve.
   {
     id: 'automations',
     label: 'Workflows',
@@ -293,7 +700,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: AutomationsPanel,
     dockName: 'automationsPanel',
     ipcPrefix: 'automations',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -305,8 +712,9 @@ export const MODULES: ModuleDescriptor[] = [
     panel: JobsPanel,
     dockName: 'jobsPanel',
     ipcPrefix: 'jobs',
-    visibleInSidebar: true,
-    aliasOf: null
+    visibleInSidebar: false,
+    aliasOf: null,
+    region: 'bottom'
   },
   {
     id: 'discovery',
@@ -317,9 +725,23 @@ export const MODULES: ModuleDescriptor[] = [
     panel: DiscoveryPanel,
     dockName: 'discoveryPanel',
     ipcPrefix: 'discovery',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'data-ops',
+    label: 'Data Operations',
+    icon: SparklesIcon,
+    group: 'automation',
+    layer: 'primary',
+    panel: DataOperationsPanel,
+    dockName: 'dataOperationsPanel',
+    ipcPrefix: 'bulk',
     visibleInSidebar: true,
     aliasOf: null
   },
+  // Enrichment, Dedupe and Bulk Operations are merged into Data Operations
+  // above. Kept registered so saved layouts still resolve.
   {
     id: 'enrichment',
     label: 'Enrichment',
@@ -329,7 +751,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: EnrichmentPanel,
     dockName: 'enrichmentPanel',
     ipcPrefix: 'enrichment',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -341,7 +763,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: DedupePanel,
     dockName: 'dedupePanel',
     ipcPrefix: 'dedupe',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
 
@@ -368,7 +790,8 @@ export const MODULES: ModuleDescriptor[] = [
     dockName: 'filesPanel',
     ipcPrefix: 'files',
     visibleInSidebar: true,
-    aliasOf: null
+    aliasOf: null,
+    region: 'top'
   },
   {
     id: 'assets',
@@ -380,7 +803,8 @@ export const MODULES: ModuleDescriptor[] = [
     dockName: 'assetsPanel',
     ipcPrefix: 'assets',
     visibleInSidebar: true,
-    aliasOf: null
+    aliasOf: null,
+    region: 'top'
   },
   {
     id: 'git',
@@ -391,9 +815,23 @@ export const MODULES: ModuleDescriptor[] = [
     panel: GitPanel,
     dockName: 'gitPanel',
     ipcPrefix: 'git',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'workbench',
+    label: 'Workbench',
+    icon: CodeBracketIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: WorkbenchPanel,
+    dockName: 'workbenchPanel',
+    ipcPrefix: 'git',
     visibleInSidebar: true,
     aliasOf: null
   },
+  // Editor, Terminal and Source Control are tabs inside Workbench above.
+  // Kept registered so saved layouts and deep links still resolve.
   {
     id: 'editor',
     label: 'Editor',
@@ -403,7 +841,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: EditorView,
     dockName: 'editorPanel',
     ipcPrefix: 'editor',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -415,7 +853,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: TerminalView,
     dockName: 'terminalPanel',
     ipcPrefix: 'terminal',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -428,7 +866,8 @@ export const MODULES: ModuleDescriptor[] = [
     dockName: 'whiteboardPanel',
     ipcPrefix: 'whiteboard',
     visibleInSidebar: true,
-    aliasOf: null
+    aliasOf: null,
+    region: 'top'
   },
   {
     id: 'browser',
@@ -439,6 +878,145 @@ export const MODULES: ModuleDescriptor[] = [
     panel: BrowserPanel,
     dockName: 'browserPanel',
     ipcPrefix: 'browser',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'work',
+    label: 'Work',
+    icon: CheckCircleIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: WorkPanel,
+    dockName: 'workPanel',
+    ipcPrefix: 'tasks',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  // Tasks, Milestones and Time Tracking are merged into Work above. Kept
+  // registered so saved layouts still resolve.
+  {
+    id: 'tasks',
+    label: 'Tasks',
+    icon: CheckCircleIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: TaskPanel,
+    dockName: 'tasksPanel',
+    ipcPrefix: 'tasks',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'milestones',
+    label: 'Milestones',
+    icon: FlagIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: MilestonePanel,
+    dockName: 'milestonesPanel',
+    ipcPrefix: 'milestones',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'time-tracking',
+    label: 'Time Tracking',
+    icon: ClockIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: TimeTrackingPanel,
+    dockName: 'timeTrackingPanel',
+    ipcPrefix: 'time',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'projects-hub',
+    label: 'Delivery',
+    icon: FolderIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: ProjectsHubPanel,
+    dockName: 'projectsHubPanel',
+    ipcPrefix: 'tasks',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'top'
+  },
+  // Work, Templates and Client Portal are tabs inside Delivery above.
+  {
+    id: 'project-templates',
+    label: 'Project Templates',
+    icon: ClipboardDocumentCheckIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: ProjectTemplatesPanel,
+    dockName: 'projectTemplatesPanel',
+    ipcPrefix: 'templates',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'client-portal',
+    label: 'Client Portal',
+    icon: UserCircleIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: ClientPortalPanel,
+    dockName: 'clientPortalPanel',
+    ipcPrefix: 'portal',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  // qa, cicd, and risk are folded into the "Engineering Ops" hub below as
+  // tabs — kept here (hidden from sidebar) so their ids/panels still work
+  // for anything that references them directly.
+  {
+    id: 'qa',
+    label: 'QA & Quality Gates',
+    icon: ShieldCheckIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: QAPanel,
+    dockName: 'qaPanel',
+    ipcPrefix: 'testcase',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'cicd',
+    label: 'CI/CD Pipelines',
+    icon: BoltIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: CICDPanel,
+    dockName: 'cicdPanel',
+    ipcPrefix: 'cicd',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'risk',
+    label: 'Risk & Dependencies',
+    icon: ShieldExclamationIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: RiskPanel,
+    dockName: 'riskPanel',
+    ipcPrefix: 'risk',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'engineering-ops',
+    label: 'Engineering Ops',
+    icon: ShieldExclamationIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: EngineeringOpsPanel,
+    dockName: 'engineeringOpsPanel',
+    ipcPrefix: 'testcase',
     visibleInSidebar: true,
     aliasOf: null
   },
@@ -453,7 +1031,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: QuotesPanel,
     dockName: 'quotesPanel',
     ipcPrefix: 'quotes',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -465,7 +1043,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: ContractsPanel,
     dockName: 'contractsPanel',
     ipcPrefix: 'contracts',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -478,10 +1056,50 @@ export const MODULES: ModuleDescriptor[] = [
     dockName: 'slaTimersPanel',
     ipcPrefix: 'sla-timers',
     visibleInSidebar: true,
+    aliasOf: null,
+    region: 'bottom'
+  },
+  {
+    id: 'pipeline',
+    label: 'Deal Pipeline',
+    icon: ChartBarIcon,
+    group: 'business',
+    layer: 'primary',
+    panel: PipelinePanel,
+    dockName: 'pipelinePanel',
+    ipcPrefix: 'pipeline',
+    visibleInSidebar: true,
     aliasOf: null
+  },
+  {
+    id: 'invoicing',
+    label: 'Invoicing',
+    icon: CurrencyDollarIcon,
+    group: 'business',
+    layer: 'primary',
+    panel: InvoicingPanel,
+    dockName: 'invoicingPanel',
+    ipcPrefix: 'invoice',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'deals-paperwork',
+    label: 'Deals & Paperwork',
+    icon: CurrencyDollarIcon,
+    group: 'business',
+    layer: 'primary',
+    panel: DealsPaperworkPanel,
+    dockName: 'dealsPaperworkPanel',
+    ipcPrefix: 'quotes',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'top'
   },
 
   // ── Domain: Team ────────────────────────────────────────────────────────
+  // notes and knowledge merge into "Docs" below as one master-detail view —
+  // kept registered (hidden) so their ids/panels still resolve directly.
   {
     id: 'notes',
     label: 'Notes',
@@ -491,7 +1109,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: NotesPanel,
     dockName: 'notesPanel',
     ipcPrefix: 'notes',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -503,8 +1121,21 @@ export const MODULES: ModuleDescriptor[] = [
     panel: KnowledgePanel,
     dockName: 'knowledgePanel',
     ipcPrefix: 'knowledge',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
+  },
+  {
+    id: 'docs',
+    label: 'Docs',
+    icon: DocumentTextIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: DocsPanel,
+    dockName: 'docsPanel',
+    ipcPrefix: 'notes',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'right'
   },
   {
     id: 'plugins',
@@ -515,9 +1146,13 @@ export const MODULES: ModuleDescriptor[] = [
     panel: PluginMarketplacePanel,
     dockName: 'pluginsPanel',
     ipcPrefix: 'plugins',
-    visibleInSidebar: true,
+    // Surfaced as a tab inside Integrations; kept registered for saved layouts.
+    visibleInSidebar: false,
     aliasOf: null
   },
+  // crm-sync folds into "Integrations" (below, near integration-marketplace);
+  // external-webhooks, slack-notifications, retry-policies fold into
+  // "Automation Config". All four kept registered (hidden) for their ids.
   {
     id: 'crm-sync',
     label: 'CRM Sync',
@@ -527,7 +1162,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: CRMSyncPanel,
     dockName: 'crmSyncPanel',
     ipcPrefix: 'crm-sync',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -539,8 +1174,21 @@ export const MODULES: ModuleDescriptor[] = [
     panel: LeadRoutingPanel,
     dockName: 'leadRoutingPanel',
     ipcPrefix: 'lead-routing',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
+  },
+  {
+    id: 'lead-assignment',
+    label: 'Lead Assignment',
+    icon: ArrowPathRoundedSquareIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: LeadAssignmentPanel,
+    dockName: 'leadAssignmentPanel',
+    ipcPrefix: 'lead-routing',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'right'
   },
   {
     id: 'external-webhooks',
@@ -551,7 +1199,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: ExternalWebhooksPanel,
     dockName: 'externalWebhooksPanel',
     ipcPrefix: 'external-webhooks',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -563,7 +1211,7 @@ export const MODULES: ModuleDescriptor[] = [
     panel: SlackNotificationsPanel,
     dockName: 'slackNotificationsPanel',
     ipcPrefix: 'slack-notifications',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
     aliasOf: null
   },
   {
@@ -575,7 +1223,19 @@ export const MODULES: ModuleDescriptor[] = [
     panel: RetryPoliciesPanel,
     dockName: 'retryPoliciesPanel',
     ipcPrefix: 'retry-policies',
-    visibleInSidebar: true,
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'automation-config',
+    label: 'Automation Config',
+    icon: ArrowPathIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: AutomationConfigPanel,
+    dockName: 'automationConfigPanel',
+    ipcPrefix: 'retry-policies',
+    visibleInSidebar: false,
     aliasOf: null
   },
 
@@ -590,7 +1250,21 @@ export const MODULES: ModuleDescriptor[] = [
     dockName: 'settingsPanel',
     ipcPrefix: 'settings',
     visibleInSidebar: true,
-    aliasOf: null
+    aliasOf: null,
+    region: 'top'
+  },
+  {
+    id: 'system',
+    label: 'System',
+    icon: CommandLineIcon,
+    group: 'system',
+    layer: 'primary',
+    panel: SystemPanel,
+    dockName: 'systemPanel',
+    ipcPrefix: 'system',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'bottom'
   },
   {
     id: 'reports',
@@ -602,7 +1276,8 @@ export const MODULES: ModuleDescriptor[] = [
     dockName: 'reportsPanel',
     ipcPrefix: 'reports',
     visibleInSidebar: true,
-    aliasOf: null
+    aliasOf: null,
+    region: 'top'
   },
   {
     id: 'localization',
@@ -614,7 +1289,8 @@ export const MODULES: ModuleDescriptor[] = [
     dockName: 'localizationPanel',
     ipcPrefix: 'localization',
     visibleInSidebar: true,
-    aliasOf: null
+    aliasOf: null,
+    region: 'right'
   },
 
   // ── Legacy Aliases (hidden from sidebar, retained for backward compat) ──
@@ -644,18 +1320,6 @@ export const MODULES: ModuleDescriptor[] = [
     ipcPrefix: 'explorer',
     visibleInSidebar: false,
     aliasOf: 'files'
-  },
-  {
-    id: 'activity',
-    label: 'Activity',
-    icon: ChartBarIcon,
-    group: 'team',
-    layer: 'primary',
-    panel: NotesPanel,
-    dockName: 'notesPanel',
-    ipcPrefix: 'activity',
-    visibleInSidebar: false,
-    aliasOf: 'notes'
   },
   {
     id: 'clipboard',
@@ -692,6 +1356,325 @@ export const MODULES: ModuleDescriptor[] = [
     ipcPrefix: 'widgets',
     visibleInSidebar: false,
     aliasOf: 'home'
+  },
+  {
+    id: 'rbac',
+    label: 'Roles & Permissions',
+    icon: ShieldCheckIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: RBACPanel,
+    dockName: 'rbacPanel',
+    ipcPrefix: 'rbac',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'top'
+  },
+  {
+    id: 'vendors',
+    label: 'Vendors',
+    icon: BuildingOfficeIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: VendorsPanel,
+    dockName: 'vendorsPanel',
+    ipcPrefix: 'vendor',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'right'
+  },
+  // tickets and change-requests merge into "Requests" below — kept
+  // registered (hidden) so their ids/panels still resolve directly.
+  {
+    id: 'tickets',
+    label: 'Tickets',
+    icon: TicketIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: TicketsPanel,
+    dockName: 'ticketsPanel',
+    ipcPrefix: 'ticket',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'change-requests',
+    label: 'Change Requests',
+    icon: ClipboardDocumentListIcon,
+    group: 'projects',
+    layer: 'primary',
+    panel: ChangeRequestsPanel,
+    dockName: 'changeRequestsPanel',
+    ipcPrefix: 'change',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'requests',
+    label: 'Requests',
+    icon: TicketIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: RequestsPanel,
+    dockName: 'requestsPanel',
+    ipcPrefix: 'ticket',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'right'
+  },
+  {
+    id: 'renewals',
+    label: 'Renewals',
+    icon: ArrowTrendingUpIcon,
+    group: 'business',
+    layer: 'primary',
+    panel: RenewalPanel,
+    dockName: 'renewalsPanel',
+    ipcPrefix: 'renewal',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'referrals',
+    label: 'Referrals',
+    icon: GiftIcon,
+    group: 'business',
+    layer: 'primary',
+    panel: ReferralsPanel,
+    dockName: 'referralsPanel',
+    ipcPrefix: 'referral',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'revenue-ops',
+    label: 'Revenue Ops',
+    icon: ArrowTrendingUpIcon,
+    group: 'business',
+    layer: 'primary',
+    panel: RevenueOpsPanel,
+    dockName: 'revenueOpsPanel',
+    ipcPrefix: 'renewal',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'top'
+  },
+  {
+    id: 'activity',
+    label: 'Activity',
+    icon: ClockIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: ActivityTimelinePanel,
+    dockName: 'activityPanel',
+    ipcPrefix: 'activity',
+    visibleInSidebar: false,
+    aliasOf: null,
+    region: 'right'
+  },
+
+  // ── Previously backend-only domains, now wired to real panels ──────────
+  {
+    id: 'brief',
+    label: 'Executive Brief',
+    icon: SunIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: ExecutiveBriefPanel,
+    dockName: 'briefPanel',
+    ipcPrefix: 'brief',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'attention',
+    label: 'Attention',
+    icon: BellIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: AttentionPanel,
+    dockName: 'attentionPanel',
+    ipcPrefix: 'notifications',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'right'
+  },
+  // Notifications, Executive Brief and Activity are merged into Attention
+  // above. Kept registered so saved layouts still resolve.
+  {
+    id: 'notifications',
+    label: 'Notifications',
+    icon: BellIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: NotificationsPanel,
+    dockName: 'notificationsPanel',
+    ipcPrefix: 'notifications',
+    region: 'right',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'lead-intelligence',
+    label: 'Lead Intelligence',
+    icon: FireIcon,
+    group: 'clients',
+    layer: 'primary',
+    panel: LeadIntelligencePanel,
+    dockName: 'leadIntelligencePanel',
+    ipcPrefix: 'predictive',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'bulk-operations',
+    label: 'Bulk Operations',
+    icon: ArrowUpTrayIcon,
+    group: 'automation',
+    layer: 'primary',
+    panel: BulkOperationsPanel,
+    dockName: 'bulkOperationsPanel',
+    ipcPrefix: 'bulk',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'custom-fields',
+    label: 'Custom Fields',
+    icon: ListBulletIcon,
+    group: 'system',
+    layer: 'primary',
+    panel: CustomFieldsPanel,
+    dockName: 'customFieldsPanel',
+    ipcPrefix: 'customFields',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'right'
+  },
+  {
+    id: 'integration-marketplace',
+    label: 'Integration Marketplace',
+    icon: CubeIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: IntegrationMarketplacePanel,
+    dockName: 'integrationMarketplacePanel',
+    ipcPrefix: 'integrations',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'integrations-hub',
+    label: 'Integrations',
+    icon: CubeIcon,
+    group: 'team',
+    layer: 'primary',
+    panel: IntegrationsHubPanel,
+    dockName: 'integrationsHubPanel',
+    ipcPrefix: 'integrations',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'top'
+  },
+  {
+    id: 'meetings',
+    label: 'Meeting Notes',
+    icon: VideoCameraIcon,
+    group: 'clients',
+    layer: 'primary',
+    panel: MeetingNotesPanel,
+    dockName: 'meetingsPanel',
+    ipcPrefix: 'meeting',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'booking',
+    label: 'Booking & Scheduling',
+    icon: CalendarDaysIcon,
+    group: 'clients',
+    layer: 'primary',
+    panel: BookingPanel,
+    dockName: 'bookingPanel',
+    ipcPrefix: 'booking',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'segments',
+    label: 'Segments & Smart Lists',
+    icon: RectangleGroupIcon,
+    group: 'outreach',
+    layer: 'primary',
+    panel: SegmentsPanel,
+    dockName: 'segmentsPanel',
+    ipcPrefix: 'segment',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'top'
+  },
+  {
+    id: 'competitor-intelligence',
+    label: 'Competitor Intelligence',
+    icon: EyeIcon,
+    group: 'business',
+    layer: 'primary',
+    panel: CompetitorIntelligencePanel,
+    dockName: 'competitorIntelligencePanel',
+    ipcPrefix: 'competitor',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'right'
+  },
+  {
+    id: 'proposals',
+    label: 'Proposal Builder',
+    icon: DocumentDuplicateIcon,
+    group: 'business',
+    layer: 'primary',
+    panel: ProposalBuilderPanel,
+    dockName: 'proposalsPanel',
+    ipcPrefix: 'proposal',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'revenue-forecasting',
+    label: 'Revenue Forecasting',
+    icon: ArrowTrendingUpIcon,
+    group: 'business',
+    layer: 'primary',
+    panel: RevenueForecastingPanel,
+    dockName: 'revenueForecastingPanel',
+    ipcPrefix: 'revenue',
+    visibleInSidebar: false,
+    aliasOf: null
+  },
+  {
+    id: 'compliance',
+    label: 'Compliance',
+    icon: ScaleIcon,
+    group: 'system',
+    layer: 'primary',
+    panel: CompliancePanel,
+    dockName: 'compliancePanel',
+    ipcPrefix: 'compliance',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'bottom'
+  },
+  {
+    id: 'memory',
+    label: 'Agent Memory',
+    icon: CpuChipIcon,
+    group: 'system',
+    layer: 'developer',
+    panel: MemoryPanel,
+    dockName: 'memoryPanel',
+    ipcPrefix: 'memory',
+    visibleInSidebar: true,
+    aliasOf: null,
+    region: 'right'
   }
 ]
 
@@ -721,7 +1704,12 @@ const GROUP_LABELS: Record<string, string> = {
 
 /** Return sidebar groups derived from module descriptors. */
 export function getSidebarGroups(): SidebarGroup[] {
-  const visible = MODULES.filter((m) => m.visibleInSidebar)
+  // Modules assigned a region (right/bottom/top) get their own launcher in
+  // that region's chrome (inspector rail, console strip, or quick-access bar)
+  // instead of a permanent sidebar row -- that's what keeps the tree short.
+  // They're still reachable: search still finds them, and DockLayout/RightPanel/
+  // BottomActivityPanel all key off the same MODULES list.
+  const visible = MODULES.filter((m) => m.visibleInSidebar && !m.region)
   const grouped = new Map<string, SidebarItem[]>()
 
   for (const m of visible) {
@@ -747,7 +1735,17 @@ export function getDockComponents(): Record<string, React.FC> {
 
   for (const m of MODULES) {
     if (m.panel && !components[m.dockName]) {
-      components[m.dockName] = () => React.createElement(m.panel!)
+      const Panel = m.panel
+      components[m.dockName] = () =>
+        React.createElement(
+          ErrorBoundary,
+          { compact: true, label: m.label },
+          React.createElement(
+            React.Suspense,
+            { fallback: React.createElement(PanelLoadingFallback) },
+            React.createElement(Panel)
+          )
+        )
     }
   }
 

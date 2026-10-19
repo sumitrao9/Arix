@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import toast from 'react-hot-toast'
 
 interface WorkspaceState {
   panels: any[]
@@ -43,7 +44,7 @@ export const WorkspaceManager: React.FC = () => {
             setImported(true)
             setTimeout(() => setImported(false), 3000)
           } catch {
-            alert('Invalid workspace file')
+            toast.error('Invalid workspace file')
           }
         }
         reader.readAsText(file)
@@ -77,10 +78,14 @@ export const WorkspaceManager: React.FC = () => {
         </button>
       </div>
       {exported && (
-        <div style={{ fontSize: 11, color: '#10b981' }}>Workspace exported successfully</div>
+        <div style={{ fontSize: 11, color: 'var(--arix-success)' }}>
+          Workspace exported successfully
+        </div>
       )}
       {imported && (
-        <div style={{ fontSize: 11, color: '#10b981' }}>Workspace imported successfully</div>
+        <div style={{ fontSize: 11, color: 'var(--arix-success)' }}>
+          Workspace imported successfully
+        </div>
       )}
       <div style={{ borderTop: '1px solid var(--arix-border)', paddingTop: 12, marginTop: 4 }}>
         <div

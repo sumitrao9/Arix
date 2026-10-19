@@ -248,7 +248,7 @@ export const NotesPanel: React.FC = () => {
                   cursor: 'pointer',
                   padding: 2
                 }}
-                onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
+                onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--arix-danger)')}
                 onMouseLeave={(e) => (e.currentTarget.style.color = 'rgba(255,255,255,0.2)')}
               >
                 <Trash2 size={12} />

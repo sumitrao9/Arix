@@ -26,6 +26,7 @@ const INITIAL_PLUGINS: Plugin[] = [
     stars: 4.9,
     downloads: 12400,
     category: 'Scraping',
+    // eslint-disable-next-line no-restricted-syntax -- distinct per-plugin badge color, part of a fixed multi-hue set
     icon: <Globe size={20} color="#34d399" />,
     installed: true,
     tags: ['scraper', 'google', 'maps']
@@ -40,6 +41,7 @@ const INITIAL_PLUGINS: Plugin[] = [
     stars: 4.7,
     downloads: 8900,
     category: 'Enrichment',
+    // eslint-disable-next-line no-restricted-syntax -- distinct per-plugin badge color, part of a fixed multi-hue set
     icon: <Zap size={20} color="#60a5fa" />,
     installed: false,
     tags: ['linkedin', 'enrichment', 'profiles']
@@ -54,6 +56,7 @@ const INITIAL_PLUGINS: Plugin[] = [
     stars: 4.8,
     downloads: 19200,
     category: 'Email',
+    // eslint-disable-next-line no-restricted-syntax -- distinct per-plugin badge color, part of a fixed multi-hue set
     icon: <Mail size={20} color="#f472b6" />,
     installed: true,
     tags: ['email', 'validation', 'deliverability']
@@ -68,7 +71,7 @@ const INITIAL_PLUGINS: Plugin[] = [
     stars: 4.6,
     downloads: 5400,
     category: 'Analytics',
-    icon: <BarChart3 size={20} color="#f59e0b" />,
+    icon: <BarChart3 size={20} color="var(--arix-warning)" />,
     installed: false,
     tags: ['analytics', 'charts', 'reporting']
   },
@@ -82,6 +85,7 @@ const INITIAL_PLUGINS: Plugin[] = [
     stars: 4.5,
     downloads: 7800,
     category: 'AI',
+    // eslint-disable-next-line no-restricted-syntax -- distinct per-plugin badge color, part of a fixed multi-hue set
     icon: <Code2 size={20} color="#a78bfa" />,
     installed: false,
     tags: ['ai', 'copywriting', 'email']
@@ -95,6 +99,7 @@ const INITIAL_PLUGINS: Plugin[] = [
     stars: 4.4,
     downloads: 3200,
     category: 'Integration',
+    // eslint-disable-next-line no-restricted-syntax -- distinct per-plugin badge color, part of a fixed multi-hue set
     icon: <Puzzle size={20} color="#fb923c" />,
     installed: false,
     tags: ['crm', 'sync', 'integration']
@@ -109,6 +114,7 @@ const INITIAL_PLUGINS: Plugin[] = [
     stars: 4.3,
     downloads: 2100,
     category: 'Automation',
+    // eslint-disable-next-line no-restricted-syntax -- distinct per-plugin badge color, part of a fixed multi-hue set
     icon: <Zap size={20} color="#34d399" />,
     installed: false,
     tags: ['webhook', 'trigger', 'automation']
@@ -168,7 +174,8 @@ export const PluginMarketplacePanel: React.FC = () => {
         gap: 20,
         overflow: 'hidden',
         color: 'var(--arix-text-primary)',
-        background: 'linear-gradient(to bottom, #110e25 0%, #0d0a1b 100%)',
+        background:
+          'linear-gradient(to bottom, var(--arix-surface-tint) 0%, var(--arix-bg-2) 100%)',
         fontFamily: 'Inter, system-ui, sans-serif'
       }}
     >
@@ -208,7 +215,7 @@ export const PluginMarketplacePanel: React.FC = () => {
                 background: 'rgba(99,102,241,0.15)',
                 border: '1px solid rgba(99,102,241,0.3)',
                 fontSize: 11,
-                color: '#a5b4fc',
+                color: 'var(--arix-accent-2)',
                 fontWeight: 600
               }}
             >
@@ -253,7 +260,7 @@ export const PluginMarketplacePanel: React.FC = () => {
             padding: '9px 9px 9px 32px',
             background: 'rgba(255,255,255,0.05)',
             border: '1px solid var(--arix-border)',
-            color: '#fff',
+            color: 'var(--arix-text-primary)',
             borderRadius: 8,
             fontSize: 12,
             outline: 'none',
@@ -276,7 +283,7 @@ export const PluginMarketplacePanel: React.FC = () => {
                   ? '1px solid var(--arix-accent)'
                   : '1px solid rgba(255,255,255,0.1)',
               background: activeCategory === cat ? 'var(--arix-accent)' : 'transparent',
-              color: '#fff',
+              color: 'var(--arix-on-accent)',
               fontSize: 11,
               fontWeight: 600,
               cursor: 'pointer'
@@ -321,7 +328,9 @@ export const PluginMarketplacePanel: React.FC = () => {
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: '#fff' }}>{plugin.name}</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                  {plugin.name}
+                </span>
                 <span
                   style={{
                     fontSize: 9,
@@ -341,7 +350,7 @@ export const PluginMarketplacePanel: React.FC = () => {
                       padding: '2px 6px',
                       borderRadius: 4,
                       background: 'rgba(34,197,94,0.15)',
-                      color: '#22c55e',
+                      color: 'var(--arix-success)',
                       fontWeight: 600
                     }}
                   >
@@ -370,7 +379,8 @@ export const PluginMarketplacePanel: React.FC = () => {
               >
                 <span>by {plugin.author}</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-                  <Star size={9} fill="#f59e0b" color="#f59e0b" /> {plugin.stars}
+                  <Star size={9} fill="var(--arix-warning)" color="var(--arix-warning)" />{' '}
+                  {plugin.stars}
                 </span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
                   <Download size={9} /> {plugin.downloads.toLocaleString()}
@@ -397,7 +407,7 @@ export const PluginMarketplacePanel: React.FC = () => {
                 padding: '8px 16px',
                 background: plugin.installed ? 'rgba(239,68,68,0.1)' : 'var(--arix-accent)',
                 border: plugin.installed ? '1px solid rgba(239,68,68,0.3)' : 'none',
-                color: plugin.installed ? '#ef4444' : '#fff',
+                color: plugin.installed ? 'var(--arix-danger)' : 'var(--arix-on-accent)',
                 borderRadius: 8,
                 cursor: installing === plugin.id ? 'not-allowed' : 'pointer',
                 fontSize: 11,
@@ -414,7 +424,7 @@ export const PluginMarketplacePanel: React.FC = () => {
                       height: 10,
                       borderRadius: '50%',
                       border: '2px solid rgba(255,255,255,0.3)',
-                      borderTopColor: '#fff',
+                      borderTopColor: 'var(--arix-on-accent)',
                       animation: 'spin 0.7s linear infinite'
                     }}
                   />

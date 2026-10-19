@@ -39,6 +39,7 @@ temp/
 .kilo/
 .vscode/
 .idea/
+.claude/
 *.swp
 *.swo
 *~
@@ -46,3 +47,4 @@ temp/
 .env.*
 !.env.example
 Menu/Programs/Startup/
+.agent-scratch/

@@ -3,10 +3,13 @@ import { DockviewReact, DockviewReadyEvent, DockviewApi } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
 import { LayoutGrid } from 'lucide-react'
 import { useUIStore } from '../../stores/ui.store'
-import { getPanelMap, getDockComponents } from '../../shell/module-registry'
+import { getPanelMap, getDockComponents, MODULES } from '../../shell/module-registry'
 
 const panelMap = getPanelMap()
 const components = getDockComponents()
+const nonCenterModuleIds = new Set(
+  MODULES.filter((m) => m.region === 'right' || m.region === 'bottom').map((m) => m.id)
+)
 
 export const DockLayout: React.FC = () => {
   const [api, setApi] = useState<DockviewApi | null>(null)
@@ -51,6 +54,7 @@ export const DockLayout: React.FC = () => {
       skipInitialRef.current = false
       return
     }
+    if (nonCenterModuleIds.has(activeModule)) return
     const existing = api.getPanel(activeModule)
     if (existing) {
       existing.api.setActive()
@@ -139,8 +143,8 @@ export const DockLayout: React.FC = () => {
           boxShadow: '0 4px 16px rgba(0,0,0,0.3)'
         }}
       >
-        <LayoutGrid size={13} color="#a09cbb" />
-        <span style={{ fontSize: '11px', color: '#a09cbb', fontWeight: 600 }}>
+        <LayoutGrid size={13} color="var(--arix-text-secondary)" />
+        <span style={{ fontSize: '11px', color: 'var(--arix-text-secondary)', fontWeight: 600 }}>
           Workspace Layout:
         </span>
         <select
@@ -149,23 +153,35 @@ export const DockLayout: React.FC = () => {
           style={{
             background: 'transparent',
             border: 'none',
-            color: '#fff',
+            color: 'var(--arix-text-primary)',
             fontSize: '11px',
             fontWeight: 500,
             outline: 'none',
             cursor: 'pointer'
           }}
         >
-          <option value="default" style={{ background: '#1e1a2f', color: '#fff' }}>
+          <option
+            value="default"
+            style={{ background: 'var(--arix-elevated-solid)', color: 'var(--arix-text-primary)' }}
+          >
             Default Layout
           </option>
-          <option value="sales" style={{ background: '#1e1a2f', color: '#fff' }}>
+          <option
+            value="sales"
+            style={{ background: 'var(--arix-elevated-solid)', color: 'var(--arix-text-primary)' }}
+          >
             Sales CRM
           </option>
-          <option value="automation" style={{ background: '#1e1a2f', color: '#fff' }}>
+          <option
+            value="automation"
+            style={{ background: 'var(--arix-elevated-solid)', color: 'var(--arix-text-primary)' }}
+          >
             Automations
           </option>
-          <option value="research" style={{ background: '#1e1a2f', color: '#fff' }}>
+          <option
+            value="research"
+            style={{ background: 'var(--arix-elevated-solid)', color: 'var(--arix-text-primary)' }}
+          >
             Research Workspace
           </option>
         </select>
@@ -180,14 +196,18 @@ export const DockLayout: React.FC = () => {
           boxShadow: '0 8px 32px rgba(0,0,0,0.4)',
           border: '1px solid var(--arix-border)',
           minWidth: 0,
-          minHeight: 0
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column'
         }}
       >
-        <DockviewReact
-          components={components}
-          onReady={onReady}
-          className={themeMode === 'dark' ? 'dockview-theme-dark' : 'dockview-theme-light'}
-        />
+        <div style={{ flex: 1, minHeight: 0 }}>
+          <DockviewReact
+            components={components}
+            onReady={onReady}
+            className={themeMode === 'dark' ? 'dockview-theme-dark' : 'dockview-theme-light'}
+          />
+        </div>
       </div>
     </div>
   )

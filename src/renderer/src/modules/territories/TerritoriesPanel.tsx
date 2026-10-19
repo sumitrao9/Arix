@@ -157,7 +157,7 @@ export const TerritoriesPanel: React.FC = () => {
             style={{
               fontSize: 18,
               fontWeight: 700,
-              color: coverageGaps.length > 0 ? '#f59e0b' : '#22c55e'
+              color: coverageGaps.length > 0 ? 'var(--arix-warning)' : 'var(--arix-success)'
             }}
           >
             {coverageGaps.length}
@@ -330,7 +330,7 @@ export const TerritoriesPanel: React.FC = () => {
                   style={{
                     background: 'transparent',
                     border: 'none',
-                    color: '#ef4444',
+                    color: 'var(--arix-danger)',
                     cursor: 'pointer',
                     padding: 2
                   }}
@@ -352,7 +352,11 @@ export const TerritoriesPanel: React.FC = () => {
                     height: '100%',
                     width: `${Math.min(progress, 100)}%`,
                     background:
-                      progress >= 100 ? '#22c55e' : progress >= 50 ? '#f59e0b' : '#ef4444',
+                      progress >= 100
+                        ? 'var(--arix-success)'
+                        : progress >= 50
+                          ? 'var(--arix-warning)'
+                          : 'var(--arix-danger)',
                     borderRadius: 3
                   }}
                 />

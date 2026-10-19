@@ -1,8 +1,8 @@
 import { ipcMain } from 'electron'
 import Store from 'electron-store'
 import { db } from '../db/client'
-import { threads, messages, emailAccounts } from '../db/schema'
-import { eq as eqDrizzle } from 'drizzle-orm'
+import { threads, messages, emailAccounts, replies } from '../db/schema'
+import { eq as eqDrizzle, desc as descDrizzle } from 'drizzle-orm'
 import { EmailAccountManager } from '../services/email-account-manager'
 import { MailEngine } from '../services/mail-engine'
 import { verifyEmail } from '../services/email-verification'
@@ -48,6 +48,8 @@ export function setupEmailHandlers(container: any, db: any, store: any) {
     'email:tracking:byThread',
     'email:tracking:recordOpen',
     'email:tracking:recordClick',
+    'email:getTrackingEvents',
+    'email:configureTracking',
     'email:bounces:list',
     'email:bounces:summary',
     'email:unsubscribes:list',
@@ -274,6 +276,56 @@ export function setupEmailHandlers(container: any, db: any, store: any) {
       return { success: true, ...result }
     } catch (e: any) {
       return { success: false, error: e.message }
+    }
+  })
+
+  ipcMain.handle('email:getReplies', async (_, { leadId, limit = 50 }) => {
+    try {
+      let query = db.select().from(replies).orderBy(descDrizzle(replies.createdAt)).limit(limit)
+      if (leadId) {
+        query = query.where(eqDrizzle(replies.leadId, leadId))
+      }
+      const results = query.all()
+      return results.map((r: any) => ({
+        id: r.id,
+        leadId: r.leadId,
+        leadName: r.from || 'Unknown',
+        subject: r.subject || '',
+        replyText: r.body || '',
+        sentiment: r.sentiment || 'neutral',
+        detectedAt: r.createdAt,
+        action:
+          r.sentiment === 'interested'
+            ? 'Book meeting'
+            : r.sentiment === 'not_interested'
+              ? 'Stop sequence'
+              : 'Review manually'
+      }))
+    } catch (e: any) {
+      console.error('Failed to get replies:', e)
+      return []
+    }
+  })
+
+  // Global default for open/click tracking, applied when a send does not
+  // specify trackOpens/trackClicks explicitly.
+  ipcMain.handle('email:configureTracking', async (_, { enabled } = {}) => {
+    try {
+      store.set('tracking.enabled', enabled !== false)
+      return { success: true, enabled: enabled !== false }
+    } catch (e: any) {
+      return { success: false, error: e.message }
+    }
+  })
+
+  ipcMain.handle('email:getTrackingEvents', async (_, { leadId, limit = 100 } = {}) => {
+    try {
+      const { searchTrackingEvents } = await import('../services/email-tracking')
+      const events = await searchTrackingEvents({ leadId, limit })
+      return { success: true, events }
+    } catch (e: any) {
+      console.error('Failed to get tracking events:', e)
+      return { success: false, error: e.message, events: [] }
     }
   })
 }

@@ -20,7 +20,28 @@ import { setupSearchHandlers } from './ipc/search-handlers'
 import { setupDripCampaignHandlers } from './ipc/drip-campaign-handlers'
 import { setupDocumentHandlers } from './ipc/document-handlers'
 import { setupSLAHandlers } from './ipc/sla-handlers'
+import { setupThemeHandlers } from './ipc/theme-handlers'
 import { setupPipelineHandlers } from './ipc/pipeline-handlers'
+import { setupInvoiceHandlers } from './ipc/invoice-handlers'
+import { setupTaskHandlers } from './ipc/task-handlers'
+import { setupMilestoneHandlers } from './ipc/milestone-handlers'
+import { setupTimeHandlers } from './ipc/time-handlers'
+import { setupTemplateHandlers } from './ipc/template-handlers'
+import { setupPortalHandlers } from './ipc/portal-handlers'
+import { setupQAHandlers } from './ipc/qa-handlers'
+import { setupCICDHandlers } from './ipc/cicd-handlers'
+import { setupRiskHandlers } from './ipc/risk-handlers'
+import { setupRBACHandlers } from './ipc/rbac-handlers'
+import { setupVendorHandlers } from './ipc/vendor-handlers'
+import { setupTicketHandlers } from './ipc/ticket-handlers'
+import { setupRetryPoliciesHandlers } from './ipc/retry-policies-handlers'
+import { setupChangeRequestHandlers } from './ipc/change-request-handlers'
+import { setupRenewalHandlers } from './ipc/renewal-handlers'
+import { setupActivityHandlers } from './ipc/activity-handlers'
+import { setupBriefHandlers } from './ipc/brief-handlers'
+import { setupNotificationHandlers } from './ipc/notification-handlers'
+import { setupMemoryHandlers } from './ipc/memory-handlers'
+import { setupCrawlerHandlers } from './ipc/crawler-handlers'
 
 export function setupIpcHandlers(container: any) {
   const { tabManager, workspaceManager, sessionManager, db, store } = container
@@ -47,5 +68,26 @@ export function setupIpcHandlers(container: any) {
   setupDripCampaignHandlers()
   setupDocumentHandlers()
   setupSLAHandlers()
+  setupThemeHandlers()
   setupPipelineHandlers()
+  setupInvoiceHandlers()
+  setupTaskHandlers()
+  setupMilestoneHandlers()
+  setupTimeHandlers()
+  setupTemplateHandlers()
+  setupPortalHandlers()
+  setupQAHandlers()
+  setupCICDHandlers()
+  setupRiskHandlers()
+  setupRBACHandlers()
+  setupVendorHandlers()
+  setupTicketHandlers()
+  setupRetryPoliciesHandlers()
+  setupChangeRequestHandlers()
+  setupRenewalHandlers()
+  setupActivityHandlers()
+  setupBriefHandlers()
+  setupNotificationHandlers()
+  setupMemoryHandlers()
+  setupCrawlerHandlers()
 }

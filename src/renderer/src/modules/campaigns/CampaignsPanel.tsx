@@ -58,8 +58,8 @@ export const CampaignsPanel: React.FC = () => {
   const loadTemplates = async () => {
     try {
       // @ts-ignore
-      const list = (await window.electron?.ipcRenderer.invoke('templates:list')) || []
-      setTemplates(list)
+      const res = await window.electron?.ipcRenderer.invoke('outreach-templates:list')
+      setTemplates(res?.success ? res.templates || [] : [])
     } catch (e) {
       console.error(e)
     }
@@ -83,7 +83,7 @@ export const CampaignsPanel: React.FC = () => {
     ]
     try {
       // @ts-ignore
-      await window.electron?.ipcRenderer.invoke('templates:save', { templates: nextList })
+      await window.electron?.ipcRenderer.invoke('outreach-templates:save', { templates: nextList })
       setNewTemplateName('')
       setNewTemplateSubject('')
       setNewTemplateBody('')
@@ -99,7 +99,7 @@ export const CampaignsPanel: React.FC = () => {
     const nextList = templates.filter((t) => t.id !== id)
     try {
       // @ts-ignore
-      await window.electron?.ipcRenderer.invoke('templates:save', { templates: nextList })
+      await window.electron?.ipcRenderer.invoke('outreach-templates:save', { templates: nextList })
       loadTemplates()
       toast.success('Template deleted')
     } catch (e) {
@@ -118,20 +118,21 @@ export const CampaignsPanel: React.FC = () => {
   })
 
   useEffect(() => {
-    // @ts-ignore
-    const listener = (_, data) => {
+    const loadQueueProgress = async () => {
+      // @ts-ignore
+      const res = await window.electron?.ipcRenderer.invoke('drip:stats', {})
+      const stats = res?.success ? res.stats : null
+      if (!stats) return
+      const sent = stats.totalEnrollments - stats.activeEnrollments
       setProgress({
-        sent: data.sent,
-        total: data.total,
-        active: data.sent < data.total
+        sent,
+        total: stats.totalEnrollments,
+        active: stats.activeEnrollments > 0
       })
     }
-    // @ts-ignore
-    window.electron?.ipcRenderer.on('campaign:progress', listener)
-    return () => {
-      // @ts-ignore
-      window.electron?.ipcRenderer.removeListener('campaign:progress', listener)
-    }
+    loadQueueProgress()
+    const interval = setInterval(loadQueueProgress, 15000)
+    return () => clearInterval(interval)
   }, [])
 
   return (
@@ -356,7 +357,7 @@ export const CampaignsPanel: React.FC = () => {
               style={{
                 fontSize: 12,
                 fontWeight: 700,
-                color: '#fff',
+                color: 'var(--arix-text-primary)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6
@@ -376,7 +377,7 @@ export const CampaignsPanel: React.FC = () => {
                   borderRadius: 4,
                   background: 'rgba(0,0,0,0.3)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 11
                 }}
               />
@@ -390,7 +391,7 @@ export const CampaignsPanel: React.FC = () => {
                   borderRadius: 4,
                   background: 'rgba(0,0,0,0.3)',
                   border: '1px solid var(--arix-border)',
-                  color: '#fff',
+                  color: 'var(--arix-text-primary)',
                   fontSize: 11
                 }}
               />
@@ -416,7 +417,7 @@ export const CampaignsPanel: React.FC = () => {
                   background: 'var(--arix-accent)',
                   border: 'none',
                   borderRadius: 4,
-                  color: '#fff',
+                  color: 'var(--arix-on-accent)',
                   cursor: 'pointer',
                   fontSize: 11,
                   fontWeight: 600,
@@ -512,16 +513,124 @@ export const CampaignsPanel: React.FC = () => {
                 }}
               />
               <span style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
-                💡 Tip: Use double braces <code>{'{{businessName}}'}</code> for personalization.
+                💡 Tip: Use double braces <code>{'{{businessName}}'}</code>,{' '}
+                <code>{'{{category}}'}</code> for personalization.
               </span>
             </div>
+
+            {/* Real-time Deliverability & Spam Linter */}
+            {(() => {
+              const textToCheck = `${newTemplateSubject} ${newTemplateBody}`.toLowerCase()
+              const spamTriggerWords = [
+                'free',
+                '100% free',
+                'winner',
+                'guarantee',
+                'guaranteed',
+                'risk free',
+                'act now',
+                'buy now',
+                'urgent',
+                'make money',
+                'earn $',
+                'cash bonus',
+                'no obligation',
+                'exclusive deal',
+                'secret revealed',
+                'double your',
+                'triple your',
+                'miracle',
+                'cheap',
+                'instant cash',
+                'click below',
+                'click here',
+                'get paid'
+              ]
+              const foundTriggers = spamTriggerWords.filter((w) => textToCheck.includes(w))
+              const riskLevel =
+                foundTriggers.length === 0 ? 'clean' : foundTriggers.length <= 2 ? 'low' : 'high'
+
+              return (
+                <div
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 6,
+                    background:
+                      riskLevel === 'clean'
+                        ? 'rgba(34, 197, 94, 0.08)'
+                        : riskLevel === 'low'
+                          ? 'rgba(245, 158, 11, 0.08)'
+                          : 'rgba(239, 68, 68, 0.1)',
+                    border: `1px solid ${
+                      riskLevel === 'clean'
+                        ? 'rgba(34, 197, 94, 0.25)'
+                        : riskLevel === 'low'
+                          ? 'rgba(245, 158, 11, 0.3)'
+                          : 'rgba(239, 68, 68, 0.3)'
+                    }`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 4
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <span
+                      style={{ fontSize: 11, fontWeight: 600, color: 'var(--arix-text-primary)' }}
+                    >
+                      🛡️ Deliverability & Spam Linter
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 9,
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        padding: '1px 6px',
+                        borderRadius: 4,
+                        background:
+                          riskLevel === 'clean'
+                            ? 'var(--arix-success)'
+                            : riskLevel === 'low'
+                              ? 'var(--arix-warning)'
+                              : 'var(--arix-danger)',
+                        color: '#000'
+                      }}
+                    >
+                      {riskLevel === 'clean'
+                        ? '99% Inbox Health'
+                        : riskLevel === 'low'
+                          ? 'Moderate Risk'
+                          : 'High Spam Risk'}
+                    </span>
+                  </div>
+                  {foundTriggers.length > 0 ? (
+                    <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                      ⚠️ Trigger words detected:{' '}
+                      <strong style={{ color: 'var(--arix-warning)' }}>
+                        {foundTriggers.join(', ')}
+                      </strong>
+                      . Consider replacing them with neutral phrasing.
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)' }}>
+                      ✅ Clean subject and body copy — high inbox placement probability.
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
 
             <button
               type="submit"
               style={{
                 padding: 10,
                 background: 'var(--arix-accent)',
-                color: '#fff',
+                color: 'var(--arix-on-accent)',
                 border: 'none',
                 borderRadius: 8,
                 cursor: 'pointer',
@@ -607,7 +716,7 @@ export const CampaignsPanel: React.FC = () => {
                       style={{
                         background: 'transparent',
                         border: 'none',
-                        color: '#ef4444',
+                        color: 'var(--arix-danger)',
                         cursor: 'pointer',
                         padding: 2
                       }}
@@ -645,6 +754,9 @@ export const CampaignsPanel: React.FC = () => {
               />
             )}
           </div>
+
+          {/* Campaign Execution Section */}
+          <CampaignExecutionSection />
         </div>
       </div>
       <Confetti active={showConfetti} duration={4000} onComplete={() => setShowConfetti(false)} />
@@ -665,6 +777,312 @@ export const CampaignsPanel: React.FC = () => {
           ]}
           activeStepId="generate"
         />
+      )}
+    </div>
+  )
+}
+
+interface Campaign {
+  id: string
+  name: string
+  status: string
+  type?: string
+  createdAt?: number
+}
+
+const CampaignExecutionSection: React.FC = () => {
+  const [campaigns, setCampaigns] = useState<Campaign[]>([])
+  const [isLoading, setIsLoading] = useState(false)
+  const [showEnrollModal, setShowEnrollModal] = useState(false)
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null)
+  const [enrollLeadIds, setEnrollLeadIds] = useState<string>('')
+
+  const loadCampaigns = async () => {
+    setIsLoading(true)
+    try {
+      // @ts-ignore
+      const res = await window.electron?.ipcRenderer.invoke('drip:list')
+      if (res?.success) {
+        setCampaigns(res.campaigns || [])
+      }
+    } catch (e) {
+      console.error(e)
+    }
+    setIsLoading(false)
+  }
+
+  useEffect(() => {
+    loadCampaigns()
+  }, [])
+
+  const handleStartCampaign = async (campaignId: string) => {
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('drip:start', { campaignId })
+      toast.success('Campaign started')
+      loadCampaigns()
+    } catch (e: any) {
+      toast.error('Failed to start campaign: ' + e.message)
+    }
+  }
+
+  const handlePauseCampaign = async (campaignId: string) => {
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('drip:pause', { campaignId })
+      toast.success('Campaign paused')
+      loadCampaigns()
+    } catch (e: any) {
+      toast.error('Failed to pause campaign: ' + e.message)
+    }
+  }
+
+  const handleEnrollLeads = async () => {
+    if (!selectedCampaignId || !enrollLeadIds.trim()) return
+    const leadIds = enrollLeadIds
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean)
+    if (leadIds.length === 0) return
+
+    try {
+      // @ts-ignore
+      await window.electron?.ipcRenderer.invoke('drip:enroll', {
+        campaignId: selectedCampaignId,
+        leadIds
+      })
+      toast.success(`Enrolled ${leadIds.length} lead(s)`)
+      setShowEnrollModal(false)
+      setEnrollLeadIds('')
+      setSelectedCampaignId(null)
+    } catch (e: any) {
+      toast.error('Enrollment failed: ' + e.message)
+    }
+  }
+
+  return (
+    <div
+      style={{
+        marginTop: 24,
+        padding: 20,
+        background: 'rgba(30, 26, 47, 0.4)',
+        backdropFilter: 'blur(16px)',
+        borderRadius: 12,
+        border: '1px solid rgba(255, 255, 255, 0.08)'
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: 16
+        }}
+      >
+        <h3 style={{ margin: 0, fontSize: 14, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+          Campaign Execution
+        </h3>
+        <button
+          onClick={loadCampaigns}
+          style={{
+            padding: '6px 12px',
+            background: 'rgba(255,255,255,0.06)',
+            border: '1px solid rgba(255,255,255,0.08)',
+            color: 'var(--arix-text-primary)',
+            borderRadius: 6,
+            cursor: 'pointer',
+            fontSize: 11,
+            fontWeight: 500
+          }}
+        >
+          Refresh
+        </button>
+      </div>
+
+      {campaigns.length === 0 ? (
+        <div
+          style={{
+            color: 'var(--arix-text-secondary)',
+            fontSize: 12,
+            textAlign: 'center',
+            padding: 20
+          }}
+        >
+          No campaigns yet. Create a drip campaign to see it here.
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {campaigns.map((campaign) => (
+            <div
+              key={campaign.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: 12,
+                background: 'rgba(0,0,0,0.2)',
+                borderRadius: 8,
+                border: '1px solid rgba(255,255,255,0.04)'
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--arix-text-primary)' }}>
+                  {campaign.name}
+                </div>
+                <div style={{ fontSize: 10, color: 'var(--arix-text-secondary)', marginTop: 2 }}>
+                  Status: {campaign.status} {campaign.type ? `· Type: ${campaign.type}` : ''}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {campaign.status === 'draft' || campaign.status === 'paused' ? (
+                  <button
+                    onClick={() => handleStartCampaign(campaign.id)}
+                    style={{
+                      padding: '4px 10px',
+                      background: 'rgba(34,197,94,0.15)',
+                      border: '1px solid rgba(34,197,94,0.3)',
+                      color: 'var(--arix-success)',
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                      fontSize: 10,
+                      fontWeight: 600
+                    }}
+                  >
+                    Start
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => handlePauseCampaign(campaign.id)}
+                    style={{
+                      padding: '4px 10px',
+                      background: 'rgba(245,158,11,0.15)',
+                      border: '1px solid rgba(245,158,11,0.3)',
+                      color: 'var(--arix-warning)',
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                      fontSize: 10,
+                      fontWeight: 600
+                    }}
+                  >
+                    Pause
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setSelectedCampaignId(campaign.id)
+                    setShowEnrollModal(true)
+                  }}
+                  style={{
+                    padding: '4px 10px',
+                    background: 'rgba(99,102,241,0.15)',
+                    border: '1px solid rgba(99,102,241,0.3)',
+                    color: 'var(--arix-accent-2)',
+                    borderRadius: 4,
+                    cursor: 'pointer',
+                    fontSize: 10,
+                    fontWeight: 600
+                  }}
+                >
+                  Enroll Leads
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showEnrollModal && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(0,0,0,0.6)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999
+          }}
+          onClick={() => setShowEnrollModal(false)}
+        >
+          <div
+            style={{
+              background: 'var(--arix-elevated)',
+              border: '1px solid rgba(255,255,255,0.08)',
+              borderRadius: 12,
+              padding: 24,
+              width: 400,
+              maxWidth: '90vw'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3
+              style={{
+                margin: '0 0 16px 0',
+                fontSize: 14,
+                fontWeight: 600,
+                color: 'var(--arix-text-primary)'
+              }}
+            >
+              Enroll Leads in Campaign
+            </h3>
+            <p style={{ margin: '0 0 12px 0', fontSize: 11, color: 'var(--arix-text-secondary)' }}>
+              Enter lead IDs separated by commas, or paste from LeadsPanel.
+            </p>
+            <textarea
+              value={enrollLeadIds}
+              onChange={(e) => setEnrollLeadIds(e.target.value)}
+              placeholder="lead-id-1, lead-id-2, lead-id-3"
+              style={{
+                width: '100%',
+                height: 80,
+                padding: 10,
+                background: 'rgba(0,0,0,0.3)',
+                border: '1px solid rgba(255,255,255,0.08)',
+                borderRadius: 6,
+                color: 'var(--arix-text-primary)',
+                fontSize: 11,
+                fontFamily: 'monospace',
+                resize: 'vertical'
+              }}
+            />
+            <div style={{ display: 'flex', gap: 8, marginTop: 16, justifyContent: 'flex-end' }}>
+              <button
+                onClick={() => setShowEnrollModal(false)}
+                style={{
+                  padding: '6px 14px',
+                  background: 'rgba(255,255,255,0.06)',
+                  border: '1px solid rgba(255,255,255,0.08)',
+                  color: 'var(--arix-text-primary)',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  fontSize: 11
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleEnrollLeads}
+                disabled={!enrollLeadIds.trim()}
+                style={{
+                  padding: '6px 14px',
+                  background: 'var(--arix-accent)',
+                  border: 'none',
+                  color: 'var(--arix-on-accent)',
+                  borderRadius: 6,
+                  cursor: enrollLeadIds.trim() ? 'pointer' : 'not-allowed',
+                  fontSize: 11,
+                  fontWeight: 600,
+                  opacity: enrollLeadIds.trim() ? 1 : 0.5
+                }}
+              >
+                Enroll Leads
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

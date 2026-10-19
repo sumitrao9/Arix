@@ -11,6 +11,7 @@ import { z } from 'zod'
 import {
   mergeLeads,
   findDuplicateGroups,
+  buildDuplicateCandidates,
   computeSimilarity,
   extractDomain,
   extractEmailDomain
@@ -486,7 +487,8 @@ export function setupLeadsHandlers(container: any, db: any, store: any) {
   ipcMain.handle('leads:listDuplicates', async () => {
     const allLeads = await db.select().from(leads)
     const groups = findDuplicateGroups(allLeads)
-    return { success: true, groups }
+    const candidates = buildDuplicateCandidates(groups)
+    return { success: true, groups, candidates }
   })
 
   ipcMain.handle('leads:dedupe', async (_, { threshold = 0.8 }) => {
@@ -530,13 +532,32 @@ export function setupLeadsHandlers(container: any, db: any, store: any) {
         : allLeads.filter((l) => l.email)
 
       const results: Array<{ leadId: string; email: string; valid: boolean; reason: string }> = []
+      let updated = 0
       for (const lead of targetLeads) {
         if (!lead.email) continue
         const res = await verifyEmail(lead.email)
         results.push({ leadId: lead.id, email: lead.email, valid: res.valid, reason: res.reason })
+
+        if (!res.valid) {
+          let tags: string[] = []
+          try {
+            const parsed = lead.tags ? JSON.parse(lead.tags) : []
+            if (Array.isArray(parsed)) tags = parsed
+          } catch {
+            tags = []
+          }
+          if (!tags.includes('Bad Email')) {
+            tags.push('Bad Email')
+            await db
+              .update(leads)
+              .set({ tags: JSON.stringify(tags), updatedAt: Date.now() })
+              .where(eqDrizzle(leads.id, lead.id))
+            updated++
+          }
+        }
       }
 
-      return { success: true, results }
+      return { success: true, results, updated }
     } catch (e: any) {
       console.error('leads:validateEmails error:', e)
       return { success: false, error: String(e.message || e) }

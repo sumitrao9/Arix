@@ -48,7 +48,9 @@ export const MacroRecorder: React.FC = () => {
         <button
           className={`arix-btn arix-btn-sm ${recording ? 'arix-btn-primary' : ''}`}
           onClick={recording ? stopRecording : startRecording}
-          style={recording ? { background: '#ef4444', borderColor: '#ef4444' } : {}}
+          style={
+            recording ? { background: 'var(--arix-danger)', borderColor: 'var(--arix-danger)' } : {}
+          }
         >
           {recording ? '⏹ Stop Recording' : '⏺ Record Macro'}
         </button>
@@ -65,7 +67,7 @@ export const MacroRecorder: React.FC = () => {
               width: 8,
               height: 8,
               borderRadius: '50%',
-              background: '#ef4444',
+              background: 'var(--arix-danger)',
               animation: 'arix-shimmer 1s ease-in-out infinite'
             }}
           />

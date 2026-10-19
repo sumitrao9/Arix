@@ -32,8 +32,7 @@ export class GmailProvider extends ProviderBase {
   private _getFallback(): ImapSmtpProvider {
     if (!this._fallback) {
       this._fallback = new ImapSmtpProvider(this.account, {
-        email: this.account.email,
-        password: this.creds.appPassword
+        appPassword: this.creds.appPassword
       })
     }
     return this._fallback
@@ -101,10 +100,7 @@ export class GmailProvider extends ProviderBase {
     const auth = await this._getOAuthClient()
     const { token } = await auth.getAccessToken()
     const imapProvider = new ImapSmtpProvider(this.account, {
-      email: this.account.email,
-      accessToken: token,
-      imapHost: 'imap.gmail.com',
-      imapPort: 993
+      accessToken: token
     })
     return imapProvider.fetchNew(sinceUid)
   }

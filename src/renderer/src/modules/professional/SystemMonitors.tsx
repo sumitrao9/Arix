@@ -37,7 +37,7 @@ export const PluginHealthMonitor: React.FC = () => {
                 width: 6,
                 height: 6,
                 borderRadius: '50%',
-                background: p.status === 'healthy' ? '#10b981' : '#f59e0b'
+                background: p.status === 'healthy' ? 'var(--arix-success)' : 'var(--arix-warning)'
               }}
             />
             <span style={{ fontSize: 12, color: 'var(--arix-text-primary)' }}>{p.name}</span>
@@ -129,7 +129,7 @@ export const ErrorDashboard: React.FC = () => {
               width: 6,
               height: 6,
               borderRadius: '50%',
-              background: e.severity === 'error' ? '#ef4444' : '#f59e0b',
+              background: e.severity === 'error' ? 'var(--arix-danger)' : 'var(--arix-warning)',
               marginTop: 5,
               flexShrink: 0
             }}
@@ -192,7 +192,7 @@ export const DependencyViewer: React.FC = () => {
                 padding: '1px 4px',
                 borderRadius: 3,
                 background: d.status === 'ok' ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
-                color: d.status === 'ok' ? '#10b981' : '#f59e0b'
+                color: d.status === 'ok' ? 'var(--arix-success)' : 'var(--arix-warning)'
               }}
             >
               {d.status}

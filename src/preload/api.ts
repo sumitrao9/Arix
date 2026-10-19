@@ -19,6 +19,7 @@ export const arixApi = {
   writeFile: (path: string, content: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.FS_WRITE_FILE, { path, content }),
   getSystemStats: () => ipcRenderer.invoke(IPC_CHANNELS.SYS_GET_STATS),
+  getStatsOverview: () => ipcRenderer.invoke(IPC_CHANNELS.STATS_OVERVIEW),
   filesGetMetadata: (filePath: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.FILES_GET_METADATA, { path: filePath }),
   filesGetPreview: (filePath: string) =>
@@ -148,7 +149,7 @@ export const arixApi = {
     ipcRenderer.invoke(IPC_CHANNELS.VAULT_GET, { label, secretType }),
   vaultList: () => ipcRenderer.invoke(IPC_CHANNELS.VAULT_LIST),
   jobsList: () => ipcRenderer.invoke(IPC_CHANNELS.JOBS_LIST),
-  jobsRetry: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.JOBS_RETRY, { id }),
+  jobsRetry: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.JOBS_RETRY, { jobId: id }),
   blacklistList: () => ipcRenderer.invoke(IPC_CHANNELS.BLACKLIST_LIST),
   blacklistAdd: (pattern: string, reason?: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.BLACKLIST_ADD, { pattern, reason }),
@@ -160,9 +161,20 @@ export const arixApi = {
     ipcRenderer.invoke(IPC_CHANNELS.HEALTH_CHECK_MULTIPLE_LEADS, { leadIds }),
   getEmailStats: () => ipcRenderer.invoke(IPC_CHANNELS.REPORTS_EMAIL_STATS),
   getDownloads: () => ipcRenderer.invoke(IPC_CHANNELS.DOWNLOADS_LIST),
+  notificationsList: (filters?: { read?: boolean; limit?: number }) =>
+    ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATIONS_LIST, filters ?? {}),
+  notificationsRead: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATIONS_READ, { id }),
+  notificationsDismiss: (id: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATIONS_DISMISS, { id }),
+  notificationsDismissAll: () => ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATIONS_DISMISS_ALL),
+  notificationsPrefs: () => ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATIONS_PREFS),
+  notificationsPrefsUpdate: (prefs: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.NOTIFICATIONS_PREFS_UPDATE, prefs),
   loadAutomations: () => ipcRenderer.invoke(IPC_CHANNELS.AUTOMATIONS_LOAD),
   saveAutomations: (data: any) => ipcRenderer.invoke(IPC_CHANNELS.AUTOMATIONS_SAVE, data),
   automationStats: () => ipcRenderer.invoke(IPC_CHANNELS.AUTOMATION_STATS),
+  startDrip: (leadId: string, accountId: string, toEmail: string) =>
+    ipcRenderer.invoke('automation:startDrip', { leadId, accountId, toEmail }),
   listTemplates: () => ipcRenderer.invoke(IPC_CHANNELS.TEMPLATES_LIST),
   saveTemplate: (name: string, content: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.TEMPLATES_SAVE, { name, content }),
@@ -191,7 +203,9 @@ export const arixApi = {
     const channel = `terminal:data-${id}`
     const listener = (_e: any, data: string) => cb(data)
     ipcRenderer.on(channel, listener)
-    return () => ipcRenderer.removeListener(channel, listener)
+    return () => {
+      ipcRenderer.removeListener(channel, listener)
+    }
   },
   installPlugin: (name: string, url: string) =>
     ipcRenderer.invoke(IPC_CHANNELS.PLUGINS_INSTALL, { path: url }),
@@ -199,36 +213,103 @@ export const arixApi = {
   uninstallPlugin: (name: string) => ipcRenderer.invoke(IPC_CHANNELS.PLUGINS_DELETE, { id: name }),
   getScoringRules: () => ipcRenderer.invoke(IPC_CHANNELS.SCORING_GET_RULES),
   saveScoringRules: (rules: any) => ipcRenderer.invoke(IPC_CHANNELS.SCORING_SAVE_RULES, rules),
-  planCrawl: (url: string) => ipcRenderer.invoke(IPC_CHANNELS.CRAWLER_PLAN, { url }),
+  planCrawl: (url: string) => ipcRenderer.invoke(IPC_CHANNELS.CRAWLER_PLAN, { domain: url }),
+  crawlDomain: (url: string, options?: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CRAWLER_CRAWL, { domain: url, options }),
+  // Browser configuration cluster (profiles, proxies, captcha, cookies,
+  // fingerprints, headless browsing, scraper templates/validation)
+  browserProfilesList: () => ipcRenderer.invoke('browser:profiles:list'),
+  browserProfilesSave: (profile: any) => ipcRenderer.invoke('browser:profiles:save', profile),
+  browserProfilesDelete: (id: string) => ipcRenderer.invoke('browser:profiles:delete', { id }),
+  browserExtensionsList: () => ipcRenderer.invoke('browser:extensions:list'),
+  browserExtensionsSave: (ext: any) => ipcRenderer.invoke('browser:extensions:save', ext),
+  browserExtensionsDelete: (id: string) => ipcRenderer.invoke('browser:extensions:delete', { id }),
+  proxyPoolList: () => ipcRenderer.invoke('proxy:pool:list'),
+  proxyPoolSave: (proxy: any) => ipcRenderer.invoke('proxy:pool:save', proxy),
+  proxyPoolDelete: (id: string) => ipcRenderer.invoke('proxy:pool:delete', { id }),
+  proxyGetProfiles: () => ipcRenderer.invoke('proxy:get-profiles'),
+  proxyCheckHealth: () => ipcRenderer.invoke('proxy:check-health'),
+  proxyMonitor: () => ipcRenderer.invoke('proxy:monitor'),
+  proxySetProxies: (profileId: string, proxies: any[]) =>
+    ipcRenderer.invoke('proxy:set-proxies', { profileId, proxies }),
+  proxyRotateProfile: (profileId: string) =>
+    ipcRenderer.invoke('proxy:rotate-profile', { profileId }),
+  captchaGetBalance: (provider: string, apiKey: string) =>
+    ipcRenderer.invoke('captcha:get-balance', { provider, apiKey }),
+  captchaGetConfig: () => ipcRenderer.invoke('captcha:get-config'),
+  captchaSaveConfig: (provider: string, apiKey: string) =>
+    ipcRenderer.invoke('captcha:save-config', { provider, apiKey }),
+  cookieList: (profileId: string | undefined, url?: string) =>
+    ipcRenderer.invoke('cookie:list', { profileId, url }),
+  cookieSet: (profileId: string | undefined, cookie: any) =>
+    ipcRenderer.invoke('cookie:set', { profileId, cookie }),
+  cookieDelete: (profileId: string | undefined, url: string | undefined, name: string) =>
+    ipcRenderer.invoke('cookie:delete', { profileId, url, name }),
+  cookieImport: (profileId: string | undefined, data: any) =>
+    ipcRenderer.invoke('cookie:import', { profileId, data }),
+  cookieExport: (profileId: string | undefined, url?: string) =>
+    ipcRenderer.invoke('cookie:export', { profileId, url }),
+  fingerprintGet: (profileId: string) => ipcRenderer.invoke('fingerprint:get', { profileId }),
+  fingerprintSave: (profileId: string, config: any) =>
+    ipcRenderer.invoke('fingerprint:save', { profileId, config }),
+  headlessGetProfiles: () => ipcRenderer.invoke('headless:get-profiles'),
+  headlessSaveProfile: (profile: any) => ipcRenderer.invoke('headless:save-profile', { profile }),
+  headlessGetTabs: () => ipcRenderer.invoke('headless:get-tabs'),
+  headlessCreateTab: (url: string, profileId?: string) =>
+    ipcRenderer.invoke('headless:create-tab', { url, profileId }),
+  headlessCloseTab: (tabId: string) => ipcRenderer.invoke('headless:close-tab', { tabId }),
+  headlessScrape: (url: string, profileId?: string) =>
+    ipcRenderer.invoke('headless:scrape', { url, profileId }),
+  headlessScreenshot: (options: { url?: string; profileId?: string; tabId?: string }) =>
+    ipcRenderer.invoke('headless:screenshot', options),
+  scraperTemplatesList: () => ipcRenderer.invoke('scraper:template:list'),
+  scraperTemplateSave: (templateData: any) =>
+    ipcRenderer.invoke('scraper:template:save', templateData),
+  scraperTemplateDelete: (id: string) => ipcRenderer.invoke('scraper:template:delete', { id }),
+  scraperTemplateApply: (tabId: string, templateId: string) =>
+    ipcRenderer.invoke('scraper:template:apply', { tabId, templateId }),
+  scraperTemplateGenerate: (tabId: string, url?: string) =>
+    ipcRenderer.invoke('scraper:template:generate', { tabId, url }),
+  scraperValidate: (rows: any[]) => ipcRenderer.invoke('scraper:validate', { rows }),
   onTabCreatedByMain: (callback: (data: { id: string; url: string }) => void) => {
     const channel = IPC_CHANNELS.EVENT_TAB_CREATED_BY_MAIN
     const listener = (_event: any, data: { id: string; url: string }) => callback(data)
     ipcRenderer.on(channel, listener)
-    return () => ipcRenderer.removeListener(channel, listener)
+    return () => {
+      ipcRenderer.removeListener(channel, listener)
+    }
   },
   onEmailNewMessages: (callback: (data: any) => void) => {
     const channel = IPC_CHANNELS.EVENT_EMAIL_NEW_MESSAGES
     const listener = (_event: any, data: any) => callback(data)
     ipcRenderer.on(channel, listener)
-    return () => ipcRenderer.removeListener(channel, listener)
+    return () => {
+      ipcRenderer.removeListener(channel, listener)
+    }
   },
   onScrapeProgress: (callback: (data: any) => void) => {
     const channel = IPC_CHANNELS.EVENT_SCRAPE_PROGRESS
     const listener = (_event: any, data: any) => callback(data)
     ipcRenderer.on(channel, listener)
-    return () => ipcRenderer.removeListener(channel, listener)
+    return () => {
+      ipcRenderer.removeListener(channel, listener)
+    }
   },
   onWorkspaceLaunchBrowser: (callback: () => void) => {
     const channel = IPC_CHANNELS.EVENT_WORKSPACE_LAUNCH_BROWSER
     const listener = () => callback()
     ipcRenderer.on(channel, listener)
-    return () => ipcRenderer.removeListener(channel, listener)
+    return () => {
+      ipcRenderer.removeListener(channel, listener)
+    }
   },
   onLeadReplied: (callback: (data: any) => void) => {
     const channel = IPC_CHANNELS.EVENT_LEAD_REPLIED
     const listener = (_event: any, data: any) => callback(data)
     ipcRenderer.on(channel, listener)
-    return () => ipcRenderer.removeListener(channel, listener)
+    return () => {
+      ipcRenderer.removeListener(channel, listener)
+    }
   },
   eventPublish: (topic: string, data?: any) =>
     ipcRenderer.invoke(IPC_CHANNELS.EVENT_BUS_PUBLISH, { topic, data }),
@@ -443,5 +524,164 @@ export const arixApi = {
   pipelineForecast: (options?: any) =>
     ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_FORECAST, { options }),
   pipelineWinLoss: () => ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_WIN_LOSS),
-  pipelineStats: () => ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_STATS)
+  pipelineStats: () => ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_STATS),
+  pipelineGetView: () => ipcRenderer.invoke(IPC_CHANNELS.PIPELINE_GET_VIEW),
+
+  // Invoicing
+  invoiceList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.INVOICE_LIST, { filters }),
+  invoiceGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.INVOICE_GET, { id }),
+  invoiceCreate: (options: any) => ipcRenderer.invoke(IPC_CHANNELS.INVOICE_CREATE, options),
+  invoiceUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INVOICE_UPDATE, { id, updates }),
+  invoiceDelete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.INVOICE_DELETE, { id }),
+  invoiceSend: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.INVOICE_SEND, { id }),
+  invoiceRecordPayment: (id: string, payment: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INVOICE_RECORD_PAYMENT, { id, payment }),
+  invoiceStats: () => ipcRenderer.invoke(IPC_CHANNELS.INVOICE_GET_STATS),
+  invoicePayments: (invoiceId?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.INVOICE_PAYMENTS, { invoiceId }),
+  taskList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.TASK_LIST, { filters }),
+  taskGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TASK_GET, { id }),
+  taskCreate: (task: any) => ipcRenderer.invoke(IPC_CHANNELS.TASK_CREATE, task),
+  taskUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TASK_UPDATE, { id, updates }),
+  taskDelete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TASK_DELETE, { id }),
+  milestoneList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.MILESTONE_LIST, { filters }),
+  milestoneGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.MILESTONE_GET, { id }),
+  milestoneCreate: (milestone: any) => ipcRenderer.invoke(IPC_CHANNELS.MILESTONE_CREATE, milestone),
+  milestoneUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.MILESTONE_UPDATE, { id, updates }),
+  milestoneDelete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.MILESTONE_DELETE, { id }),
+  timeList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.TIME_LIST, { filters }),
+  timeGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TIME_GET, { id }),
+  timeStart: (entry: any) => ipcRenderer.invoke(IPC_CHANNELS.TIME_START, entry),
+  timeStop: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TIME_STOP, { id }),
+  timeCreate: (entry: any) => ipcRenderer.invoke(IPC_CHANNELS.TIME_CREATE, entry),
+  timeUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TIME_UPDATE, { id, updates }),
+  timeDelete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TIME_DELETE, { id }),
+  timeStats: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.TIME_STATS, { filters }),
+  templateList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.TEMPLATE_LIST, { filters }),
+  templateGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TEMPLATE_GET, { id }),
+  templateCreate: (tpl: any) => ipcRenderer.invoke(IPC_CHANNELS.TEMPLATE_CREATE, tpl),
+  templateUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TEMPLATE_UPDATE, { id, updates }),
+  templateDelete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TEMPLATE_DELETE, { id }),
+  templateClone: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TEMPLATE_CLONE, { id }),
+  kickoffGet: (projectId: string) => ipcRenderer.invoke(IPC_CHANNELS.KICKOFF_GET, { projectId }),
+  kickoffCreate: (data: any) => ipcRenderer.invoke(IPC_CHANNELS.KICKOFF_CREATE, data),
+  kickoffUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.KICKOFF_UPDATE, { id, updates }),
+  portalList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.PORTAL_LIST, { filters }),
+  portalGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.PORTAL_GET, { id }),
+  portalCreate: (portal: any) => ipcRenderer.invoke(IPC_CHANNELS.PORTAL_CREATE, portal),
+  portalUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PORTAL_UPDATE, { id, updates }),
+  portalDelete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.PORTAL_DELETE, { id }),
+  testCaseList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.TESTCASE_LIST, { filters }),
+  testCaseGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TESTCASE_GET, { id }),
+  testCaseCreate: (tc: any) => ipcRenderer.invoke(IPC_CHANNELS.TESTCASE_CREATE, tc),
+  testCaseUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TESTCASE_UPDATE, { id, updates }),
+  testCaseDelete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TESTCASE_DELETE, { id }),
+  testCaseRun: (id: string, status: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TESTCASE_RUN, { id, status }),
+  qualityGateGet: (moduleName?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.QUALITYGATE_GET, { moduleName }),
+  cicdList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.CICD_LIST, { filters }),
+  cicdGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.CICD_GET, { id }),
+  cicdCreate: (pipe: any) => ipcRenderer.invoke(IPC_CHANNELS.CICD_CREATE, pipe),
+  cicdUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CICD_UPDATE, { id, updates }),
+  cicdDelete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.CICD_DELETE, { id }),
+  cicdRun: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.CICD_RUN, { id }),
+  riskList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.RISK_LIST, { filters }),
+  riskGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.RISK_GET, { id }),
+  riskCreate: (risk: any) => ipcRenderer.invoke(IPC_CHANNELS.RISK_CREATE, risk),
+  riskUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RISK_UPDATE, { id, updates }),
+  riskDelete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.RISK_DELETE, { id }),
+  dependencyList: () => ipcRenderer.invoke(IPC_CHANNELS.DEPENDENCY_LIST, {}),
+  dependencyAdd: (dep: any) => ipcRenderer.invoke(IPC_CHANNELS.DEPENDENCY_ADD, dep),
+  dependencyRemove: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.DEPENDENCY_REMOVE, { id }),
+  rbacRoles: () => ipcRenderer.invoke(IPC_CHANNELS.RBAC_ROLES, {}),
+  rbacPermissions: () => ipcRenderer.invoke(IPC_CHANNELS.RBAC_PERMISSIONS, {}),
+  rbacUserRoles: (userId: string) => ipcRenderer.invoke(IPC_CHANNELS.RBAC_USER_ROLES, { userId }),
+  rbacCreateRole: (role: any) => ipcRenderer.invoke(IPC_CHANNELS.RBAC_CREATE_ROLE, role),
+  rbacUpdateRole: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RBAC_UPDATE_ROLE, { id, updates }),
+  rbacDeleteRole: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.RBAC_DELETE_ROLE, { id }),
+  rbacAssignRole: (data: any) => ipcRenderer.invoke(IPC_CHANNELS.RBAC_ASSIGN_ROLE, data),
+  rbacRemoveRole: (data: any) => ipcRenderer.invoke(IPC_CHANNELS.RBAC_REMOVE_ROLE, data),
+  vendorList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.VENDOR_LIST, { filters }),
+  vendorGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.VENDOR_GET, { id }),
+  vendorCreate: (vendor: any) => ipcRenderer.invoke(IPC_CHANNELS.VENDOR_CREATE, vendor),
+  vendorUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.VENDOR_UPDATE, { id, updates }),
+  vendorDelete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.VENDOR_DELETE, { id }),
+  ticketList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.TICKET_LIST, { filters }),
+  ticketGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TICKET_GET, { id }),
+  ticketCreate: (ticket: any) => ipcRenderer.invoke(IPC_CHANNELS.TICKET_CREATE, ticket),
+  ticketUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.TICKET_UPDATE, { id, updates }),
+  ticketDelete: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.TICKET_DELETE, { id }),
+  changeList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.CHANGE_LIST, { filters }),
+  changeGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.CHANGE_GET, { id }),
+  changeCreate: (cr: any) => ipcRenderer.invoke(IPC_CHANNELS.CHANGE_CREATE, cr),
+  changeUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CHANGE_UPDATE, { id, updates }),
+  changeApprove: (id: string, approver: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CHANGE_APPROVE, { id, approver }),
+  changeReject: (id: string, approver: string, reason?: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.CHANGE_REJECT, { id, approver, reason }),
+  renewalList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.RENEWAL_LIST, { filters }),
+  renewalGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.RENEWAL_GET, { id }),
+  renewalCreate: (r: any) => ipcRenderer.invoke(IPC_CHANNELS.RENEWAL_CREATE, r),
+  renewalUpdate: (id: string, updates: any) =>
+    ipcRenderer.invoke(IPC_CHANNELS.RENEWAL_UPDATE, { id, updates }),
+  pluginHotReload: (pluginId: string) =>
+    ipcRenderer.invoke(IPC_CHANNELS.PLUGINS_RELOAD, { id: pluginId }),
+  activityList: (filters?: any) => ipcRenderer.invoke(IPC_CHANNELS.ACTIVITY_LIST, { filters }),
+  activityGet: (id: string) => ipcRenderer.invoke(IPC_CHANNELS.ACTIVITY_GET, { id }),
+
+  // System Control (Jarvis-style PC automation)
+  shellExecute: (options: {
+    command: string
+    mode?: 'cmd' | 'powershell' | 'bash'
+    cwd?: string
+    timeoutMs?: number
+    env?: Record<string, string>
+  }) => ipcRenderer.invoke('shell:execute', options),
+  shellExecutePowerShell: (command: string, timeoutMs?: number) =>
+    ipcRenderer.invoke('shell:executePowerShell', command, timeoutMs),
+  shellExecuteBash: (command: string, timeoutMs?: number) =>
+    ipcRenderer.invoke('shell:executeBash', command, timeoutMs),
+  processList: () => ipcRenderer.invoke('process:list'),
+  processKill: (pid: number, signal?: string) =>
+    ipcRenderer.invoke('process:kill', { pid, signal }),
+  appLaunch: (appPath: string) => ipcRenderer.invoke('app:launch', appPath),
+  appList: () => ipcRenderer.invoke('app:list'),
+  screenCapture: () => ipcRenderer.invoke('screen:capture'),
+  screenCaptureWindow: () => ipcRenderer.invoke('screen:captureWindow'),
+
+  // Unified Automation Engine
+  automationStatus: () => ipcRenderer.invoke('automation:status'),
+  automationSetMode: (mode: 'rule-based' | 'ai-assisted') =>
+    ipcRenderer.invoke('automation:setMode', mode),
+  automationSetDryRun: (enabled: boolean) => ipcRenderer.invoke('automation:setDryRun', enabled),
+  automationRegisterTrigger: (trigger: any) =>
+    ipcRenderer.invoke('automation:registerTrigger', trigger),
+  automationRemoveTrigger: (triggerId: string) =>
+    ipcRenderer.invoke('automation:removeTrigger', { triggerId }),
+  automationListTriggers: () => ipcRenderer.invoke('automation:listTriggers'),
+  automationFireEvent: (event: string, module: string, payload: any) =>
+    ipcRenderer.invoke('automation:fireEvent', { event, module, payload }),
+  automationExecuteWorkflow: (workflowId: string, context: any) =>
+    ipcRenderer.invoke('automation:executeWorkflow', { workflowId, context }),
+  automationListWorkflows: () => ipcRenderer.invoke('automation:listWorkflows'),
+
+  // AI Personalization
+  aiPersonalizeOpeners: (leadId: string, options?: any) =>
+    ipcRenderer.invoke('ai:personalizeOpeners', { leadId, options }),
+  aiIsEnabled: () => ipcRenderer.invoke('ai:isEnabled')
 }
