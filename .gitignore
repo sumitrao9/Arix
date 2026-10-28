@@ -36,10 +36,8 @@ check-icons.js
 temp/
 *.tmp
 *.temp
-.kilo/
 .vscode/
 .idea/
-.claude/
 *.swp
 *.swo
 *~
