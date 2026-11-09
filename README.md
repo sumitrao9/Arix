@@ -106,3 +106,9 @@ larger renderer panels, offline sync conflict resolution, and a signed installer
 ## License
 
 MIT
+
+## Support / Hosted / Hire
+- **License/Support** (private): managed builds, support, or custom CRM workflows (authorized use). Contact: https://github.com/sumitrao9
+- **Sponsor**: GitHub Sponsors supports maintenance.
+
+*Built by [Sumit Yadav](https://github.com/sumitrao9).*
