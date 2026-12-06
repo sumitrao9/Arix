@@ -46,3 +46,7 @@ temp/
 !.env.example
 Menu/Programs/Startup/
 .agent-scratch/
+
+# Python virtualenv (local only)
+.venv/
+venv/
