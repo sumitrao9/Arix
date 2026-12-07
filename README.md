@@ -112,3 +112,24 @@ MIT
 - **Sponsor**: GitHub Sponsors supports maintenance.
 
 *Built by [Sumit Yadav](https://github.com/sumitrao9).*
+
+---
+
+## Product Integration: Business Operations Suite
+
+**Arix** is the **desktop workbench shell** in the Business Operations Suite (4 repos):
+
+| Repo | Role |
+|---|---|
+| `clientflow` | Core: Django 5 + DRF, invoices, payments, tenant isolation |
+| `agency-os` | Front office: Electron, leads, escalation, follow-up automation |
+| **Arix** (this) | Workbench shell: 58 services, typed IPC, automation console |
+| `job-hunter-os` | Applied workflow: discovery, matching, approval gate before submit |
+
+**Integration surface:**
+- ClientFlow's `/api/clients/` as single client record; Agency OS creates client on lead conversion
+- Arix's IPC/automation console reused as desktop shell for Job Hunter OS
+- Shared local-first data policy (nothing leaves machine without approval)
+- Unified Electron update channel and installer
+
+**Compatible versions:** `Arix@main` (unit tests: 102 passed; e2e needs Electron rebuild)
